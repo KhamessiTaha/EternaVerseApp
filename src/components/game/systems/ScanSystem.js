@@ -13,6 +13,7 @@ import { playSfx } from "../audio.js";
 import { narrate, narrateOnce, pick, CURATOR } from "../narrator.js";
 import {
   CLASSIFY_BUCKETS, isClassifiable, classifyResult, shouldPrompt, isHardSpecimen,
+  isCertified, CERTIFY_MIN_CALLS,
 } from "../world/classifyModel.js";
 import { getClassifyRecord, recordClassifyCall } from "../wardenProgress.js";
 import { ClassifyPrompt, showClassifyResult } from "../ui/classifyPrompt.js";
@@ -27,6 +28,13 @@ const STREAK_WINDOW_MS = 5200; // idle longer than this and the streak breaks
 const STREAK_MAX_SPEEDUP = 9;  // streaks past this don't get faster
 const STREAK_RP_PER = 0.05;    // +5% RP per streak step...
 const STREAK_RP_CAP = 0.6;     // ...up to +60%
+
+// A Wonder (The Hunt) is the end of a long chase: its channel is longer, and
+// drawn in gold, so the last few seconds of holding steady beside it are a
+// held breath rather than one more tick of the survey.
+const WONDER_CHANNEL_MULT = 1.8;
+const SCAN_COLOR = 0x4ec9e0;
+const WONDER_SCAN_COLOR = 0xdfa73f;
 
 export class ScanSystem {
   constructor(scene) {
@@ -119,6 +127,23 @@ export class ScanSystem {
   /** The player's account-wide morphology record; cached per scan cycle. */
   _record() {
     return getClassifyRecord();
+  }
+
+  /**
+   * "spiral · 8/12 toward certified", shown on the RESULT card only.
+   *
+   * Read after recordClassifyCall, so it already includes the call just made.
+   * Null once certified - at that point the family has stopped asking and a
+   * counter would be noise.
+   */
+  _certifyText(answer) {
+    if (!answer) return null;
+    const record = this._record();
+    if (isCertified(record, answer)) return null;
+    const r = record[answer] || { calls: 0, correct: 0 };
+    const bucket = CLASSIFY_BUCKETS.find((b) => b.id === answer);
+    const name = (bucket?.full ?? answer).toLowerCase();
+    return `${name} · ${r.correct}/${CERTIFY_MIN_CALLS} toward certified`;
   }
 
   /**
@@ -269,17 +294,22 @@ export class ScanSystem {
 
     // A hot streak scans faster - flow is self-reinforcing.
     const speed = Math.max(0.45, 1 - Math.min(this.streak, STREAK_MAX_SPEEDUP) * 0.06);
+    const isWonder = target.discovery.category === "wonder";
+    const channel = SCAN_DURATION_MS * mods.scanDuration * speed * (isWonder ? WONDER_CHANNEL_MULT : 1);
     this.active.elapsed += delta;
-    const t = Math.min(1, this.active.elapsed / (SCAN_DURATION_MS * mods.scanDuration * speed));
+    const t = Math.min(1, this.active.elapsed / channel);
 
+    // Wonders are big: draw the channel at their scale, not a galaxy's.
+    const color = isWonder ? WONDER_SCAN_COLOR : SCAN_COLOR;
+    const r = isWonder ? 110 : 42;
     gfx.clear();
-    gfx.lineStyle(1.5, 0x4ec9e0, 0.5);
-    gfx.strokeCircle(target.x, target.y, 34 + Math.sin(this.scene.time.now / 120) * 3);
-    gfx.lineStyle(3, 0x4ec9e0, 0.95);
+    gfx.lineStyle(1.5, color, 0.5);
+    gfx.strokeCircle(target.x, target.y, r - 8 + Math.sin(this.scene.time.now / 120) * 3);
+    gfx.lineStyle(3, color, 0.95);
     gfx.beginPath();
-    gfx.arc(target.x, target.y, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * t);
+    gfx.arc(target.x, target.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * t);
     gfx.strokePath();
-    gfx.lineStyle(1, 0x4ec9e0, 0.35);
+    gfx.lineStyle(1, color, 0.35);
     gfx.lineBetween(player.x, player.y, target.x, target.y);
 
     if (t >= 1) this._complete();
@@ -337,7 +367,11 @@ export class ScanSystem {
       showClassifyResult(this.scene, target.x, target.y, {
         className: target.discovery.objectClass,
         label: info?.label ?? target.discovery.name,
-        result: { ...result, guessLabel: guessed?.label ?? guess },
+        result: {
+          ...result,
+          guessLabel: guessed?.label ?? guess,
+          certifyText: this._certifyText(result.answer),
+        },
       });
 
       if (result.correct) {
@@ -357,6 +391,12 @@ export class ScanSystem {
       duration: 600, ease: "Cubic.easeOut",
       onComplete: () => pulse.destroy(),
     });
+
+    // The Hunt's payoff beat (flash, zoom, fanfare) belongs to SignalSystem,
+    // which also stops tracking this Wonder now it's been found.
+    if (target.discovery.category === "wonder") {
+      this.scene.signalSystem?.onWonderFound(target);
+    }
 
     // Cataloged marker for cosmic objects still in a loaded chunk
     if (target.discovery.category !== "anomaly") {

@@ -21,6 +21,8 @@ export const ACHIEVEMENT_CATALOG = [
   { id: "archivist", tier: "bronze", title: "Archivist", description: "Catalog 25 discoveries in a single universe." },
   { id: "taxonomist", tier: "gold", title: "Taxonomist", description: "Discover 8 distinct object classes." },
   { id: "anomaly-hunter", tier: "silver", title: "Anomaly Hunter", description: "Resolve 10 anomalies in a single universe." },
+  { id: "wonder-hunter", tier: "silver", title: "Wonder Hunter", description: "Track down your first Wonder with a Deep Sweep." },
+  { id: "seven-wonders", tier: "gold", title: "Seven Wonders", description: "Find seven different kinds of Wonder in a single universe." },
   { id: "well-equipped", tier: "gold", title: "Well Equipped", description: "Max every ship upgrade track." },
   { id: "on-mission", tier: "bronze", title: "On Mission", description: "Claim 5 objectives." },
   { id: "veteran-observer", tier: "silver", title: "Veteran Observer", description: "Guide a universe past 10 billion years." },

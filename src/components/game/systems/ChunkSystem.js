@@ -6,6 +6,9 @@ import { generateScaleObjects } from '../world/worldScales.js';
 import { cosmicProfile } from '../world/cosmicProfile.js';
 import { TextureFactory } from '../graphics/TextureFactory.js';
 import { axisRatioFor } from '../world/researchValues.js';
+import { wonderKind } from '../world/wonders.js';
+
+const WONDER_HALO = 0xdfa73f;
 
 export class ChunkSystem {
   constructor(scene, anomalySystem) {
@@ -135,6 +138,7 @@ export class ChunkSystem {
     const isPhenomenon = descriptor.category === "phenomenon";
     const isStar = descriptor.category === "star";
     const isPlanet = descriptor.category === "planet";
+    const isWonder = descriptor.category === "wonder";
 
     const textureKey = this.scene.textureFactory.keyFor(descriptor);
     const isCustom = TextureFactory.isCustom(textureKey);
@@ -148,7 +152,7 @@ export class ChunkSystem {
       .setScale(descriptor.scale, descriptor.scale * ratio)
       .setRotation(descriptor.rotation)
       .setAlpha(descriptor.alpha)
-      .setDepth(isNebula ? -3 : -1);
+      .setDepth(isNebula ? -3 : isWonder ? 0 : -1);
 
     // Tint only the shared WHITE star texture to its spectral color. A custom
     // per-class star image (evtex:star:O, etc.) is already colored - don't tint.
@@ -175,11 +179,46 @@ export class ChunkSystem {
       });
     }
 
+    // Wonders (The Hunt) are the reward at the end of a long chase, so they
+    // must look alive and unmistakable the moment they come into view: a slow
+    // breath (the pulsar instead SPINS - its two beams are a lighthouse), a
+    // faint gold halo that reads as "this one is different" from screens
+    // away, and their own coloured light.
+    let halo = null;
+    if (isWonder) {
+      if (descriptor.objectClass === "pulsar") {
+        this.scene.tweens.add({
+          targets: image, rotation: descriptor.rotation + Math.PI * 2,
+          duration: 2600, repeat: -1, ease: "Linear",
+        });
+      } else {
+        this.scene.tweens.add({
+          targets: image,
+          alpha: { from: 0.82, to: 1 },
+          scaleX: { from: descriptor.scale * 0.98, to: descriptor.scale * 1.04 },
+          scaleY: { from: descriptor.scale * 0.98, to: descriptor.scale * 1.04 },
+          duration: 2600, yoyo: true, repeat: -1, ease: "Sine.easeInOut",
+        });
+      }
+      halo = this.scene.add.graphics({ x: descriptor.x, y: descriptor.y }).setDepth(-1);
+      halo.lineStyle(1.5, WONDER_HALO, 0.5);
+      halo.strokeCircle(0, 0, 150 * descriptor.scale);
+      halo.lineStyle(1, WONDER_HALO, 0.2);
+      halo.strokeCircle(0, 0, 168 * descriptor.scale);
+      this.scene.tweens.add({
+        targets: halo, alpha: { from: 0.35, to: 0.9 },
+        duration: 1800, yoyo: true, repeat: -1, ease: "Sine.easeInOut",
+      });
+    }
+
     // Point lights for the larger structures only (perf budget).
     // NOTE: the old implementation leaked these lights on chunk unload -
     // they are now tracked per-object and removed in cleanupChunk.
     let light = null;
-    if (!this.scene.graphicsQualityLow) {
+    if (isWonder && !this.scene.graphicsQualityLow) {
+      const color = wonderKind(descriptor.objectClass)?.color ?? 0xffe2b0;
+      light = this.scene.lights.addLight(descriptor.x, descriptor.y, 280 * descriptor.scale, color, 0.7);
+    } else if (!this.scene.graphicsQualityLow) {
       const lightThreshold = this.scene.graphicsQualityMedium ? 0.75 : 0.65;
       if (isStar) {
         // Stars cast their own colored light on the system around them.
@@ -190,7 +229,7 @@ export class ChunkSystem {
       }
     }
 
-    const entry = { descriptor, image, light };
+    const entry = { descriptor, image, light, halo };
 
     if (this.scene.scanSystem?.isScanned(descriptor.id)) {
       this.scene.scanSystem.attachCatalogedMarker(entry);
@@ -230,6 +269,10 @@ export class ChunkSystem {
       entry.image.destroy();
       if (entry.light) this.scene.lights.removeLight(entry.light);
       entry.marker?.destroy();
+      if (entry.halo) {
+        this.scene.tweens.killTweensOf(entry.halo);
+        entry.halo.destroy();
+      }
     }
     chunk.anomalies.forEach(a => this.anomalySystem.destroyAnomalyVisual(a));
     chunk.salvage?.forEach((mote) => {

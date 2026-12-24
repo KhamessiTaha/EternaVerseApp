@@ -25,6 +25,9 @@ import { CodexPanel } from "./game/ui/CodexPanel";
 import { SelfPanel } from "./game/ui/SelfPanel";
 import { MaterialsPanel } from "./game/ui/MaterialsPanel";
 import { DiscoveryToast } from "./game/ui/DiscoveryToast";
+import { SignalOverlay } from "./game/ui/SignalOverlay";
+import { WonderReveal } from "./game/ui/WonderReveal";
+import { WONDER_COUNT, isWonderClass } from "./game/world/wonders";
 import { OutfittingPanel } from "./game/ui/OutfittingPanel";
 import { SettingsPanel } from "./game/ui/SettingsPanel";
 import { ChroniclePanel } from "./game/ui/ChroniclePanel";
@@ -64,6 +67,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
   const [fullMapData, setFullMapData] = useState(null);
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [discoveryToast, setDiscoveryToast] = useState(null);
+  const [wonderReveal, setWonderReveal] = useState(null);
   const [isCodexOpen, setIsCodexOpen] = useState(false);
   const [isSelfOpen, setIsSelfOpen] = useState(false);
   const [isMaterialsOpen, setIsMaterialsOpen] = useState(false);
@@ -101,11 +105,37 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
 
   // Scan completions: show the toast locally, then hand the discovery up to
   // GameplayPage for the backend submission / optimistic universe update.
+  //
+  // classesSeenRef: every objectClass this universe has catalogued. A ref, not
+  // state, because the scene holds on to this handler from game creation - it
+  // must not read a stale `universe` from that first render's closure.
+  const classesSeenRef = useRef({ ready: false, set: new Set() });
+  useEffect(() => {
+    if (!universe) return;
+    const seen = classesSeenRef.current;
+    for (const d of universe.discoveries || []) if (d.objectClass) seen.set.add(d.objectClass);
+    seen.ready = true;
+  }, [universe]);
+
   const handleDiscoveryFromScene = (discovery) => {
+    const seen = classesSeenRef.current;
+    // "First of its kind" only means something once we know what's been seen.
+    const isNewClass = seen.ready && !!discovery.objectClass && !seen.set.has(discovery.objectClass);
+    if (discovery.objectClass) seen.set.add(discovery.objectClass);
+
+    if (discovery.category === 'wonder' || isWonderClass(discovery.objectClass)) {
+      // The Hunt's payoff: SignalSystem already played the fanfare in-world;
+      // this is the card. No corner toast - one celebration, not two.
+      const found = [...seen.set].filter(isWonderClass).length;
+      setWonderReveal({ discovery, found, total: WONDER_COUNT, isNewKind: isNewClass, key: Date.now() });
+      onDiscovery?.(discovery);
+      return;
+    }
+
     playSfx('discovery', discovery.rarity);
     narrateOnce('first-scan', pick(CURATOR.firstScan));
     if (discovery.rarity === 'exceptional') narrate(pick(CURATOR.exceptional));
-    setDiscoveryToast({ discovery, key: Date.now() });
+    setDiscoveryToast({ discovery, isNewClass, key: Date.now() });
     onDiscovery?.(discovery);
   };
 
@@ -210,6 +240,12 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
   // minigame is running, where ESC already means "abort minigame".
   useEffect(() => {
     const handleKeyPress = (e) => {
+      // A minigame owns the keyboard while it runs. ESC was already guarded
+      // for exactly this reason, but the twelve letter hotkeys were not - so
+      // pressing C mid-containment threw the Codex over a running minigame
+      // that kept playing underneath it. One guard, applied consistently.
+      if (sceneRef.current?.inputSystem?.isMinigameActive) return;
+
       if (e.key === 'm' || e.key === 'M') {
         handleMapToggle();
       }
@@ -416,7 +452,10 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       </div>
 
       {/* Telemetry bar - bottom center */}
-      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10">
+      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2">
+        {/* The Hunt's readout rides on top of the telemetry bar, in flow, so
+            the two can never overlap however tall the reading gets. */}
+        <SignalOverlay signal={hudData?.signal} />
         <HUDPanel hudData={hudData} />
       </div>
 
@@ -467,6 +506,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
 
       {/* Discovery toast + Codex + Outfitting overlays */}
       <DiscoveryToast toast={discoveryToast} />
+      <WonderReveal reveal={wonderReveal} />
       <CodexPanel
         isOpen={isCodexOpen}
         onClose={() => setIsCodexOpen(false)}

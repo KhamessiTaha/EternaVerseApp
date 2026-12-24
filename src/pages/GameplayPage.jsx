@@ -2,6 +2,7 @@ import { useParams, useLocation } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import PhaserGame from "../components/PhaserGame";
 import { dlog } from "../devLog";
+import { flushPending, queued } from "../components/game/discoveryRetry";
 import {
   getUniverse,
   simulateUniverse,
@@ -307,7 +308,7 @@ const GameplayPage = () => {
     // The Self: cataloging the cosmos is the core act of Comprehension. Deep
     // finds - things you had to DESCEND the scales to reach, or the exceptional
     // rarities - carry the "hidden" tag, which also feeds the Wanderer.
-    const hidden = discovery.rarity === 'exceptional'
+    const hidden = discovery.rarity === 'exceptional' || discovery.rarity === 'legendary'
       || discovery.category === 'star' || discovery.category === 'planet';
     applySelfResult(recordAxis('comprehension', comprehensionForDiscovery(discovery.rarity), { hidden }));
 
@@ -319,7 +320,7 @@ const GameplayPage = () => {
       announceAchievements(data.newAchievements);
     } catch {
       // Server dedup makes retries safe; flush on the next simulate tick.
-      pendingDiscoveriesRef.current.push(discovery);
+      pendingDiscoveriesRef.current.push(queued(discovery));
     }
   };
 
@@ -767,16 +768,17 @@ const GameplayPage = () => {
       try {
         // Flush any discoveries that failed to submit earlier (offline,
         // transient 5xx). Server-side dedup makes re-sends harmless.
+        // A batch that fails is split so one bad entry can't block the rest
+        // (see discoveryRetry.js).
         if (pendingDiscoveriesRef.current.length > 0) {
-          const pending = pendingDiscoveriesRef.current.splice(0, 20);
-          try {
-            const retryData = await submitDiscoveries(id, pending);
-            if (retryData.ok && retryData.research) {
-              setUniverse((prev) => (prev ? { ...prev, research: retryData.research } : prev));
-            }
-          } catch {
-            pendingDiscoveriesRef.current.unshift(...pending);
-          }
+          const { results, dropped } = await flushPending(
+            pendingDiscoveriesRef.current,
+            (list) => submitDiscoveries(id, list),
+          );
+          const latest = [...results].reverse().find((r) => r?.ok && r.research);
+          if (latest) setUniverse((prev) => (prev ? { ...prev, research: latest.research } : prev));
+          for (const r of results) announceAchievements(r?.newAchievements);
+          if (dropped.length) dlog(`⚠️ Gave up on ${dropped.length} discovery submission(s)`, dropped);
         }
 
         dlog(`🔄 Running background simulation...`);

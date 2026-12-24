@@ -235,6 +235,14 @@ export function showClassifyResult(scene, x, y, { className, label, result }) {
       ? { text: "✓ CALLED IT", size: 12, color: "#4fd1a5" }
       : { text: `called ${result.guessLabel}`, size: 10, color: "#9497ad" });
   }
+  // Progress toward going quiet in this family. It belongs HERE and not on the
+  // prompt: the prompt sits under a galaxy whose family is the question, so
+  // "spiral 7/12" there would hand the player the answer. After the reveal it
+  // costs nothing - and without it, certification arrives as a total surprise,
+  // because nothing else ever tells you the prompt can stop.
+  if (result.certifyText) {
+    lines.push({ text: result.certifyText, size: 9, color: "#5a5f73" });
+  }
   if (result.diagnostic) {
     lines.push({ text: result.diagnostic, size: 9, color: "#9497ad", wrap: 300 });
   }

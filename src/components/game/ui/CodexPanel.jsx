@@ -5,15 +5,21 @@ import { getScaleClassInfo } from '../world/worldScales.js';
 import { ANOMALY_TYPE_MAP } from '../constants';
 import { getCodexEntry, getCodexContainment } from '../content/codexEntries.js';
 import { CODEX_PRINCIPLES, getPrinciple } from '../content/codexPrinciples.js';
+import { WONDER_COUNT, isWonderClass, wonderKind } from '../world/wonders.js';
 
 const RARITY_COLOR = {
   common: 'text-ink-dim border-line',
   uncommon: 'text-good border-good/40',
   rare: 'text-accent border-accent/40',
   exceptional: 'text-warn border-warn/40',
+  legendary: 'text-accent border-accent bg-accent/10',
 };
 
+const isWonder = (d) => d.category === 'wonder' || isWonderClass(d.objectClass);
+
 const GROUPS = [
+  // Wonders first: they're the trophies, and the ones you hunted for.
+  { id: 'wonder', label: 'Wonders', match: isWonder },
   { id: 'galaxy', label: 'Galaxies', match: (d) => d.category === 'galaxy' },
   { id: 'phenomenon', label: 'Phenomena', match: (d) => d.category === 'phenomenon' || d.category === 'nebula' },
   { id: 'star', label: 'Stars', match: (d) => d.category === 'star' },
@@ -42,8 +48,14 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
     () => [...(universe?.discoveries || [])].reverse(), // newest first
     [universe?.discoveries]
   );
+  // Wonders are their own collection (x / 12), so they don't count toward
+  // the ordinary class total and can't push it past its denominator.
   const classesCataloged = useMemo(
-    () => new Set(discoveries.map((d) => d.objectClass)).size,
+    () => new Set(discoveries.filter((d) => !isWonder(d)).map((d) => d.objectClass)).size,
+    [discoveries]
+  );
+  const wonderKindsFound = useMemo(
+    () => new Set(discoveries.filter(isWonder).map((d) => d.objectClass)).size,
     [discoveries]
   );
 
@@ -54,7 +66,9 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
 
   const labelFor = (d) =>
     getClassInfo(d.objectClass)?.label ?? getScaleClassInfo(d.objectClass)?.label
-      ?? ANOMALY_TYPE_MAP[d.objectClass]?.label ?? d.objectClass;
+      ?? ANOMALY_TYPE_MAP[d.objectClass]?.label ?? wonderKind(d.objectClass)?.label ?? d.objectClass;
+  const entryFor = (objectClass) =>
+    wonderKind(objectClass)?.codex ?? getCodexEntry(objectClass);
 
   const containment = selected && getCodexContainment(selected.objectClass);
 
@@ -80,10 +94,16 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
               <div className="text-accent text-sm tabular-nums">{universe?.research?.points ?? 0} RP</div>
             </div>
             {tab === 'catalog' ? (
-              <div className="text-right">
-                <div className="text-[9px] text-ink-faint uppercase tracking-wider">Classes</div>
-                <div className="text-ink text-sm tabular-nums">{classesCataloged} / {KNOWN_CLASS_COUNT}</div>
-              </div>
+              <>
+                <div className="text-right">
+                  <div className="text-[9px] text-ink-faint uppercase tracking-wider">Classes</div>
+                  <div className="text-ink text-sm tabular-nums">{classesCataloged} / {KNOWN_CLASS_COUNT}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[9px] text-ink-faint uppercase tracking-wider">Wonders</div>
+                  <div className="text-accent text-sm tabular-nums">{wonderKindsFound} / {WONDER_COUNT}</div>
+                </div>
+              </>
             ) : (
               <div className="text-right">
                 <div className="text-[9px] text-ink-faint uppercase tracking-wider">Principles</div>
@@ -105,6 +125,13 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
               {discoveries.length === 0 && (
                 <p className="text-ink-faint font-mono text-xs p-5">
                   No entries yet. Approach a galaxy, nebula or anomaly and press V to scan it.
+                </p>
+              )}
+              {discoveries.length > 0 && wonderKindsFound === 0 && (
+                <p className="text-ink-faint font-mono text-[11px] px-4 pt-4 leading-relaxed">
+                  <span className="text-accent">Wonders · 0 / {WONDER_COUNT}</span><br />
+                  Twelve kinds of rare object hide in intergalactic space. Press E to Deep Sweep
+                  for their signals.
                 </p>
               )}
               {GROUPS.map((group) => {
@@ -161,7 +188,7 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
                   </div>
 
                   <p className="text-ink-dim text-[13px] leading-relaxed max-w-xl">
-                    {getCodexEntry(selected.objectClass)}
+                    {entryFor(selected.objectClass)}
                   </p>
 
                   {containment && (

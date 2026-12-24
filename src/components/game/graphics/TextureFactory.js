@@ -9,6 +9,8 @@ import { OBJECT_CLASSES } from "../world/researchValues.js";
 import { PLANET_CLASSES } from "../world/worldScales.js";
 import { CUSTOM_ASSETS, customTextureKey } from "../content/customAssets.js";
 import { HULL_CATALOG, HULL_SHAPES } from "../content/hullCatalog.js";
+import { WONDER_IDS } from "../world/wonders.js";
+import { paintWonder } from "./wonderArt.js";
 
 const TEX_SIZE = 256;
 const STAR_TEX_SIZE = 512;
@@ -151,6 +153,20 @@ export class TextureFactory {
     this._generateStar();
     Object.entries(PLANET_CLASSES).forEach(([id, info]) => this._generatePlanet(id, info));
     HULL_CATALOG.forEach((hull) => this._generateHull(hull.id));
+    WONDER_IDS.forEach((id) => this._generateWonder(id));
+  }
+
+  // One portrait per Wonder kind (graphics/wonderArt.js). A custom PNG under
+  // the same key, if supplied, wins - same exists()-guard as everything else.
+  _generateWonder(kindId) {
+    const key = `evtex:wonder:${kindId}`;
+    if (this.scene.textures.exists(key)) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = TEX_SIZE;
+    canvas.height = TEX_SIZE;
+    if (paintWonder(canvas.getContext("2d"), TEX_SIZE, kindId)) {
+      this.scene.textures.addCanvas(key, canvas);
+    }
   }
 
   // A star: a broad soft corona, four diffraction spikes, and a hot core -
@@ -445,6 +461,7 @@ export class TextureFactory {
       return this.scene.textures.exists(perClass) ? perClass : "evtex:star";
     }
     if (descriptor.category === "planet") return `evtex:planet:${descriptor.objectClass}`;
+    if (descriptor.category === "wonder") return `evtex:wonder:${descriptor.objectClass}`;
     const info = OBJECT_CLASSES[descriptor.objectClass];
     const family = info?.category === "galaxy" ? info.morph
       : info?.category === "nebula" ? "nebula"

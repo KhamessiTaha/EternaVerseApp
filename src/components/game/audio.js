@@ -117,6 +117,14 @@ const DISCOVERY_ARPEGGIOS = {
   uncommon: [523.25, 659.25, 880],
   rare: [587.33, 739.99, 987.77, 1174.66],
   exceptional: [523.25, 659.25, 783.99, 1046.5, 1318.51],
+  legendary: [392, 523.25, 659.25, 783.99, 1046.5, 1318.51],
+};
+
+// Deep Sweep (The Hunt): a sonar ping with a faint echo. Warmer/colder ride
+// on top as a rising or falling pair, so the trend is audible without looking.
+const ping = () => {
+  tone({ freq: 1180, end: 760, dur: 0.45, vol: 0.13 });
+  tone({ freq: 1180, end: 760, dur: 0.4, vol: 0.045, at: 0.3 });
 };
 
 const SFX = {
@@ -157,6 +165,29 @@ const SFX = {
     tone({ freq: f, end: f * 1.18, type: "triangle", dur: 0.09, vol: 0.13 });
   },
   surveyMilestone: () => notes([523.25, 659.25, 783.99], { spacing: 0.06, dur: 0.15, type: "triangle", vol: 0.17 }),
+  sweep: () => ping(),
+  sweepWarmer: () => {
+    ping();
+    tone({ freq: 659.25, dur: 0.14, type: "triangle", vol: 0.12, at: 0.18 });
+    tone({ freq: 987.77, dur: 0.2, type: "triangle", vol: 0.13, at: 0.3 });
+  },
+  sweepColder: () => {
+    ping();
+    tone({ freq: 493.88, dur: 0.14, type: "triangle", vol: 0.11, at: 0.18 });
+    tone({ freq: 329.63, dur: 0.22, type: "triangle", vol: 0.11, at: 0.3 });
+  },
+  // The ping goes out and nothing comes back: no echo, a shorter fall.
+  sweepQuiet: () => tone({ freq: 900, end: 560, dur: 0.5, vol: 0.07 }),
+  signalDetected: () => {
+    tone({ freq: 1320, dur: 0.05, vol: 0.06 });
+    tone({ freq: 1320, dur: 0.05, vol: 0.06, at: 0.12 });
+  },
+  signalLock: () => notes([783.99, 1046.5, 1567.98], { spacing: 0.07, dur: 0.18, type: "triangle", vol: 0.14 }),
+  // A Wonder found: the longest fanfare in the game, over a low swell.
+  wonder: () => {
+    tone({ freq: 196, dur: 1.8, vol: 0.12, attack: 0.25 });
+    notes([392, 523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98], { spacing: 0.12, dur: 0.55, type: "triangle", vol: 0.16 });
+  },
   surveyBreak: () => tone({ freq: 300, end: 150, type: "sine", dur: 0.28, vol: 0.1 }),
   // Gravity slingshot: a rising whoosh as the assist flings you out.
   slingshot: () => {

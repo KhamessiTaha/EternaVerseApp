@@ -115,11 +115,16 @@ export function narrate(text, mood) {
   pump();
 }
 
-/** Say a line only once per session (first-time guidance, greetings). */
+/**
+ * Say a line only once per session (first-time guidance, greetings).
+ * Returns true if it actually spoke, so a caller can pair other first-time
+ * guidance (a control hint) with the line instead of repeating it.
+ */
 export function narrateOnce(key, text, mood) {
-  if (said.has(key)) return;
+  if (said.has(key)) return false;
   said.add(key);
   narrate(text, mood);
+  return true;
 }
 
 export function onNarration(fn) {
@@ -327,6 +332,35 @@ export const CURATOR = {
     // The density-morphology relation, offered once, where it's actionable.
     clusterPrior: [
       "A word before you guess in here, warden: this is a cluster. Ellipticals crowd together - they're what galaxies become after they collide, and crowds mean collisions. Out in the empty field it's mostly spirals, still calmly turning gas into stars. Where you are is evidence about what you're looking at.",
+    ],
+  },
+  // THE HUNT (Deep Sweep + Wonders). The Curator's job here is to make the
+  // fuzziness feel like a game rather than a broken instrument: the wedge is
+  // wide on purpose, and getting warmer is the fun.
+  hunt: {
+    firstDetect: [
+      "Wait. Do you hear that? Not noise - structure. Something out there is louder than it has any right to be. Sweep for it, warden.",
+      "There's a signal under the static. Faint, and far, and absolutely not random. I'd very much like to know what's making it.",
+    ],
+    firstSweep: [
+      "The sweep gives you a direction, not a destination - that wedge is everywhere it could be. Fly into it and sweep again. It narrows as you close.",
+      "Rough bearing only, I'm afraid; the instruments are honest about how little they know. Head that way and ask again. Warmer, colder - you'll feel it.",
+    ],
+    warmer: [
+      "Warmer. Keep going.",
+      "Stronger than last time. You're closing on it.",
+    ],
+    colder: [
+      "Colder. We've drifted wide of it - turn back toward the wedge.",
+      "Weaker. Whatever it is, it isn't this way. Sweep again and correct.",
+    ],
+    locked: [
+      "LOCKED. It's right in front of you. Look.",
+      "There. Close enough to see. Bring the scanner to bear - this one is worth the wait.",
+    ],
+    quiet: [
+      "Nothing in range. The sky is quiet here - wonders keep to their own neighbourhoods. Move on and listen again.",
+      "Silence. Some marvels prefer crowded clusters, some prefer the empty voids. Wherever they are, it isn't within earshot. Fly, then sweep.",
     ],
   },
   // SITUATIONS: the large beat, one every 15-20 minutes. These lines carry the

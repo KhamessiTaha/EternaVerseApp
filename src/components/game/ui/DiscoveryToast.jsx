@@ -6,6 +6,7 @@ const RARITY_COLOR = {
   uncommon: 'text-good',
   rare: 'text-accent',
   exceptional: 'text-warn',
+  legendary: 'text-accent',
 };
 
 // Bottom-left transient toast for scan completions. Keyed remount per toast
@@ -26,7 +27,13 @@ export const DiscoveryToast = ({ toast }) => {
   return (
     <div key={toast.key} className="absolute bottom-5 left-5 z-20 pointer-events-none">
       <div className="bg-void-raised/85 backdrop-blur-sm border border-line px-4 py-3 font-mono">
-        <div className="text-[9px] tracking-[0.2em] uppercase text-accent mb-1">New Discovery</div>
+        <div className="flex items-center gap-2 text-[9px] tracking-[0.2em] uppercase mb-1">
+          <span className="text-accent">New Discovery</span>
+          {/* First of its kind: the collector's itch. A new Codex entry. */}
+          {toast.isNewClass && (
+            <span className="px-1.5 py-px border border-good/60 text-good tracking-[0.15em]">New class</span>
+          )}
+        </div>
         <div className="text-[13px] text-ink">{discovery.name}</div>
         <div className="text-[11px] mt-0.5">
           <span className={RARITY_COLOR[discovery.rarity] || 'text-ink-dim'}>

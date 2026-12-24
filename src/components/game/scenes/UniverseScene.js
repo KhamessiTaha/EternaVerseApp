@@ -29,6 +29,13 @@ import { HazardSystem } from "../systems/HazardSystem";
 import { SalvageSystem } from "../systems/SalvageSystem";
 import { AbilitySystem } from "../systems/AbilitySystem";
 import { CosmicEventSystem } from "../systems/CosmicEventSystem";
+import { SignalSystem } from "../systems/SignalSystem";
+import { createChartedStore } from "../world/chartedStore.js";
+import { WONDER_COUNT, isWonderClass } from "../world/wonders.js";
+
+// The full map's reach in chunks from the player (was 5 before The Hunt: too
+// small to show a sweep's wedge or much of where you'd been).
+const MAP_VIEW_RADIUS = 9;
 import { getLoadoutLocal, setLoadoutLocal } from "../loadoutStore.js";
 import { HULL_CATALOG } from "../content/hullCatalog.js";
 import { narrate, narrateOnce, pick, muse, CURATOR } from "../narrator.js";
@@ -92,6 +99,14 @@ export const UniverseSceneFactory = (props) => {
       this.textureFactory = new TextureFactory(this, this.universe.seed ?? "default");
       this.textureFactory.generateAll();
 
+      // The map that remembers (The Hunt): galactic chunks you've flown through.
+      this.charted = createChartedStore(this.universe?._id ?? this.universe?.id);
+      // Writes are throttled, and closing the tab never runs scene shutdown -
+      // save whenever the page is hidden so the last sectors aren't lost.
+      this._flushCharted = () => { if (document.visibilityState === "hidden") this.charted?.flush(); };
+      document.addEventListener("visibilitychange", this._flushCharted);
+      window.addEventListener("pagehide", this._flushCharted);
+
       this.backgroundSystem = new BackgroundSystem(this);
       this.backgroundSystem.create(getSettings().graphicsQuality);
 
@@ -109,6 +124,7 @@ export const UniverseSceneFactory = (props) => {
         this.currentChunk.chunkX,
         this.currentChunk.chunkY,
       );
+      this._chartAround(this.currentChunk.chunkX, this.currentChunk.chunkY);
 
       this.updateUIPositions();
       this.registerEvents();
@@ -209,6 +225,8 @@ export const UniverseSceneFactory = (props) => {
       // consults it to re-attach cataloged markers on chunk regeneration.
       this.scanSystem = new ScanSystem(this);
       this.scanSystem.seedScanned((this.universe.discoveries || []).map((d) => d.id));
+      // The Hunt's Deep Sweep [E]. Reads scanSystem to know what's been found.
+      this.signalSystem = new SignalSystem(this);
       this.chunkSystem = new ChunkSystem(this, this.anomalySystem);
       this.civilizationSystem = new CivilizationSystem(this);
       this.waypointSystem = new WaypointSystem(this);
@@ -755,6 +773,7 @@ export const UniverseSceneFactory = (props) => {
       this.hud.update(this.player);
       this.backgroundSystem.update();
       this.scanSystem.update(delta);
+      this.signalSystem.update(time, delta);
 
       // Velocity-reactive engine hum
       updateEngine(this.player.body.velocity.length() / 600, this.player.isBoosting || false);
@@ -897,12 +916,25 @@ export const UniverseSceneFactory = (props) => {
       ) {
         this.currentChunk = nextChunk;
         this.chunkSystem.loadNearbyChunks(nextChunk.chunkX, nextChunk.chunkY);
+        this._chartAround(nextChunk.chunkX, nextChunk.chunkY);
         // Backend anomalies stay at the galactic scale; civilizations are
         // placed per-scale and render at whatever scale they inhabit.
         if (this.world.scale === "galactic") {
           this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
         }
         this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
+      }
+    }
+
+    /**
+     * Chart the chunk you're in and its neighbours (roughly what you've had in
+     * view). Galactic scale only - a star system's chunks are a different
+     * coordinate space and would scribble nonsense over the galactic map.
+     */
+    _chartAround(chunkX, chunkY) {
+      if (!this.charted || this.world?.scale !== "galactic") return;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) this.charted.add(chunkX + dx, chunkY + dy);
       }
     }
 
@@ -1076,6 +1108,8 @@ export const UniverseSceneFactory = (props) => {
       // Artifacts belong to the scale they were planted at - clear and re-sync
       // so a beacon raised in a star system stays in that star system.
       this.artifactSystem.clear();
+      // Sweeps listen across intergalactic space; a wedge mustn't follow you in.
+      this.signalSystem?.clear();
       this.chunkSystem.reset();
 
       // A planetary system is small and bounded, so load a wider area (cheap -
@@ -1088,6 +1122,7 @@ export const UniverseSceneFactory = (props) => {
 
       this.currentChunk = getChunkCoords(x, y);
       this.chunkSystem.loadNearbyChunks(this.currentChunk.chunkX, this.currentChunk.chunkY);
+      this._chartAround(this.currentChunk.chunkX, this.currentChunk.chunkY);
       this._drawSystemOrbits();
 
       // Anomalies stay galactic; civs render at every scale (they're placed by
@@ -1154,7 +1189,44 @@ export const UniverseSceneFactory = (props) => {
         // Works go on the map too - a beacon you raised an hour ago is only
         // permanent if you can still find it.
         [...this.cosmicEventSystem.getMapMarkers(), ...this.artifactSystem.getMapMarkers()],
+        this._huntMapData(),
       );
+    }
+
+    /**
+     * The Hunt's layer of the full map: charted space, Wonders found, and the
+     * last sweep. This runs every frame (renderFullMap does), so the two
+     * expensive parts are cached on what actually changes them.
+     */
+    _huntMapData() {
+      const galactic = this.world?.scale === "galactic";
+      const { chunkX, chunkY } = this.currentChunk;
+
+      const chartKey = `${chunkX}:${chunkY}:${this.charted?.size ?? 0}`;
+      if (this._chartCacheKey !== chartKey) {
+        this._chartCacheKey = chartKey;
+        this._chartCache = galactic && this.charted ? this.charted.inRadius(chunkX, chunkY, MAP_VIEW_RADIUS) : [];
+      }
+
+      const discoveries = this.universe?.discoveries || [];
+      if (this._wonderCacheLen !== discoveries.length) {
+        this._wonderCacheLen = discoveries.length;
+        this._wonderCache = discoveries
+          .filter((d) => d.category === "wonder" || isWonderClass(d.objectClass))
+          .map((d) => ({ x: d.location?.x ?? 0, y: d.location?.y ?? 0, kind: d.objectClass, name: d.name }));
+        this._wonderKinds = new Set(this._wonderCache.map((w) => w.kind)).size;
+      }
+
+      return {
+        viewRadius: MAP_VIEW_RADIUS,
+        galactic,
+        charted: this._chartCache,
+        chartedCount: this.charted?.size ?? 0,
+        wonders: galactic ? this._wonderCache : [],
+        wonderKinds: this._wonderKinds ?? 0,
+        wonderTotal: WONDER_COUNT,
+        signal: this.signalSystem?.getMapSignal() ?? null,
+      };
     }
 
 
@@ -1343,6 +1415,10 @@ export const UniverseSceneFactory = (props) => {
       
       this.backgroundSystem?.destroy();
       this.scanSystem?.destroy();
+      this.signalSystem?.destroy();
+      this.charted?.flush(); // don't lose the last few seconds of charting
+      document.removeEventListener("visibilitychange", this._flushCharted);
+      window.removeEventListener("pagehide", this._flushCharted);
       this.combatSystem?.destroy();
       this.riftSpawnSystem?.destroy();
       this.civFleetSystem?.destroy();

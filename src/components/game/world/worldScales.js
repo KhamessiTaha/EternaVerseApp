@@ -9,6 +9,7 @@ import seedrandom from "seedrandom";
 import { CHUNK_SIZE } from "../constants.js";
 import { generateChunkObjects } from "./objectGenerator.js";
 import { NEUTRAL_PROFILE } from "./cosmicProfile.js";
+import { wondersInChunk } from "./wonders.js";
 
 export const SCALES = ["galactic", "stellar", "planetary"];
 
@@ -171,7 +172,13 @@ export function generateSystem(seed, parentName) {
  * `parentName` is the descended-into structure's name (used to name planets).
  */
 export function generateScaleObjects(seed, chunkX, chunkY, scale, parentName, cp = NEUTRAL_PROFILE) {
-  if (scale === "galactic") return generateChunkObjects(seed, chunkX, chunkY, cp);
+  // Wonders (The Hunt) live only at the galactic scale. Their placement is
+  // era-independent on purpose - the server regenerates it to verify claims -
+  // so they are appended here rather than threaded through the era-scaled
+  // generator.
+  if (scale === "galactic") {
+    return [...generateChunkObjects(seed, chunkX, chunkY, cp), ...wondersInChunk(seed, chunkX, chunkY)];
+  }
   if (scale === "stellar") {
     // Star field density tracks the universe's real star count, so a young or
     // dying galaxy reads sparse and a stellar-peak one teems.

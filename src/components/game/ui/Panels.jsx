@@ -194,6 +194,7 @@ export const ControlsHint = () => {
       <div><Key>X</Key>fire</div>
       <div><Key>R</Key>lance / pulse</div>
       <div><Key>V</Key>scan object</div>
+      <div><Key>E</Key>deep sweep</div>
       <div><Key>G</Key>first contact</div>
       <div><Key>I</Key>materials</div>
       <div><Key>U</Key>crafting</div>

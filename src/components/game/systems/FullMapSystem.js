@@ -3,7 +3,7 @@ export class FullMapSystem {
     this.scene = scene;
   }
 
-  render(player, currentChunk, loadedChunks, backendAnomalies, resolvedAnomalies, civMarkers = [], eventMarkers = []) {
+  render(player, currentChunk, loadedChunks, backendAnomalies, resolvedAnomalies, civMarkers = [], eventMarkers = [], hunt = null) {
     // Just send data to React
     if (this.scene.onFullMapUpdate) {
       this.scene.onFullMapUpdate({
@@ -20,7 +20,8 @@ export class FullMapSystem {
         anomalies: this.formatActiveAnomalies(loadedChunks, backendAnomalies),
         resolvedAnomalies: this.formatResolvedAnomalies(loadedChunks, resolvedAnomalies),
         civs: civMarkers,
-        events: eventMarkers
+        events: eventMarkers,
+        hunt, // The Hunt: charted sectors, Wonders found, the last sweep
       });
     }
   }

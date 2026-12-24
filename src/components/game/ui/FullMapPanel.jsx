@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { CHUNK_SIZE } from '../constants';
+import { BANDS, wonderKind } from '../world/wonders';
 
 const VOID = '#070912';
 const LINE = '#1e2540';
@@ -25,7 +26,7 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
 
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    const { player, currentChunk, loadedChunks, anomalies, resolvedAnomalies, civs, events } = fullMapData;
+    const { player, loadedChunks, anomalies, resolvedAnomalies, civs, events, hunt } = fullMapData;
 
     const width = canvas.width;
     const height = canvas.height;
@@ -33,10 +34,29 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
     ctx.fillStyle = VOID;
     ctx.fillRect(0, 0, width, height);
 
-    const viewRadius = 5;
+    // The Hunt widened the map (9 chunks each way, was 5) so a sweep's wedge
+    // and the charted coastline around you have room to mean something.
+    const viewRadius = hunt?.viewRadius ?? 5;
     const scale = Math.min(width, height) / (CHUNK_SIZE * (viewRadius * 2 + 1));
     const centerX = width / 2;
     const centerY = height / 2;
+    // Chunk (cx, cy)'s top-left corner on the canvas. Chunks are drawn
+    // relative to the player's exact position so they line up with markers.
+    const chunkPx = (cx, cy) => [
+      centerX + (cx * CHUNK_SIZE - player.x) * scale,
+      centerY + (cy * CHUNK_SIZE - player.y) * scale,
+    ];
+
+    // Charted space: where you've actually been. Faint, but it accumulates
+    // into a shape - and the dark around it is the point.
+    if (hunt?.charted?.length) {
+      const w = CHUNK_SIZE * scale;
+      ctx.fillStyle = '#16203a';
+      for (const [cx, cy] of hunt.charted) {
+        const [x, y] = chunkPx(cx, cy);
+        ctx.fillRect(x, y, w + 0.5, w + 0.5);
+      }
+    }
 
     ctx.strokeStyle = LINE;
     ctx.lineWidth = 1;
@@ -51,10 +71,7 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
 
     if (loadedChunks) {
       Object.values(loadedChunks).forEach((chunk) => {
-        const chunkOffsetX = (chunk.chunkX - currentChunk.chunkX) * CHUNK_SIZE;
-        const chunkOffsetY = (chunk.chunkY - currentChunk.chunkY) * CHUNK_SIZE;
-        const x = centerX + chunkOffsetX * scale;
-        const y = centerY + chunkOffsetY * scale;
+        const [x, y] = chunkPx(chunk.chunkX, chunk.chunkY);
         const w = CHUNK_SIZE * scale;
 
         ctx.fillStyle = LINE;
@@ -169,6 +186,62 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
       });
     }
 
+    // The last Deep Sweep, as a band of a wedge: the direction cone, between
+    // the distance band's inner and outer edge. Never a point - see
+    // SignalSystem's header for why.
+    if (hunt?.signal) {
+      const s = hunt.signal;
+      const i = BANDS.findIndex((b) => b.id === s.band);
+      const inner = i > 0 ? BANDS[i - 1].max : 0;
+      const viewEdge = (viewRadius + 0.5) * CHUNK_SIZE;
+      const outer = Math.min(BANDS[i]?.max ?? viewEdge, viewEdge * 1.5);
+      const sx = centerX + (s.x - player.x) * scale;
+      const sy = centerY + (s.y - player.y) * scale;
+      const color = s.trend === 'warmer' ? '#f5cf7a' : s.trend === 'colder' ? '#5b8dd9' : '#4ec9e0';
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.14;
+      ctx.beginPath();
+      ctx.arc(sx, sy, outer * scale, s.angle - s.cone, s.angle + s.cone);
+      ctx.arc(sx, sy, inner * scale, s.angle + s.cone, s.angle - s.cone, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+
+    // Wonders you've found: gold, labeled, permanent. The trophy wall.
+    if (hunt?.wonders?.length) {
+      ctx.font = '9px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      hunt.wonders.forEach((w) => {
+        const wx = centerX + (w.x - player.x) * scale;
+        const wy = centerY + (w.y - player.y) * scale;
+        if (wx < -40 || wy < -40 || wx > width + 40 || wy > height + 40) return;
+        ctx.strokeStyle = ACCENT;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = ACCENT;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 === 0 ? 7 : 3;
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          ctx[k === 0 ? 'moveTo' : 'lineTo'](wx + Math.cos(a) * r, wy + Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillText((wonderKind(w.kind)?.label ?? 'WONDER').toUpperCase(), wx, wy - 15);
+      });
+    }
+
     if (player) {
       ctx.save();
       ctx.translate(centerX, centerY);
@@ -203,6 +276,13 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
             <div>
               <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Full Map</h2>
               <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">Galactic Navigation</p>
+              {fullMapData?.hunt && (
+                <p className="mt-1 text-[10px] font-mono tracking-wider uppercase tabular-nums">
+                  <span className="text-ink-dim">Charted {fullMapData.hunt.chartedCount.toLocaleString()} sectors</span>
+                  <span className="text-ink-faint"> · </span>
+                  <span className="text-accent">Wonders {fullMapData.hunt.wonderKinds}/{fullMapData.hunt.wonderTotal}</span>
+                </p>
+              )}
             </div>
             <button
               onClick={onClose}
@@ -234,7 +314,19 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
               <span className="w-2 h-2 rotate-45 bg-accent" />
               Civilization
             </div>
+            <div className="flex items-center gap-2">
+              <span className="text-accent text-[10px] leading-none">★</span>
+              Wonder found
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 border border-dashed border-[#4ec9e0]" />
+              Last Deep Sweep [E]
+            </div>
             <div className="flex items-center gap-2 pt-1 border-t border-line">
+              <span className="w-2 h-2 bg-[#16203a]" />
+              Charted
+            </div>
+            <div className="flex items-center gap-2">
               <span className="w-2 h-2 border border-line-bright" />
               Loaded chunk
             </div>

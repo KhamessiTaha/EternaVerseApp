@@ -11,7 +11,8 @@ export const SUMMIT = RECOLLECTION_BANDS[RECOLLECTION_BANDS.length - 1];
 const NEUTRAL_SEED_COUNT = 2; // first memories stay neutral to seed the mystery
 
 // Comprehension per Codex discovery, by rarity.
-const DISCOVERY_COMPREHENSION = { common: 1, uncommon: 2, rare: 4, exceptional: 8 };
+// legendary = a Wonder (The Hunt): found on purpose, after a chase.
+const DISCOVERY_COMPREHENSION = { common: 1, uncommon: 2, rare: 4, exceptional: 8, legendary: 12 };
 export const comprehensionForDiscovery = (rarity) => DISCOVERY_COMPREHENSION[rarity] ?? 1;
 
 // Mastery weights.
