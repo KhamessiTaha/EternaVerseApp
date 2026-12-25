@@ -14,6 +14,7 @@ import { narrate, pick, CURATOR } from "../narrator.js";
 import { wonderKind, isWonderClass } from "../world/wonders.js";
 import { setOfKind, setProgress } from "../world/wonderSets.js";
 import { createRumourStore, pickRumour, bearingTo, HABITAT_PHRASE } from "../world/rumours.js";
+import { isGenesisActive } from "../firstSession.js";
 
 const TICK_MS = 500;
 const NEXT_LEAD_DELAY_MS = 9000;   // after a find: let the reveal card and the Curator's awe line land first
@@ -97,6 +98,10 @@ export class RumourSystem {
   /** A Wonder was scanned: close its lead, and earn the next one. */
   onWonderFound(id) {
     this.store.remove(id);
+    // During the Genesis Directive the first Wonder is a step, not the start
+    // of a chase: a lead now would pull a new player away from contact and
+    // champion. The arc hands one over when it ends (grant("genesis")).
+    if (isGenesisActive()) return;
     this.scene.time.delayedCall(NEXT_LEAD_DELAY_MS, () => this.grant("wonder"));
   }
 

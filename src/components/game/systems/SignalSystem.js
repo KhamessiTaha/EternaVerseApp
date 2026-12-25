@@ -19,6 +19,7 @@ import {
   SWEEP_RANGE, SWEEP_COOLDOWN_MS, nearestWonder, sweepReading, trendFor, wonderKind,
 } from "../world/wonders.js";
 import { nearestEcho, echoKind } from "../world/echoes.js";
+import { markBeat, genesisHolds } from "../firstSession.js";
 
 const LOCK_COLOR = 0xdfa73f;
 const DETECT_INTERVAL_MS = 600;  // passive "is anything in range" check
@@ -114,6 +115,7 @@ export class SignalSystem {
     }
     this.cooldownUntil = now + SWEEP_COOLDOWN_MS;
     this._pulse(p.x, p.y);
+    markBeat("sweep"); // Genesis Directive: they've used the verb
 
     const hit = this._nearest();
     if (!hit) {
@@ -177,11 +179,14 @@ export class SignalSystem {
     const hit = this._nearest();
     const was = this.detected?.targetId;
     this.detected = hit ? { targetId: hit.id } : null;
-    if (hit && hit.id !== was) {
-      playSfx("signalDetected");
-      if (narrateOnce("hunt-first-detect", pick(CURATOR.hunt.firstDetect), "curious")) {
-        this._hint("A signal. Press [E] to Deep Sweep — it shows which way, roughly. Sweep again as you fly to see if you're getting warmer.", "info", 9000);
-      }
+    if (hit && hit.id !== was) playSfx("signalDetected");
+    // The first-signal teaching waits while the Genesis Directive is still on
+    // an earlier beat (the guaranteed Wonder is in range from spawn, and this
+    // used to talk over the First Light tear). It fires once the arc reaches
+    // "Listen", or straight away for anyone not in the arc.
+    if (hit && !genesisHolds("sweep")
+      && narrateOnce("hunt-first-detect", pick(CURATOR.hunt.firstDetect), "curious")) {
+      this._hint("A signal. Press [E] to Deep Sweep — it shows which way, roughly. Sweep again as you fly to see if you're getting warmer.", "info", 9000);
     }
     // A found Wonder stops being hunted the moment it's scanned.
     if (this.lastSweep?.targetId && this._isFound(this.lastSweep.targetId)) this.lastSweep = null;

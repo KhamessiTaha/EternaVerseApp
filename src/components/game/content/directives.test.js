@@ -39,6 +39,7 @@ test("a brand-new warden in a brand-new cosmos has done nothing", () => {
 test("each beat is satisfied by the thing it actually names", () => {
   const cases = {
     contain: ctx({ universe: { metrics: { anomaliesResolved: 1 } } }),
+    descend: ctx({ universe: { discoveries: [{ category: "star", objectClass: "G" }] } }),
     read: ctx({ certified: ["spiral"] }),
     iron: ctx({ universe: { materials: { iron: 1 } } }),
     forge: ctx({ universe: { upgrades: { scanner: 2 } } }),
@@ -52,6 +53,10 @@ test("each beat is satisfied by the thing it actually names", () => {
   }
   // Every beat is covered by this test.
   assert.deepEqual(Object.keys(cases).sort(), [...DIRECTIVE_IDS].sort());
+});
+
+test("scanning a galaxy from outside is not looking inside one", () => {
+  assert.deepEqual(satisfiedBy(ctx({ universe: { discoveries: [{ category: "galaxy", objectClass: "Sb" }] } })), []);
 });
 
 test("a Mk1 upgrade is NOT forging - that beat wants matter spent", () => {

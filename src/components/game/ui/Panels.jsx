@@ -3,6 +3,8 @@ import { formatNumber, civDesignation } from '../utils';
 import { getStabilityColorKey, getCosmicPhaseLabel, formatTrend } from './statusHelpers';
 import { StatLine, Meter, StatusPill, SectionTitle, Key, icons } from './primitives';
 import { getSettings, onSettingsChange } from '../settings';
+import { visibleControls } from '../firstSession';
+import { useGenesis } from './useGenesis';
 
 const STATUS_COLOR = { running: 'good', paused: 'warn', ended: 'critical' };
 
@@ -187,20 +189,42 @@ export const ControlsHint = () => {
     ? 'ARROWS'
     : (MOVE_LAYOUTS[input.layout] || MOVE_LAYOUTS.azerty);
 
+  // During the Genesis Directive only the keys taught so far are listed
+  // (firstSession.visibleControls); the rest are one click away.
+  const genesis = useGenesis();
+  const [showAll, setShowAll] = useState(false);
+  const learned = visibleControls(genesis);
+  const rows = [
+    ['move', moveKeys, 'move'],
+    ['resolve', 'F', 'resolve anomaly'],
+    ['fire', 'X', 'fire'],
+    ['mode', 'R', 'lance / pulse'],
+    ['scan', 'V', 'scan object'],
+    ['sweep', 'E', 'deep sweep'],
+    ['contact', 'G', 'first contact'],
+    ['materials', 'I', 'materials'],
+    ['crafting', 'U', 'crafting'],
+    ['ability', 'SPACE', 'ability'],
+    ['boost', 'SHIFT', 'boost'],
+    ['menu', 'ESC', 'menu'],
+  ];
+  const shown = learned && !showAll ? rows.filter(([id]) => learned.has(id)) : rows;
+  const hidden = rows.length - shown.length;
+
   return (
     <div className="text-[10px] text-ink-faint text-right leading-loose font-mono pointer-events-auto select-none">
-      <div><Key>{moveKeys}</Key>move</div>
-      <div><Key>F</Key>resolve anomaly</div>
-      <div><Key>X</Key>fire</div>
-      <div><Key>R</Key>lance / pulse</div>
-      <div><Key>V</Key>scan object</div>
-      <div><Key>E</Key>deep sweep</div>
-      <div><Key>G</Key>first contact</div>
-      <div><Key>I</Key>materials</div>
-      <div><Key>U</Key>crafting</div>
-      <div><Key>SPACE</Key>ability</div>
-      <div><Key>SHIFT</Key>boost</div>
-      <div><Key>ESC</Key>menu</div>
+      {shown.map(([id, key, label]) => (
+        <div key={id}><Key>{key}</Key>{label}</div>
+      ))}
+      {learned && (hidden > 0 || showAll) && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="text-ink-faint/70 hover:text-ink-dim transition-colors"
+        >
+          {showAll ? 'fewer controls' : `+${hidden} more controls`}
+        </button>
+      )}
     </div>
   );
 };

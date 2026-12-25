@@ -376,6 +376,7 @@ export const UniverseSceneFactory = (props) => {
         dlog(`✓ Game result was successful, calling anomaly resolution handler`);
         if (anomaly.id === this.firstLightId) this._completeFirstLight();
         else narrateOnce('first-resolve', pick(CURATOR.firstResolve));
+        markBeat('seal'); // any mended tear teaches the verb
 
         // Trigger destruction animation and visual effects
         this.playAnomalyDestructionEffect(anomaly);
@@ -999,6 +1000,7 @@ export const UniverseSceneFactory = (props) => {
       if (this.chunkSystem) this.chunkSystem.forcedAnomaly = null;
       try { localStorage.setItem(this._firstLightKey(), "done"); } catch { /* ignore */ }
       markTutorialDone(); // the account has now seen the guided opening
+      markBeat('seal'); // Genesis Directive: the tear by spawn is mended
       this.time.delayedCall(1200, () => narrate(pick(CURATOR.firstLight.resolve)));
     }
 
@@ -1091,7 +1093,6 @@ export const UniverseSceneFactory = (props) => {
       // the player out beyond it rather than on top of it.
       const spawn = this.world.scale === "planetary" ? { x: 0, y: -1150 } : { x: 0, y: 0 };
       this._enterScale(spawn.x, spawn.y);
-      markBeat('descend'); // first-session arc: they've folded down a scale
       narrate(`Descending into ${descriptor.name}. A whole ${SCALE_LABEL[this.world.scale].toLowerCase()} realm, folded inside a single point of light.`);
     }
 

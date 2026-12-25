@@ -9,22 +9,28 @@
 // load (considerStart), keeps the state beats in sync every refresh
 // (syncUniverse), and speaks the Curator's induction/closing lines - so the
 // rest of the app needs no wiring. Phaser posts the motion beats via markBeat.
-import { useEffect, useRef, useState } from 'react';
+//
+// It sits IN FLOW in the HUD's left column (PhaserGame), in the slot the Daily
+// Survey card takes after the arc - it used to float at the left edge's middle
+// and could overlap that column on short screens.
+//
+// `onComplete` fires once when the arc ends, finished or skipped: the hand-off
+// to the hunt (PhaserGame grants the first lead).
+import { useEffect, useRef } from 'react';
 import {
   GENESIS_BEATS,
-  onGenesis,
   considerStart,
   syncUniverse,
   dismissGenesis,
 } from '../firstSession';
 import { narrate, CURATOR } from '../narrator';
+import { useGenesis } from './useGenesis';
 
-export const GenesisDirective = ({ universe }) => {
-  const [snap, setSnap] = useState({ active: false, finished: false, done: new Set() });
+export const GenesisDirective = ({ universe, onComplete }) => {
+  const snap = useGenesis();
   const finishedRef = useRef(false);
-
-  // Subscribe to the arc store.
-  useEffect(() => onGenesis(setSnap), []);
+  const completeRef = useRef(onComplete);
+  completeRef.current = onComplete;
 
   // Evaluate on universe id change. The spoken opening now belongs to the
   // scripted First Light sequence (scene-side); the checklist here stays as
@@ -39,22 +45,30 @@ export const GenesisDirective = ({ universe }) => {
   }, [universe]);
 
   // On completion: the Curator's closing line, a beat to savor the flourish,
-  // then dismiss for good.
+  // then dismiss for good and hand off to the hunt.
   useEffect(() => {
     if (snap.finished && !finishedRef.current) {
       finishedRef.current = true;
       narrate(CURATOR.genesis.complete);
-      const t = setTimeout(() => dismissGenesis(), 5200);
+      const t = setTimeout(() => {
+        dismissGenesis();
+        completeRef.current?.();
+      }, 5200);
       return () => clearTimeout(t);
     }
   }, [snap.finished]);
+
+  const skip = () => {
+    dismissGenesis();
+    completeRef.current?.();
+  };
 
   if (!snap.active) return null;
 
   const currentId = GENESIS_BEATS.find((b) => !snap.done.has(b.id))?.id ?? null;
 
   return (
-    <div className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 z-20 w-[250px]">
+    <div className="w-64">
       <div className="pointer-events-auto border border-line bg-void/85 backdrop-blur-sm">
         <div className="flex items-center justify-between border-b border-line px-3.5 py-2">
           <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-accent">
@@ -119,7 +133,7 @@ export const GenesisDirective = ({ universe }) => {
               );
             })}
             <button
-              onClick={dismissGenesis}
+              onClick={skip}
               className="mt-1 w-full border-t border-line px-3.5 py-1.5 text-left font-mono text-[9px] tracking-wider uppercase text-ink-faint transition-colors hover:text-ink-dim"
             >
               Skip induction

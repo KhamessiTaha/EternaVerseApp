@@ -44,6 +44,7 @@ import { GameMenu } from "./game/ui/GameMenu";
 import { NarratorOverlay } from "./game/ui/NarratorOverlay";
 import { CuratorLogPanel } from "./game/ui/CuratorLogPanel";
 import { GenesisDirective } from "./game/ui/GenesisDirective";
+import { useGenesis } from "./game/ui/useGenesis";
 import { CivilizationLocatorPanel } from "./game/ui/CivilizationLocatorPanel";
 import { narrate, narrateOnce, pick, CURATOR } from "./game/narrator";
 import { resetTutorial } from "./game/tutorialGate";
@@ -163,6 +164,14 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
   useEffect(() => {
     if (leadGrant) sceneRef.current?.grantRumour?.(leadGrant.source);
   }, [leadGrant]);
+
+  // The Genesis Directive ended (finished or skipped): hand the new warden
+  // their first lead, so the hunt picks up where the induction stops.
+  // RumourSystem holds the usual Wonder-found lead back during the arc.
+  const genesis = useGenesis();
+  const handleGenesisComplete = () => {
+    setTimeout(() => sceneRef.current?.grantRumour?.('genesis'), 2500);
+  };
   useEffect(() => {
     if (!dailyCelebration) return;
     // After the survey banner has had its moment.
@@ -463,9 +472,12 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       <div className="absolute top-5 left-5 z-10 flex flex-col gap-3">
         <ResearchCounter universe={universe} />
         <PrimaryInstrument universe={universe} />
-        <PurposePanel universe={universe} />
+        <PurposePanel universe={universe} inducting={genesis.active} />
+        {/* A new warden's induction (firstSession.js) takes the last slot;
+            the Daily Survey waits until it's over - one list at a time. */}
+        <GenesisDirective universe={universe} onComplete={handleGenesisComplete} />
         {/* Today's survey: last in reading order - a nudge, not a headline. */}
-        <DailySurveyCard daily={daily} />
+        {!genesis.active && <DailySurveyCard daily={daily} />}
       </div>
 
       {/* Right column: radar, console, controls hint - stacked in normal
@@ -706,7 +718,6 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       />
       <NarratorOverlay />
       <CuratorLogPanel isOpen={isCuratorLogOpen} onClose={() => setIsCuratorLogOpen(false)} />
-      <GenesisDirective universe={universe} />
 
       <div id="phaser-container" className="w-full h-full" />
     </div>

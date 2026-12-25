@@ -278,7 +278,7 @@ export const CURATOR = {
   },
   genesis: {
     open: "So. A new warden, a fresh universe, and me to watch you fumble through both. I've left you a short list of first acts - top left. Complete them and I'll stop hovering. Mostly.",
-    complete: "Move, scan, descend, speak, choose. That is the whole of it - the rest is just scale. You know the loop now. Everything from here is depth. Try not to drown.",
+    complete: "Mend, scan, listen, hunt, speak, choose. That is the whole of it - the rest is just scale. You know the loop now. Everything from here is depth. Try not to drown.",
   },
   greetings: {
     dark_ages: "In the beginning there was nothing. Then you showed up. I'm still deciding whether that's an improvement.",
@@ -369,6 +369,9 @@ export const CURATOR = {
       anomaly: (sig, where) => `Sealing that tear cleared the static for a moment, and I caught something underneath it: "${sig}" ${where}. It's on your map.`,
       daily: (sig, where) => `A survey that thorough turns up things nobody asked for. A faint one: "${sig}" ${where}. Marked on your map.`,
       backfill: (sig, where) => `I've been listening while you flew. There's something out past sweep range: "${sig}" ${where}. It's on your map [M].`,
+      // The Genesis Directive's hand-off: the induction ends, and the hunt
+      // that will carry the rest of the game begins.
+      genesis: (sig, where) => `One more thing before I stop telling you what to do. Out past sweep range there's another one: "${sig}" ${where}. I've marked where on your map [M]. From here on, the universe is yours to chase.`,
       forSet: (label) => `If I'm right about what it is, it would finish ${label}.`,
       arrived: [
         "This is where the rumour pointed. It's in here somewhere - sweep [E].",

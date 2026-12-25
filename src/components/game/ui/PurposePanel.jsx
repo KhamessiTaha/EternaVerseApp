@@ -6,7 +6,8 @@
 // your chosen people's climb up the Kardashev ladder, the cosmic clock ticking
 // against you, and your cross-universe Warden rank.
 import { civDesignation } from '../utils';
-import { getWarden } from '../wardenProgress';
+import { getWarden, getDirectivesDone } from '../wardenProgress';
+import { currentDirective, directiveProgress } from '../content/directives';
 
 const TIERS = ['Type0', 'Type1', 'Type2', 'Type3'];
 const TIER_LABEL = { Type0: '0', Type1: 'I', Type2: 'II', Type3: 'III' };
@@ -26,9 +27,15 @@ const overallProgress = (civ) => {
   return Math.min(1, (idx + within) / 3);
 };
 
-export const PurposePanel = ({ universe }) => {
+export const PurposePanel = ({ universe, inducting = false }) => {
   const cs = universe?.currentState;
   if (!cs) return null;
+
+  // Read per render: it advances on universe sync (PhaserGame), which is also
+  // what re-renders this panel. Cheap - one small localStorage parse.
+  const arcDone = getDirectivesDone();
+  const next = currentDirective(arcDone);
+  const arc = directiveProgress(arcDone);
 
   const chosen = (universe.civilizations || []).find((c) => c.id === universe.chosenCivId && !c.extinct);
   const warden = getWarden();
@@ -75,13 +82,32 @@ export const PurposePanel = ({ universe }) => {
             <p className="text-[11px] text-ink-dim leading-relaxed mb-1.5">
               Raise a people from first fire to the stars — before the universe dies.
             </p>
-            <div className="text-[10px] text-warn flex items-center gap-1.5">
-              <span className="animate-pulse">⚑</span>
-              <span>Champion a civilization to begin. Locate one [B], hail it [G].</span>
-            </div>
+            {/* During the induction the Genesis Directive carries this step in
+                order; a second pulsing instruction would compete with it. */}
+            {!inducting && (
+              <div className="text-[10px] text-warn flex items-center gap-1.5">
+                <span className="animate-pulse">⚑</span>
+                <span>Champion a civilization to begin. Locate one [B], hail it [G].</span>
+              </div>
+            )}
           </>
         )}
       </div>
+
+      {/* The Long Directive (content/directives.js): after the induction, the
+          game's next thread, always one line away instead of buried in the
+          Missions panel. */}
+      {!inducting && next && (
+        <div className="px-3 py-1.5 border-t border-line/60 text-[10px] leading-snug">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-ink-faint uppercase tracking-wider text-[9px]">Next</span>
+            <span className="text-ink-faint text-[9px] tabular-nums">{arc.done}/{arc.total} · [O]</span>
+          </div>
+          <div className="text-ink-dim mt-0.5">
+            {next.label} <span className="text-accent">· {next.hint}</span>
+          </div>
+        </div>
+      )}
 
       <div className="px-3 py-1.5 border-t border-line/60 flex items-center justify-between text-[9px]">
         <span className="text-ink-faint uppercase tracking-wider">{warden.title}</span>

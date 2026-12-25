@@ -53,6 +53,8 @@ import { hasSeenEnding, markEndingSeen } from "../components/game/content/univer
 // per death, and keeps the latter lazily loaded so a ~1MB renderer is only
 // ever fetched when a death without a film actually happens.
 import { UniverseEnding } from "../components/game/ui/UniverseEnding";
+import { useGenesis } from "../components/game/ui/useGenesis";
+import { isGenesisActive } from "../components/game/firstSession";
 
 // The discoveries response carries the universe's legacy echoes and materials
 // (a found remnant pays materials and stamps its echo found). Only the fields
@@ -68,6 +70,7 @@ const GameplayPage = () => {
   const toast = useToast();
   const fromBigBang = location.state?.fromBigBang;
   const [universe, setUniverse] = useState(null);
+  const genesisActive = useGenesis().active;
   const [error, setError] = useState(null);
   const [digest, setDigest] = useState(null);
   const [lastSimulation, setLastSimulation] = useState(Date.now());
@@ -600,6 +603,11 @@ const GameplayPage = () => {
   // Greet each new day's survey once (per device), after the universe is up.
   useEffect(() => {
     if (!universe || !daily || daily.completed) return;
+    // A new warden's induction comes first; the survey card is hidden until it
+    // ends, so the greeting waits too (and runs when genesisActive flips).
+    // Read the module state, not just the hook: the arc starts in a child's
+    // effect during this same commit.
+    if (isGenesisActive()) return;
     const KEY = 'ev:daily-greeted';
     try {
       if (localStorage.getItem(KEY) === daily.day) return;
@@ -610,7 +618,7 @@ const GameplayPage = () => {
       'warm',
     ), 4000);
     return () => clearTimeout(t);
-  }, [universe, daily]);
+  }, [universe, daily, genesisActive]);
 
   // The Self: score Neglect from each universe transition - the fabric tearing
   // into crisis, or a people you had met left to go extinct. Feeds The Unmaker.

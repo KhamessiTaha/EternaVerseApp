@@ -2,14 +2,14 @@
 //
 // THE LONG DIRECTIVE - Act II.
 //
-// firstSession.js runs Act I: five beats that teach the loop (move, scan,
-// descend, contact, champion) and then get out of the way. After that the game
+// firstSession.js runs Act I: seven beats that teach the loop (move, mend,
+// scan, sweep, find a Wonder, contact, champion) and then get out of the way. After that the game
 // says nothing more, which is a problem, because almost everything EternaVerse
 // has to offer lives past that point - containment, morphology, harvesting,
 // nucleosynthesis, crafting, sieges, artifacts, ascension. A player finished
 // Act I and was handed a beautiful sandbox with no thread.
 //
-// This is the thread. Eight beats, from "hold the fabric together" to "carry a
+// This is the thread. Nine beats, from "hold the fabric together" to "carry a
 // people to the stars", each one naming a thing the universe can do that you
 // probably don't know about yet.
 //
@@ -42,6 +42,17 @@ export const DIRECTIVES = [
       "Something has torn. Fly into it and hold it closed — how cleanly you do it is the whole difference between a scar and a wound.",
     reward: "The universe is a thing that can be kept. That is the job.",
     done: (ctx) => num(ctx?.universe?.metrics?.anomaliesResolved) >= 1,
+  },
+  {
+    // Moved here from the Genesis Directive (firstSession.js), which now
+    // teaches the hunt instead: descending is depth, not the spine.
+    id: "descend",
+    label: "Look inside a galaxy",
+    hint: "descend · scan a star",
+    instruction:
+      "A galaxy is not a dot. Fly into one and fold down into its stars - then into a star, and its worlds. Catalog something only the inside holds.",
+    reward: "Every point of light is a door. You know that now.",
+    done: (ctx) => (ctx?.universe?.discoveries || []).some((d) => d?.category === "star" || d?.category === "planet"),
   },
   {
     id: "read",
