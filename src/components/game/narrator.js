@@ -363,6 +363,23 @@ export const CURATOR = {
       "Silence. Some marvels prefer crowded clusters, some prefer the empty voids. Wherever they are, it isn't within earshot. Fly, then sweep.",
     ],
   },
+  // THE DAILY SURVEY. Once-a-day greeting, a nod per task, and a proper beat
+  // for finishing - the streak is the thing being protected, so name it.
+  daily: {
+    intro: [
+      "New day, new survey. Three things I'd like catalogued before the clock turns over - they're on your left.",
+      "Today's survey is in. Nothing heroic, warden - just three good reasons to go somewhere you haven't been.",
+    ],
+    introStreak: (n) => `Day ${n + 1} if you finish today's survey. I've been counting. Don't make me stop.`,
+    task: [
+      "One down. Survey noted.",
+      "Logged. That's one off today's list.",
+      "Good. The survey ledger approves - it rarely does.",
+    ],
+    complete: (n) => n > 1
+      ? `Survey complete. That's ${n} days running. The universe notices consistency; so do I.`
+      : "Survey complete. Come back tomorrow and we'll start a streak worth protecting.",
+  },
   // SITUATIONS: the large beat, one every 15-20 minutes. These lines carry the
   // stakes and the clock, because a situation the player doesn't NOTICE is
   // just ambient noise with a countdown attached.

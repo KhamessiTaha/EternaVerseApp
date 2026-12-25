@@ -25,7 +25,7 @@ import {
 } from "../api/universeApi";
 import { materialById } from "../components/game/world/materials";
 import { artifactById } from "../components/game/content/artifacts";
-import { getPantheon, getWorks } from "../api/userApi";
+import { getPantheon, getWorks, getDaily } from "../api/userApi";
 import { Button } from "../components/ui/primitives";
 import { FadeFromColor } from "../components/ui/ScreenFlash";
 import { useToast } from "../components/ui/ToastProvider";
@@ -72,6 +72,30 @@ const GameplayPage = () => {
   const simulationInProgress = useRef(false);
   const playerPositionRef = useRef({ x: 0, y: 0 });
   const pendingDiscoveriesRef = useRef([]);
+  // The Daily Survey (backend utils/dailySurvey.js): today's contract, and
+  // the completion beat when all three tasks land.
+  const [daily, setDaily] = useState(null);
+  const [dailyCelebration, setDailyCelebration] = useState(null);
+
+  // Any server response that counted toward the survey carries `daily`.
+  // Adopt it, and celebrate whatever it says just finished.
+  const applyDaily = (d) => {
+    if (!d?.tasks) return;
+    setDaily(d);
+    for (const i of d.newlyDone || []) {
+      const t = d.tasks[i];
+      if (!t) continue;
+      playSfx('surveyMilestone');
+      toast(`Daily Survey ✓ ${t.title} (+${t.reward} RP)`, 'success', 5000);
+    }
+    if (d.completedNow) {
+      playSfx('minigameWin');
+      setDailyCelebration({ streak: d.streak, bestStreak: d.bestStreak, bonus: d.bonusPaid, key: Date.now() });
+      narrate(CURATOR.daily.complete(d.streak), 'proud');
+    } else if (d.newlyDone?.length) {
+      narrate(pick(CURATOR.daily.task), 'amused');
+    }
+  };
 
   const handlePlayerPositionUpdate = (position) => {
     playerPositionRef.current = position;
@@ -236,6 +260,7 @@ const GameplayPage = () => {
             resolvedAnomaliesRef.current.add(anomaly.id);
 
             setUniverse(data.universe);
+            applyDaily(data.daily);
             dlog(`✅ Backend anomaly resolved!`);
             dlog(`   Stability boost: +${(data.stabilityBoost * 100).toFixed(2)}%`);
             dlog(`   New stability: ${(data.universe.currentState.stabilityIndex * 100).toFixed(1)}%`);
@@ -266,6 +291,7 @@ const GameplayPage = () => {
           if (data.ok && data.universe) {
             setUniverse(data.universe);
             announceAchievements(data.newAchievements);
+            applyDaily(data.daily);
             dlog(`✅ Minor anomaly resolved (+${data.reward} RP)`);
           }
         } catch (apiErr) {
@@ -318,6 +344,7 @@ const GameplayPage = () => {
         setUniverse((prev) => (prev ? { ...prev, research: data.research } : prev));
       }
       announceAchievements(data.newAchievements);
+      applyDaily(data.daily);
     } catch {
       // Server dedup makes retries safe; flush on the next simulate tick.
       pendingDiscoveriesRef.current.push(queued(discovery));
@@ -516,6 +543,37 @@ const GameplayPage = () => {
       if (elsewhere.length > 0) narrate(CURATOR.worksEcho(elsewhere), 'warm');
     });
   }, [universe, id]);
+
+  // The Daily Survey: load today's contract, and fetch the next one the moment
+  // the UTC day turns over (a player mid-session at midnight gets the new
+  // contract without reloading).
+  useEffect(() => {
+    let cancelled = false;
+    let timer = null;
+    const load = () => getDaily().then((d) => {
+      if (cancelled || !d) return;
+      setDaily(d);
+      const wait = new Date(d.resetsAt).getTime() - Date.now() + 2000;
+      if (wait > 0 && wait < 2 * 86400000) timer = setTimeout(load, wait);
+    });
+    load();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, []);
+
+  // Greet each new day's survey once (per device), after the universe is up.
+  useEffect(() => {
+    if (!universe || !daily || daily.completed) return;
+    const KEY = 'ev:daily-greeted';
+    try {
+      if (localStorage.getItem(KEY) === daily.day) return;
+      localStorage.setItem(KEY, daily.day);
+    } catch { return; }
+    const t = setTimeout(() => narrate(
+      daily.streak > 0 ? CURATOR.daily.introStreak(daily.streak) : pick(CURATOR.daily.intro),
+      'warm',
+    ), 4000);
+    return () => clearTimeout(t);
+  }, [universe, daily]);
 
   // The Self: score Neglect from each universe transition - the fabric tearing
   // into crisis, or a people you had met left to go extinct. Feeds The Unmaker.
@@ -777,7 +835,10 @@ const GameplayPage = () => {
           );
           const latest = [...results].reverse().find((r) => r?.ok && r.research);
           if (latest) setUniverse((prev) => (prev ? { ...prev, research: latest.research } : prev));
-          for (const r of results) announceAchievements(r?.newAchievements);
+          for (const r of results) {
+            announceAchievements(r?.newAchievements);
+            applyDaily(r?.daily);
+          }
           if (dropped.length) dlog(`⚠️ Gave up on ${dropped.length} discovery submission(s)`, dropped);
         }
 
@@ -942,6 +1003,8 @@ const GameplayPage = () => {
         onPreviewEnding={setPreviewEnd}
         onHarvest={handleHarvest}
         onBuildArtifact={handleBuildArtifact}
+        daily={daily}
+        dailyCelebration={dailyCelebration}
       />
       {previewEnd && (
         <CinematicBoundary

@@ -52,6 +52,18 @@ export const getWorks = async () => {
 // Every species that has reached the stars under this player, across every
 // universe they've ever kept. Newest first. Survives the universe that
 // produced it, which is the whole point of it existing.
+// Today's Daily Survey (contract, progress, streak). Null on failure - the
+// survey is a bonus layer and must never block entering a universe.
+export const getDaily = async () => {
+  try {
+    const res = await axios.get(`${API_URL}/daily`, getAuthHeaders());
+    return res.data.daily || null;
+  } catch (error) {
+    console.error("Error fetching daily survey:", error.response?.data || error.message);
+    return null;
+  }
+};
+
 export const getPantheon = async () => {
   try {
     const res = await axios.get(`${API_URL}/pantheon`, getAuthHeaders());

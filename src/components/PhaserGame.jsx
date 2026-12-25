@@ -27,6 +27,7 @@ import { MaterialsPanel } from "./game/ui/MaterialsPanel";
 import { DiscoveryToast } from "./game/ui/DiscoveryToast";
 import { SignalOverlay } from "./game/ui/SignalOverlay";
 import { WonderReveal } from "./game/ui/WonderReveal";
+import { DailySurveyCard, DailyCompleteBanner } from "./game/ui/DailySurveyCard";
 import { WONDER_COUNT, isWonderClass } from "./game/world/wonders";
 import { OutfittingPanel } from "./game/ui/OutfittingPanel";
 import { SettingsPanel } from "./game/ui/SettingsPanel";
@@ -50,7 +51,7 @@ import { getLoadout } from "../api/userApi";
 import { setLoadoutLocal } from "./game/loadoutStore";
 import { playSfx, stopEngine, stopAmbient } from "./game/audio";
 
-const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact }) => {
+const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration }) => {
   const { user } = useContext(AuthContext);
   const toast = useToast();
 
@@ -433,6 +434,8 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
         <ResearchCounter universe={universe} />
         <PrimaryInstrument universe={universe} />
         <PurposePanel universe={universe} />
+        {/* Today's survey: last in reading order - a nudge, not a headline. */}
+        <DailySurveyCard daily={daily} />
       </div>
 
       {/* Right column: radar, console, controls hint - stacked in normal
@@ -507,6 +510,10 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       {/* Discovery toast + Codex + Outfitting overlays */}
       <DiscoveryToast toast={discoveryToast} />
       <WonderReveal reveal={wonderReveal} />
+      <DailyCompleteBanner
+        celebration={dailyCelebration}
+        delayMs={wonderReveal ? Math.max(0, wonderReveal.key + 6800 - Date.now()) : 0}
+      />
       <CodexPanel
         isOpen={isCodexOpen}
         onClose={() => setIsCodexOpen(false)}
