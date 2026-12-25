@@ -6,7 +6,7 @@ import { Button } from "./ui/primitives";
 import { APP_VERSION, APP_COMMIT, versionLabel } from "../version";
 
 const NavHeader = () => {
-  const { user, logout } = useContext(AuthContext);
+  const { user, logout, offline } = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -20,7 +20,8 @@ const NavHeader = () => {
   }, [navigate]);
 
   const navItems = [
-    { path: "/", label: "Home", icon: Home, showAlways: true },
+    // Desktop: "/" is the dashboard, so a Home tab would be a duplicate.
+    ...(offline ? [] : [{ path: "/", label: "Home", icon: Home, showAlways: true }]),
     { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard, showWhenLoggedIn: true },
   ];
 
@@ -79,15 +80,17 @@ const NavHeader = () => {
                 <div className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 border border-line">
                   <User size={14} className="text-ink-faint" />
                   <div className="text-xs font-mono">
-                    <span className="text-ink-faint">connected as </span>
+                    <span className="text-ink-faint">{offline ? "playing offline as " : "connected as "}</span>
                     <span className="text-ink">{user.username}</span>
                   </div>
                 </div>
 
-                <Button variant="danger" onClick={handleLogout} className="px-4 py-2">
-                  <LogOut size={15} />
-                  <span className="hidden sm:inline">Logout</span>
-                </Button>
+                {!offline && (
+                  <Button variant="danger" onClick={handleLogout} className="px-4 py-2">
+                    <LogOut size={15} />
+                    <span className="hidden sm:inline">Logout</span>
+                  </Button>
+                )}
               </>
             ) : (
               <>

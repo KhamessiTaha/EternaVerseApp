@@ -1,11 +1,17 @@
-import { createContext, useState, useEffect, useCallback } from "react";
+import { createContext, useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import { startSelfSync, flushSelfSync, _resetSelfSync } from "../components/game/selfSync";
+import { IS_OFFLINE, localSignIn } from "../offline";
 
 export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  // Desktop: nothing renders until the local profile is signed in, so no
+  // screen ever flashes "please log in" at a player who has no login.
+  const [ready, setReady] = useState(!IS_OFFLINE);
+  const [offlineError, setOfflineError] = useState(null);
+  const signingIn = useRef(null);
 
   // Logout function (defined first so it can be used in useEffect)
   const logout = useCallback(() => {
@@ -19,6 +25,27 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   }, []);
 
+  const login = useCallback((userData, token) => {
+    localStorage.setItem("user", JSON.stringify(userData));
+    localStorage.setItem("token", token);
+    setUser(userData);
+    startSelfSync();
+  }, []);
+
+  // Desktop: (re)sign in to the local profile. Concurrent callers share one
+  // request, so a burst of refused calls can't stampede the sign-in.
+  const signInLocally = useCallback(() => {
+    if (!signingIn.current) {
+      signingIn.current = localSignIn()
+        .then((data) => {
+          login(data, data.token);
+          return data.token;
+        })
+        .finally(() => { signingIn.current = null; });
+    }
+    return signingIn.current;
+  }, [login]);
+
   // Setup axios interceptor to handle token expiration. Only 401/403 mean
   // "session over" - the backend uses 400 for ordinary validation errors
   // (e.g. resolving an already-resolved anomaly), which must never log the
@@ -26,7 +53,19 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const interceptor = axios.interceptors.response.use(
       (response) => response,
-      (error) => {
+      async (error) => {
+        const status = error.response?.status;
+        if (IS_OFFLINE && (status === 401 || status === 403)) {
+          // There is no logging out of the local profile: sign in again and
+          // replay the request once.
+          const config = error.config;
+          if (!config || config._evRetried || /\/auth\/local$/.test(config.url || "")) throw error;
+          const token = await signInLocally();
+          config._evRetried = true;
+          if (typeof config.headers?.set === "function") config.headers.set("Authorization", `Bearer ${token}`);
+          else config.headers = { ...config.headers, Authorization: `Bearer ${token}` };
+          return axios(config);
+        }
         if (error.response && (error.response.status === 401 || error.response.status === 403)) {
           // Token is expired or invalid - automatically logout
           logout();
@@ -41,10 +80,23 @@ export const AuthProvider = ({ children }) => {
     return () => {
       axios.interceptors.response.eject(interceptor);
     };
-  }, [logout]);
+  }, [logout, signInLocally]);
+
+  // Desktop: sign in to the local profile on launch.
+  const startOffline = useCallback(() => {
+    setOfflineError(null);
+    signInLocally()
+      .then(() => setReady(true))
+      .catch((err) => setOfflineError(err?.message || "The local game server did not answer."));
+  }, [signInLocally]);
+
+  useEffect(() => {
+    if (IS_OFFLINE) startOffline();
+  }, [startOffline]);
 
   // Initialize user from localStorage and validate token
   useEffect(() => {
+    if (IS_OFFLINE) return;
     const storedUser = localStorage.getItem("user");
     const token = localStorage.getItem("token");
 
@@ -63,16 +115,26 @@ export const AuthProvider = ({ children }) => {
     }
   }, [logout]);
 
-  const login = (userData, token) => {
-    localStorage.setItem("user", JSON.stringify(userData));
-    localStorage.setItem("token", token);
-    setUser(userData);
-    startSelfSync();
-  };
-
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
-      {children}
+    <AuthContext.Provider value={{ user, login, logout, offline: IS_OFFLINE }}>
+      {ready ? children : (
+        <div className="flex flex-col items-center justify-center gap-4 min-h-screen bg-void">
+          <p className={`font-mono text-[11px] uppercase tracking-[0.3em] ${offlineError ? "text-ink-dim" : "text-ink-faint animate-pulse"}`}>
+            {offlineError ? "Could not open your saves" : "Opening your saves…"}
+          </p>
+          {offlineError && (
+            <>
+              <p className="font-mono text-xs text-ink-faint max-w-md text-center">{offlineError}</p>
+              <button
+                onClick={startOffline}
+                className="px-4 py-2 font-mono text-xs border border-line text-ink hover:border-accent"
+              >
+                Try again
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </AuthContext.Provider>
   );
 };

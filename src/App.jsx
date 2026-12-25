@@ -29,7 +29,10 @@ const EngineLoader = () => (
 );
 
 function App() {
-  const { user } = useContext(AuthContext);
+  const { user, offline } = useContext(AuthContext);
+  // Desktop edition: one local profile, already signed in - the landing page
+  // and the account screens have nothing to offer, so they lead to the game.
+  const toGame = <Navigate to="/dashboard" replace />;
 
   return (
     <ToastProvider>
@@ -48,9 +51,9 @@ function App() {
         <main className="flex-1 overflow-auto">
           <Suspense fallback={<EngineLoader />}>
           <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={!user ? <Login /> : <Navigate to="/dashboard" />} />
-            <Route path="/register" element={!user ? <Register /> : <Navigate to="/login" />} />
+            <Route path="/" element={offline ? toGame : <Home />} />
+            <Route path="/login" element={offline ? toGame : !user ? <Login /> : <Navigate to="/dashboard" />} />
+            <Route path="/register" element={offline ? toGame : !user ? <Register /> : <Navigate to="/login" />} />
             <Route
               path="/big-bang/:id"
               element={
