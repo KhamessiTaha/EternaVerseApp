@@ -5,6 +5,7 @@
 // closes the menu and opens the target.
 import { useNavigate } from 'react-router-dom';
 import { Key } from './primitives';
+import { APP_VERSION, desktopInfo, versionLabel } from '../../../version';
 
 const ENTRIES = [
   { id: 'missions', label: 'Objectives', hotkey: 'O' },
@@ -71,6 +72,11 @@ export const GameMenu = ({ isOpen, onClose, onOpenPanel, universeName }) => {
           >
             <span>EXIT TO DASHBOARD</span>
           </button>
+        </div>
+
+        <div className="border-t border-line px-5 py-2 font-mono text-[9px] tracking-wider uppercase text-ink-faint tabular-nums">
+          EternaVerse {versionLabel(APP_VERSION)}
+          {desktopInfo()?.appVersion && <> · Desktop {versionLabel(desktopInfo().appVersion)}</>}
         </div>
       </div>
     </div>

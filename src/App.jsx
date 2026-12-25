@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import UniverseCreation from "./pages/UniverseCreation";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { GuestBanner } from "./components/GuestBanner";
+import { UpdateNotice } from "./components/UpdateNotice";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import './index.css';
 import './App.css';
@@ -39,6 +40,9 @@ function App() {
 
         {/* Demo → account conversion prompt (only visible during a guest session) */}
         <GuestBanner />
+
+        {/* "A newer version is out": reload (web) or download (desktop) */}
+        <UpdateNotice />
 
         {/* Main Content Area - Takes remaining space */}
         <main className="flex-1 overflow-auto">

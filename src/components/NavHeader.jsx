@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { LogOut, Home, LayoutDashboard, User } from "lucide-react";
 import { Button } from "./ui/primitives";
+import { APP_VERSION, APP_COMMIT, versionLabel } from "../version";
 
 const NavHeader = () => {
   const { user, logout } = useContext(AuthContext);
@@ -41,6 +42,9 @@ const NavHeader = () => {
             <span className="w-2 h-2 bg-accent group-hover:bg-ink transition-colors" />
             <span className="font-mono text-[15px] tracking-[0.08em] text-ink font-medium">
               ETERNAVERSE
+            </span>
+            <span className="font-mono text-[10px] tracking-wider text-ink-faint self-end mb-[3px]" title={APP_COMMIT ? `build ${APP_COMMIT.slice(0, 7)}` : undefined}>
+              {versionLabel(APP_VERSION)}
             </span>
           </div>
 

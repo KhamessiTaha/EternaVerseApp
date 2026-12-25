@@ -151,6 +151,19 @@ function commitsSince(tag) {
     });
 }
 
+/**
+ * The version THIS commit has, or is about to get: the next release if the
+ * commits since the last tag are release-worthy, otherwise the last tag.
+ * Used by the web build to stamp the version into the app at deploy time -
+ * the deploy runs before the release workflow has created the tag, but both
+ * apply the same rules to the same history, so they agree.
+ */
+function versionFromGit({ baseline = null } = {}) {
+  const lastTag = lastReleaseTag();
+  const commits = commitsSince(lastTag);
+  return { lastTag, ...planRelease({ lastTag, baseline, commits }) };
+}
+
 function argValues(argv, name) {
   const out = [];
   argv.forEach((a, i) => { if (a === name && argv[i + 1] !== undefined) out.push(argv[i + 1]); });
@@ -195,4 +208,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { parseCommit, levelOf, bump, planRelease, renderNotes, parseVersion };
+module.exports = { parseCommit, levelOf, bump, planRelease, renderNotes, parseVersion, versionFromGit };

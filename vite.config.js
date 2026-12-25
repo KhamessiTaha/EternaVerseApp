@@ -1,9 +1,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { resolveAppVersion, appVersionPlugin } from './scripts/appVersion.js'
+
+// The release version, stamped into the app and /version.json
+// (scripts/appVersion.js).
+const appVersion = resolveAppVersion()
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), appVersionPlugin(appVersion)],
   build: {
     // Phaser (~1.5 MB) is a single monolithic package that can't be split
     // further; it and the three.js ecosystem are lazy-loaded, per-route
