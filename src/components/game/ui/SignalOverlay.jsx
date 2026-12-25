@@ -38,12 +38,28 @@ const LeadLine = ({ lead }) => (
   </div>
 );
 
-export const SignalOverlay = ({ signal, lead }) => {
+// The nearest legacy echo (systems/EchoSystem.js) - something from one of your
+// own past universes. Same idea as a lead, in the echo's own colour.
+const EchoLine = ({ echo }) => (
+  <div
+    className="pointer-events-none font-mono text-[10px] tracking-[0.2em] uppercase px-3 py-1 border bg-void-raised/70 tabular-nums"
+    style={{ borderColor: `${echo.color}55` }}
+  >
+    <span style={{ color: echo.color }}>✦ Echo{echo.count > 1 ? ` 1/${echo.count}` : ''}</span>
+    <span className="text-ink-faint"> · </span>
+    {echo.inside
+      ? <span className="text-ink">It&apos;s close — <span style={{ color: echo.color }}>[E]</span> sweep</span>
+      : <span className="text-ink-dim">{echo.compass} · {echo.sectors} sectors</span>}
+  </div>
+);
+
+export const SignalOverlay = ({ signal, lead, echo }) => {
   const body = <SignalBody signal={signal} />;
-  if (!lead || !signal) return body;
+  if (!signal || (!lead && !echo)) return body;
   return (
     <>
-      <LeadLine lead={lead} />
+      {echo && <EchoLine echo={echo} />}
+      {lead && <LeadLine lead={lead} />}
       {body}
     </>
   );
@@ -56,7 +72,7 @@ const SignalBody = ({ signal }) => {
   if (reading) {
     const t = TREND[reading.trend] ?? TREND.new;
     const locked = reading.band === 'locked';
-    const color = locked ? '#dfa73f' : t.color;
+    const color = reading.color ?? (locked ? '#dfa73f' : t.color);
     const bars = BAND_FILL[reading.band] ?? 1;
     return (
       <div
@@ -64,7 +80,9 @@ const SignalBody = ({ signal }) => {
         style={{ borderColor: `${color}66`, animation: 'toast-in 0.2s ease-out' }}
       >
         <div className="flex items-center justify-between gap-4 text-[9px] tracking-[0.25em] uppercase">
-          <span style={{ color }}>{locked ? 'Signal locked' : 'Deep sweep'}</span>
+          <span style={{ color }}>
+            {locked ? 'Signal locked' : 'Deep sweep'}{reading.echo ? ' · echo' : ''}
+          </span>
           <span className="flex items-end gap-[2px]" aria-label={`signal strength ${bars} of 4`}>
             {[1, 2, 3, 4].map((i) => (
               <span

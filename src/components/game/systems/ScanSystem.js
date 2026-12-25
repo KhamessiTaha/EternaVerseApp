@@ -20,6 +20,7 @@ import { ClassifyPrompt, showClassifyResult } from "../ui/classifyPrompt.js";
 import { getClassInfo } from "../world/researchValues.js";
 import { getChunkWeb } from "../world/densityField.js";
 import { getChunkCoords } from "../utils";
+import { echoKind } from "../world/echoes.js";
 
 // Survey streak: chaining scans builds a combo that makes scans FASTER and
 // worth more RP, but a decay window means you have to keep moving/finding.
@@ -294,14 +295,19 @@ export class ScanSystem {
 
     // A hot streak scans faster - flow is self-reinforcing.
     const speed = Math.max(0.45, 1 - Math.min(this.streak, STREAK_MAX_SPEEDUP) * 0.06);
+    // Legacy echoes are found the same way and get the same held breath, in
+    // their own colour.
+    const isEcho = target.discovery.category === "echo";
     const isWonder = target.discovery.category === "wonder";
-    const channel = SCAN_DURATION_MS * mods.scanDuration * speed * (isWonder ? WONDER_CHANNEL_MULT : 1);
+    const isHunted = isWonder || isEcho;
+    const channel = SCAN_DURATION_MS * mods.scanDuration * speed * (isHunted ? WONDER_CHANNEL_MULT : 1);
     this.active.elapsed += delta;
     const t = Math.min(1, this.active.elapsed / channel);
 
     // Wonders are big: draw the channel at their scale, not a galaxy's.
-    const color = isWonder ? WONDER_SCAN_COLOR : SCAN_COLOR;
-    const r = isWonder ? 110 : 42;
+    const color = isEcho ? (echoKind(target.discovery.objectClass)?.color ?? WONDER_SCAN_COLOR)
+      : isWonder ? WONDER_SCAN_COLOR : SCAN_COLOR;
+    const r = isHunted ? 110 : 42;
     gfx.clear();
     gfx.lineStyle(1.5, color, 0.5);
     gfx.strokeCircle(target.x, target.y, r - 8 + Math.sin(this.scene.time.now / 120) * 3);
@@ -398,6 +404,11 @@ export class ScanSystem {
       this.scene.signalSystem?.onWonderFound(target);
       // Closes its rumour, if it had one, and earns the next lead.
       this.scene.rumourSystem?.onWonderFound(target.id);
+    }
+    // A legacy echo: its own payoff beat (EchoSystem), and the sweep lets go.
+    if (target.discovery.category === "echo") {
+      this.scene.signalSystem?.onTargetFound(target.id);
+      this.scene.echoSystem?.onEchoFound(target);
     }
 
     // Cataloged marker for cosmic objects still in a loaded chunk

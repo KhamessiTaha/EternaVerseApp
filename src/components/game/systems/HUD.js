@@ -63,6 +63,8 @@ export class HUD {
       signal: this.scene.signalSystem?.getSignal() ?? null,
       // Nearest rumour (RumourSystem): bearing to its circle, or null.
       lead: this.scene.rumourSystem?.getHud() ?? null,
+      // Nearest legacy echo (EchoSystem): bearing to its circle, or null.
+      echo: this.scene.echoSystem?.getHud() ?? null,
       // The large beat (SituationDirector): null almost always, and the most
       // important thing on screen when it isn't.
       situation: this.scene.situationDirector?.getSituation() ?? null

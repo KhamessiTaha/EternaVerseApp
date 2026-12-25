@@ -11,6 +11,7 @@ import { CUSTOM_ASSETS, customTextureKey } from "../content/customAssets.js";
 import { HULL_CATALOG, HULL_SHAPES } from "../content/hullCatalog.js";
 import { WONDER_IDS } from "../world/wonders.js";
 import { paintWonder } from "./wonderArt.js";
+import { paintEcho, ECHO_ART_IDS } from "./echoArt.js";
 
 const TEX_SIZE = 256;
 const STAR_TEX_SIZE = 512;
@@ -154,6 +155,19 @@ export class TextureFactory {
     Object.entries(PLANET_CLASSES).forEach(([id, info]) => this._generatePlanet(id, info));
     HULL_CATALOG.forEach((hull) => this._generateHull(hull.id));
     WONDER_IDS.forEach((id) => this._generateWonder(id));
+    ECHO_ART_IDS.forEach((id) => this._generateEcho(id));
+  }
+
+  // One portrait per legacy echo kind (graphics/echoArt.js).
+  _generateEcho(kindId) {
+    const key = `evtex:echo:${kindId}`;
+    if (this.scene.textures.exists(key)) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = TEX_SIZE;
+    canvas.height = TEX_SIZE;
+    if (paintEcho(canvas.getContext("2d"), TEX_SIZE, kindId)) {
+      this.scene.textures.addCanvas(key, canvas);
+    }
   }
 
   // One portrait per Wonder kind (graphics/wonderArt.js). A custom PNG under
@@ -462,6 +476,7 @@ export class TextureFactory {
     }
     if (descriptor.category === "planet") return `evtex:planet:${descriptor.objectClass}`;
     if (descriptor.category === "wonder") return `evtex:wonder:${descriptor.objectClass}`;
+    if (descriptor.category === "echo") return `evtex:echo:${descriptor.objectClass}`;
     const info = OBJECT_CLASSES[descriptor.objectClass];
     const family = info?.category === "galaxy" ? info.morph
       : info?.category === "nebula" ? "nebula"

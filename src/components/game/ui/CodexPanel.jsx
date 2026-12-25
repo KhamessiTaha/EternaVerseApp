@@ -8,6 +8,7 @@ import { CODEX_PRINCIPLES, getPrinciple } from '../content/codexPrinciples.js';
 import { WONDER_COUNT, isWonderClass, wonderKind } from '../world/wonders.js';
 import { setProgress, GRAND_SET } from '../world/wonderSets.js';
 import { RUMOUR_MAX } from '../world/rumours.js';
+import { echoKind, echoLore } from '../world/echoes.js';
 
 const RARITY_COLOR = {
   common: 'text-ink-dim border-line',
@@ -18,10 +19,13 @@ const RARITY_COLOR = {
 };
 
 const isWonder = (d) => d.category === 'wonder' || isWonderClass(d.objectClass);
+// Legacy echoes (world/echoes.js): from the player's own past, not a class.
+const isEcho = (d) => d.category === 'echo';
 
 const GROUPS = [
   // Wonders first: they're the trophies, and the ones you hunted for.
   { id: 'wonder', label: 'Wonders', match: isWonder },
+  { id: 'echo', label: 'Echoes', match: isEcho },
   { id: 'galaxy', label: 'Galaxies', match: (d) => d.category === 'galaxy' },
   { id: 'phenomenon', label: 'Phenomena', match: (d) => d.category === 'phenomenon' || d.category === 'nebula' },
   { id: 'star', label: 'Stars', match: (d) => d.category === 'star' },
@@ -142,7 +146,7 @@ export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
   // Wonders are their own collection (x / 12), so they don't count toward
   // the ordinary class total and can't push it past its denominator.
   const classesCataloged = useMemo(
-    () => new Set(discoveries.filter((d) => !isWonder(d)).map((d) => d.objectClass)).size,
+    () => new Set(discoveries.filter((d) => !isWonder(d) && !isEcho(d)).map((d) => d.objectClass)).size,
     [discoveries]
   );
   // Wonder kinds collected: the server's never-evicting class list plus any
@@ -160,12 +164,18 @@ export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
   const principle = getPrinciple(principleId) || CODEX_PRINCIPLES[0];
 
   const labelFor = (d) =>
-    getClassInfo(d.objectClass)?.label ?? getScaleClassInfo(d.objectClass)?.label
+    (isEcho(d) ? echoKind(d.objectClass)?.label : null)
+      ?? getClassInfo(d.objectClass)?.label ?? getScaleClassInfo(d.objectClass)?.label
       ?? ANOMALY_TYPE_MAP[d.objectClass]?.label ?? wonderKind(d.objectClass)?.label ?? d.objectClass;
-  const entryFor = (objectClass) =>
-    wonderKind(objectClass)?.codex ?? getCodexEntry(objectClass);
+  const entryFor = (d) => {
+    if (isEcho(d)) {
+      const echo = (universe?.echoes || []).find((e) => e?.id === d.id);
+      return echo ? echoLore(echo) : echoKind(d.objectClass)?.signature;
+    }
+    return wonderKind(d.objectClass)?.codex ?? getCodexEntry(d.objectClass);
+  };
 
-  const containment = selected && getCodexContainment(selected.objectClass);
+  const containment = selected && !isEcho(selected) && getCodexContainment(selected.objectClass);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
@@ -284,7 +294,7 @@ export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
                   </div>
 
                   <p className="text-ink-dim text-[13px] leading-relaxed max-w-xl">
-                    {entryFor(selected.objectClass)}
+                    {entryFor(selected)}
                   </p>
 
                   {containment && (

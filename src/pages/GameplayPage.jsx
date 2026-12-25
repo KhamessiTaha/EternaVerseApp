@@ -54,6 +54,14 @@ import { hasSeenEnding, markEndingSeen } from "../components/game/content/univer
 // ever fetched when a death without a film actually happens.
 import { UniverseEnding } from "../components/game/ui/UniverseEnding";
 
+// The discoveries response carries the universe's legacy echoes and materials
+// (a found remnant pays materials and stamps its echo found). Only the fields
+// actually present, so an older backend's response changes nothing.
+const echoFields = (data) => ({
+  ...(Array.isArray(data?.echoes) && { echoes: data.echoes }),
+  ...(data?.materials && typeof data.materials === "object" && { materials: data.materials }),
+});
+
 const GameplayPage = () => {
   const { id } = useParams();
   const location = useLocation();
@@ -337,6 +345,11 @@ const GameplayPage = () => {
       if ((prev.discoveries || []).some((d) => d.id === discovery.id)) return prev;
       return {
         ...prev,
+        // A legacy echo is marked found right away so its lead leaves the map;
+        // the server's copy (with the real foundAt) replaces this on ack.
+        ...(discovery.category === 'echo' && {
+          echoes: (prev.echoes || []).map((e) => (e?.id === discovery.id && !e.foundAt ? { ...e, foundAt: new Date().toISOString() } : e)),
+        }),
         discoveries: [
           ...(prev.discoveries || []),
           { ...discovery, researchValue: discovery.research, discoveredAt: new Date().toISOString() },
@@ -360,7 +373,7 @@ const GameplayPage = () => {
     try {
       const data = await submitDiscoveries(id, [discovery]);
       if (data.ok && data.research) {
-        setUniverse((prev) => (prev ? { ...prev, research: data.research } : prev));
+        setUniverse((prev) => (prev ? { ...prev, research: data.research, ...echoFields(data) } : prev));
       }
       announceAchievements(data.newAchievements);
       applyWonderSets(data.wonderSets);
@@ -550,6 +563,10 @@ const GameplayPage = () => {
   useEffect(() => {
     if (!universe || pantheonHailedRef.current) return;
     pantheonHailedRef.current = true;
+
+    // A universe with echoes still to find has turned these memories into
+    // places - EchoSystem says so in-world, and saying both would be noise.
+    if ((universe.echoes || []).some((e) => e && !e.foundAt)) return;
 
     getPantheon().then((pantheon) => {
       const elsewhere = (pantheon || []).filter((p) => p.universeId !== id);
@@ -854,7 +871,7 @@ const GameplayPage = () => {
             (list) => submitDiscoveries(id, list),
           );
           const latest = [...results].reverse().find((r) => r?.ok && r.research);
-          if (latest) setUniverse((prev) => (prev ? { ...prev, research: latest.research } : prev));
+          if (latest) setUniverse((prev) => (prev ? { ...prev, research: latest.research, ...echoFields(latest) } : prev));
           for (const r of results) {
             announceAchievements(r?.newAchievements);
             applyWonderSets(r?.wonderSets);

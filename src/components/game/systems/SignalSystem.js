@@ -18,7 +18,9 @@ import { getShipModifiers } from "../content/upgradeCatalog.js";
 import {
   SWEEP_RANGE, SWEEP_COOLDOWN_MS, nearestWonder, sweepReading, trendFor, wonderKind,
 } from "../world/wonders.js";
+import { nearestEcho, echoKind } from "../world/echoes.js";
 
+const LOCK_COLOR = 0xdfa73f;
 const DETECT_INTERVAL_MS = 600;  // passive "is anything in range" check
 const WEDGE_MS = 5000;           // how long a sweep's wedge stays on screen
 const READOUT_MS = 12000;        // how long the HUD keeps the last reading
@@ -61,10 +63,31 @@ export class SignalSystem {
 
   _isFound = (id) => !!this.scene.scanSystem?.isScanned(id);
 
+  /**
+   * The nearest thing worth hunting in range - a Wonder or a legacy echo -
+   * as one target shape: { id, x, y, dist, signature, color, echo }.
+   */
   _nearest() {
     const p = this.scene.player;
     if (!p) return null;
-    return nearestWonder(this.scene.worldSeed(), p.x, p.y, this._range(), this._isFound);
+    const range = this._range();
+    const cands = [];
+    const w = nearestWonder(this.scene.worldSeed(), p.x, p.y, range, this._isFound);
+    if (w) {
+      cands.push({
+        id: w.wonder.id, x: w.wonder.x, y: w.wonder.y, dist: w.dist,
+        signature: wonderKind(w.wonder.kind)?.signature ?? "", color: LOCK_COLOR, echo: false,
+      });
+    }
+    const e = nearestEcho(this.scene.universe?.echoes, p.x, p.y, range, this._isFound);
+    if (e) {
+      const kind = echoKind(e.echo.kind);
+      cands.push({
+        id: e.echo.id, x: e.echo.x, y: e.echo.y, dist: e.dist,
+        signature: kind?.signature ?? "", color: kind?.color ?? LOCK_COLOR, echo: true,
+      });
+    }
+    return cands.sort((a, b) => a.dist - b.dist)[0] ?? null;
   }
 
   _hint(message, variant = "info", duration = 6000) {
@@ -100,14 +123,13 @@ export class SignalSystem {
       return;
     }
 
-    const { wonder } = hit;
-    const reading = sweepReading(p, wonder, this._range());
-    const prev = this.lastSweep && !this.lastSweep.quiet && this.lastSweep.targetId === wonder.id
+    const reading = sweepReading(p, hit, this._range());
+    const prev = this.lastSweep && !this.lastSweep.quiet && this.lastSweep.targetId === hit.id
       ? this.lastSweep.reading.dist
       : undefined;
     const trend = trendFor(prev, reading.dist);
 
-    this.lastSweep = { at: now, quiet: false, targetId: wonder.id, reading, trend, kind: wonder.kind, origin: { x: p.x, y: p.y }, wonder };
+    this.lastSweep = { at: now, quiet: false, targetId: hit.id, reading, trend, origin: { x: p.x, y: p.y }, target: hit };
 
     playSfx(trend === "warmer" ? "sweepWarmer" : trend === "colder" ? "sweepColder" : "sweep");
     if (reading.band.id === "locked") {
@@ -154,8 +176,8 @@ export class SignalSystem {
     }
     const hit = this._nearest();
     const was = this.detected?.targetId;
-    this.detected = hit ? { targetId: hit.wonder.id } : null;
-    if (hit && hit.wonder.id !== was) {
+    this.detected = hit ? { targetId: hit.id } : null;
+    if (hit && hit.id !== was) {
       playSfx("signalDetected");
       if (narrateOnce("hunt-first-detect", pick(CURATOR.hunt.firstDetect), "curious")) {
         this._hint("A signal. Press [E] to Deep Sweep — it shows which way, roughly. Sweep again as you fly to see if you're getting warmer.", "info", 9000);
@@ -197,9 +219,9 @@ export class SignalSystem {
     const s = this.lastSweep;
     if (!s || s.quiet || s.reading.band.id !== "locked" || !this._atGalactic()) return;
     if (this._isFound(s.targetId)) return;
-    const w = s.wonder;
+    const w = s.target;
     const pulse = 0.5 + 0.5 * Math.sin(time / 220);
-    g.lineStyle(2, 0xdfa73f, 0.45 + 0.45 * pulse);
+    g.lineStyle(2, w.color ?? LOCK_COLOR, 0.45 + 0.45 * pulse);
     g.strokeCircle(w.x, w.y, 190 + pulse * 10);
     // Four ticks pointing in, so it reads as a target lock rather than a halo.
     for (let i = 0; i < 4; i++) {
@@ -209,13 +231,18 @@ export class SignalSystem {
     }
   }
 
+  /** A hunted target was scanned: stop tracking it (the found beat is elsewhere). */
+  onTargetFound(id) {
+    if (this.lastSweep?.targetId === id) this.lastSweep = null;
+    this.wedge.clear();
+    this.lockRing.clear();
+  }
+
   /** The reveal. Called by ScanSystem when a Wonder's scan completes. */
   onWonderFound(target) {
     const scene = this.scene;
     const kind = wonderKind(target.discovery.objectClass);
-    this.lastSweep = null;
-    this.wedge.clear();
-    this.lockRing.clear();
+    this.onTargetFound(target.id);
 
     playSfx("wonder");
     scene.cameras.main.flash(420, 223, 167, 63, false);
@@ -260,7 +287,11 @@ export class SignalSystem {
         trend: s.trend,
         coneDeg: Math.round((s.reading.cone * 180) / Math.PI),
         compass: compassOf(s.reading.angle),
-        signature: wonderKind(s.kind)?.signature ?? "",
+        signature: s.target?.signature ?? "",
+        // A legacy echo reads in its own colour, so the player knows before
+        // they arrive that this one is from their own past.
+        echo: !!s.target?.echo,
+        color: s.target?.echo ? `#${s.target.color.toString(16).padStart(6, "0")}` : null,
       };
     }
     return { detected: !!this.detected, cooldown, quiet: !!s?.quiet, reading };

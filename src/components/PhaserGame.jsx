@@ -27,6 +27,8 @@ import { MaterialsPanel } from "./game/ui/MaterialsPanel";
 import { DiscoveryToast } from "./game/ui/DiscoveryToast";
 import { SignalOverlay } from "./game/ui/SignalOverlay";
 import { WonderReveal, SetCompleteBanner } from "./game/ui/WonderReveal";
+import { EchoReveal } from "./game/ui/EchoReveal";
+import { ECHO_REVEAL_MS } from "./game/world/echoes";
 import { DailySurveyCard, DailyCompleteBanner } from "./game/ui/DailySurveyCard";
 import { WONDER_COUNT, isWonderClass } from "./game/world/wonders";
 import { setOfKind } from "./game/world/wonderSets";
@@ -70,6 +72,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [discoveryToast, setDiscoveryToast] = useState(null);
   const [wonderReveal, setWonderReveal] = useState(null);
+  const [echoReveal, setEchoReveal] = useState(null);
   const [isCodexOpen, setIsCodexOpen] = useState(false);
   const [isSelfOpen, setIsSelfOpen] = useState(false);
   const [isMaterialsOpen, setIsMaterialsOpen] = useState(false);
@@ -124,6 +127,15 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
     // "First of its kind" only means something once we know what's been seen.
     const isNewClass = seen.ready && !!discovery.objectClass && !seen.set.has(discovery.objectClass);
     if (discovery.objectClass) seen.set.add(discovery.objectClass);
+
+    if (discovery.category === 'echo') {
+      // A legacy echo: EchoSystem played the in-world beat; this is the card.
+      // The scene holds the live universe (this handler's closure doesn't).
+      const echo = (sceneRef.current?.universe?.echoes || []).find((e) => e?.id === discovery.id) ?? null;
+      setEchoReveal({ discovery, echo, key: Date.now() });
+      onDiscovery?.(discovery);
+      return;
+    }
 
     if (discovery.category === 'wonder' || isWonderClass(discovery.objectClass)) {
       // The Hunt's payoff: SignalSystem already played the fanfare in-world;
@@ -476,7 +488,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2">
         {/* The Hunt's readout rides on top of the telemetry bar, in flow, so
             the two can never overlap however tall the reading gets. */}
-        <SignalOverlay signal={hudData?.signal} lead={hudData?.lead} />
+        <SignalOverlay signal={hudData?.signal} lead={hudData?.lead} echo={hudData?.echo} />
         <HUDPanel hudData={hudData} />
       </div>
 
@@ -533,10 +545,12 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
         celebration={setCelebration}
         delayMs={wonderReveal ? Math.max(0, wonderReveal.key + 6800 - Date.now()) : 0}
       />
+      <EchoReveal reveal={echoReveal} />
       <DailyCompleteBanner
         celebration={dailyCelebration}
         delayMs={Math.max(
           wonderReveal ? wonderReveal.key + 6800 - Date.now() : 0,
+          echoReveal ? echoReveal.key + ECHO_REVEAL_MS + 300 - Date.now() : 0,
           setCelebration && Date.now() - setCelebration.key < 7000 ? setCelebration.key + 13800 - Date.now() : 0,
           0,
         )}

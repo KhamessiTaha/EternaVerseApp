@@ -615,6 +615,30 @@ export const CURATOR = {
 
     return `You have left things behind, warden. ${list}${where ? `, one of them in ${where}` : ""} — standing in universes that no longer exist. Nobody will ever see them. They are still there, which I have come to think is the entire point.`;
   },
+  // Legacy echoes (world/echoes.js, systems/EchoSystem.js): what your past
+  // universes left in this one, as places you can actually go. When a universe
+  // has any, these replace pantheonEcho/worksEcho - the memory became a site.
+  echo: {
+    arrival: (counts) => {
+      const parts = [
+        counts.ascendant && `${counts.ascendant === 1 ? "a people" : `${counts.ascendant} peoples`} you raised`,
+        counts.remnant && `${counts.remnant === 1 ? "something" : `${counts.remnant} things`} you built`,
+        counts.elegy && `${counts.elegy === 1 ? "a universe" : `${counts.elegy} universes`} you lost`,
+      ].filter(Boolean);
+      const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+      return `Warden - this universe is new, and it is already haunted. I can hear ${list}. Not memories: echoes, out there in the dark, in places you can fly to. I've marked roughly where on your map.`;
+    },
+    arrived: [
+      "This is where it's coming from. Somewhere close. Sweep - you'll know its voice.",
+      "We're inside the echo. It's faint, and it's familiar. Find it.",
+      "Here. Whatever reached across from your old universe, it landed near here.",
+    ],
+    found: {
+      ascendant: (name) => `${name}. They don't know this universe, and it doesn't know them - but they knew you. Of everything that can cross between cosmoses, it turns out loyalty travels best.`,
+      remnant: (name) => `Your ${name}, or the shape of it. You built it for a universe that ended, and some of it came looking for you. I've put what it was made of back in the hold.`,
+      elegy: (name) => `The last light of ${name}. You kept that universe until it couldn't be kept. Something of it fell here, and it waited for you. Well. Now you've seen it.`,
+    },
+  },
   welcomeBack: [
     "Caught up? Good. It all happened whether you watched or not. That's rather the point of a universe.",
     "I kept notes while you were gone. I always keep notes. Welcome back, warden.",

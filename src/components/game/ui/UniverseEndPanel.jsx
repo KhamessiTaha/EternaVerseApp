@@ -122,8 +122,13 @@ export const UniverseEndPanel = ({ universe, onReturn }) => {
         <h2 className="font-sans text-2xl text-ink font-light tracking-wide mb-2">
           {scene.title}
         </h2>
-        <p className="text-ink-dim mb-8 font-mono text-xs leading-relaxed">
+        <p className="text-ink-dim mb-3 font-mono text-xs leading-relaxed">
           {universe?.endReason || universe?.endCondition?.replace(/-/g, ' ') || 'Unknown end condition'}
+        </p>
+        {/* Legacy echoes: an ended universe becomes an elegy - a findable site
+            - in the player's next one (backend utils/echoes.js). */}
+        <p className="mb-8 font-mono text-[10px] italic leading-relaxed" style={{ color: '#ff9db8' }}>
+          Its last light will reach your next universe. Go and find it.
         </p>
 
         {/* What ascended comes FIRST and by name. It's the only thing that was

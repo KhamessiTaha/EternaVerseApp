@@ -243,3 +243,6 @@ export function paintWonder(ctx, size, kindId) {
 }
 
 export const WONDER_ART_IDS = Object.keys(PAINTERS);
+
+// Shared with graphics/echoArt.js, which paints in the same additive style.
+export { rgba, glow, ring, softRing, dot };

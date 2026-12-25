@@ -222,28 +222,31 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
       ctx.textAlign = 'center';
       const pad = 34;
       hunt.leads.forEach((l) => {
+        // Legacy echoes (EchoSystem) ride the same layer in their own colour.
+        const color = l.color ?? ACCENT;
+        const label = l.label ?? 'LEAD';
         const lx = centerX + (l.x - player.x) * scale;
         const ly = centerY + (l.y - player.y) * scale;
         const r = l.r * scale;
         const onMap = lx + r > 0 && ly + r > 0 && lx - r < width && ly - r < height;
         if (onMap) {
-          ctx.fillStyle = ACCENT;
+          ctx.fillStyle = color;
           ctx.globalAlpha = l.arrived ? 0.05 : 0.08;
           ctx.beginPath();
           ctx.arc(lx, ly, r, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 0.75;
-          ctx.strokeStyle = ACCENT;
+          ctx.strokeStyle = color;
           ctx.lineWidth = 1.25;
           ctx.setLineDash([7, 5]);
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.globalAlpha = 1;
-          ctx.fillStyle = ACCENT;
+          ctx.fillStyle = color;
           ctx.font = '600 16px "IBM Plex Mono", monospace';
           ctx.fillText('?', lx, ly + 5);
           ctx.font = '9px "IBM Plex Mono", monospace';
-          ctx.fillText('LEAD', lx, ly - 12);
+          ctx.fillText(label, lx, ly - 12);
           return;
         }
         // Off-map: clamp the bearing onto the canvas rim.
@@ -256,7 +259,7 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
         ctx.save();
         ctx.translate(ex, ey);
         ctx.rotate(a);
-        ctx.fillStyle = ACCENT;
+        ctx.fillStyle = color;
         ctx.beginPath();
         ctx.moveTo(10, 0);
         ctx.lineTo(-6, -7);
@@ -266,8 +269,8 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
         ctx.fill();
         ctx.restore();
         const sectors = Math.max(0, Math.round((Math.hypot(l.x - player.x, l.y - player.y) - l.r) / CHUNK_SIZE));
-        ctx.fillStyle = ACCENT;
-        ctx.fillText(`LEAD · ${sectors}`, ex - Math.cos(a) * 22, ey - Math.sin(a) * 22 + 3);
+        ctx.fillStyle = color;
+        ctx.fillText(`${label} · ${sectors}`, ex - Math.cos(a) * 22, ey - Math.sin(a) * 22 + 3);
       });
     }
 

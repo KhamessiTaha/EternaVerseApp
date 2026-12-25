@@ -7,6 +7,7 @@ import { cosmicProfile } from '../world/cosmicProfile.js';
 import { TextureFactory } from '../graphics/TextureFactory.js';
 import { axisRatioFor } from '../world/researchValues.js';
 import { wonderKind } from '../world/wonders.js';
+import { echoKind, echoesInChunk } from '../world/echoes.js';
 
 const WONDER_HALO = 0xdfa73f;
 
@@ -75,6 +76,13 @@ export class ChunkSystem {
     for (const descriptor of generateScaleObjects(seed, chunkX, chunkY, scale, parentName, cp)) {
       chunk.objects.push(this.renderObject(descriptor));
     }
+    // Legacy echoes (world/echoes.js): sites your past universes left here.
+    // They live in intergalactic space, like Wonders.
+    if (scale === "galactic") {
+      for (const descriptor of echoesInChunk(this.scene.universe?.echoes, chunkX, chunkY)) {
+        chunk.objects.push(this.renderObject(descriptor));
+      }
+    }
 
     this.generateSalvage(chunk, chunkX, chunkY, seed);
 
@@ -139,6 +147,7 @@ export class ChunkSystem {
     const isStar = descriptor.category === "star";
     const isPlanet = descriptor.category === "planet";
     const isWonder = descriptor.category === "wonder";
+    const isEcho = descriptor.category === "echo";
 
     const textureKey = this.scene.textureFactory.keyFor(descriptor);
     const isCustom = TextureFactory.isCustom(textureKey);
@@ -152,7 +161,7 @@ export class ChunkSystem {
       .setScale(descriptor.scale, descriptor.scale * ratio)
       .setRotation(descriptor.rotation)
       .setAlpha(descriptor.alpha)
-      .setDepth(isNebula ? -3 : isWonder ? 0 : -1);
+      .setDepth(isNebula ? -3 : isWonder || isEcho ? 0 : -1);
 
     // Tint only the shared WHITE star texture to its spectral color. A custom
     // per-class star image (evtex:star:O, etc.) is already colored - don't tint.
@@ -211,6 +220,36 @@ export class ChunkSystem {
       });
     }
 
+    // Legacy echoes: a slower, fainter breath than a Wonder's (they are old
+    // light), a slow turn, and a broken halo in their own colour - a ring of
+    // arcs rather than a whole circle, so it never reads as a Wonder's gold.
+    if (isEcho) {
+      const color = echoKind(descriptor.objectClass)?.color ?? 0xc9a6ff;
+      this.scene.tweens.add({
+        targets: image,
+        alpha: { from: 0.6, to: 1 },
+        scaleX: { from: descriptor.scale * 0.97, to: descriptor.scale * 1.05 },
+        scaleY: { from: descriptor.scale * 0.97, to: descriptor.scale * 1.05 },
+        duration: 3400, yoyo: true, repeat: -1, ease: "Sine.easeInOut",
+      });
+      halo = this.scene.add.graphics({ x: descriptor.x, y: descriptor.y }).setDepth(-1);
+      const r = 150 * descriptor.scale;
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        halo.lineStyle(1.5, color, 0.55);
+        halo.beginPath();
+        halo.arc(0, 0, r, a, a + Math.PI / 10);
+        halo.strokePath();
+      }
+      this.scene.tweens.add({
+        targets: halo, rotation: Math.PI * 2, duration: 60000, repeat: -1, ease: "Linear",
+      });
+      this.scene.tweens.add({
+        targets: halo, alpha: { from: 0.3, to: 0.85 },
+        duration: 2600, yoyo: true, repeat: -1, ease: "Sine.easeInOut",
+      });
+    }
+
     // Point lights for the larger structures only (perf budget).
     // NOTE: the old implementation leaked these lights on chunk unload -
     // they are now tracked per-object and removed in cleanupChunk.
@@ -218,6 +257,9 @@ export class ChunkSystem {
     if (isWonder && !this.scene.graphicsQualityLow) {
       const color = wonderKind(descriptor.objectClass)?.color ?? 0xffe2b0;
       light = this.scene.lights.addLight(descriptor.x, descriptor.y, 280 * descriptor.scale, color, 0.7);
+    } else if (isEcho && !this.scene.graphicsQualityLow) {
+      const color = echoKind(descriptor.objectClass)?.color ?? 0xc9a6ff;
+      light = this.scene.lights.addLight(descriptor.x, descriptor.y, 240 * descriptor.scale, color, 0.55);
     } else if (!this.scene.graphicsQualityLow) {
       const lightThreshold = this.scene.graphicsQualityMedium ? 0.75 : 0.65;
       if (isStar) {
