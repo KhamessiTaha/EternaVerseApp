@@ -23,6 +23,8 @@ export const ACHIEVEMENT_CATALOG = [
   { id: "anomaly-hunter", tier: "silver", title: "Anomaly Hunter", description: "Resolve 10 anomalies in a single universe." },
   { id: "wonder-hunter", tier: "silver", title: "Wonder Hunter", description: "Track down your first Wonder with a Deep Sweep." },
   { id: "seven-wonders", tier: "gold", title: "Seven Wonders", description: "Find seven different kinds of Wonder in a single universe." },
+  { id: "set-collector", tier: "silver", title: "Set Collector", description: "Complete a Wonder set in a single universe." },
+  { id: "cosmic-atlas", tier: "platinum", title: "The Cosmic Atlas", description: "Find all twelve kinds of Wonder in a single universe." },
   { id: "well-equipped", tier: "gold", title: "Well Equipped", description: "Max every ship upgrade track." },
   { id: "on-mission", tier: "bronze", title: "On Mission", description: "Claim 5 objectives." },
   { id: "veteran-observer", tier: "silver", title: "Veteran Observer", description: "Guide a universe past 10 billion years." },

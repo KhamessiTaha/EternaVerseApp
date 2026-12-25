@@ -26,7 +26,30 @@ const CooldownBar = ({ cooldown, color }) => (
   </div>
 );
 
-export const SignalOverlay = ({ signal }) => {
+// The nearest rumour (systems/RumourSystem.js): a bearing to its CIRCLE, not
+// to the Wonder - inside it, the sweep takes over.
+const LeadLine = ({ lead }) => (
+  <div className="pointer-events-none font-mono text-[10px] tracking-[0.2em] uppercase px-3 py-1 border border-accent/30 bg-void-raised/70 tabular-nums">
+    <span className="text-accent">◇ Lead{lead.count > 1 ? ` 1/${lead.count}` : ''}</span>
+    <span className="text-ink-faint"> · </span>
+    {lead.inside
+      ? <span className="text-ink">You&apos;re in the area — <span className="text-accent">[E]</span> sweep</span>
+      : <span className="text-ink-dim">{lead.compass} · {lead.sectors} sectors</span>}
+  </div>
+);
+
+export const SignalOverlay = ({ signal, lead }) => {
+  const body = <SignalBody signal={signal} />;
+  if (!lead || !signal) return body;
+  return (
+    <>
+      <LeadLine lead={lead} />
+      {body}
+    </>
+  );
+};
+
+const SignalBody = ({ signal }) => {
   if (!signal) return null;
   const { detected, cooldown, quiet, reading } = signal;
 

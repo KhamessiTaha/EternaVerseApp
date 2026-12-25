@@ -206,7 +206,7 @@ export function wonderForCell(seed, cellX, cellY) {
 // flight can't grow it forever.
 const cellCache = new Map();
 const CELL_CACHE_MAX = 4096;
-function cachedWonder(seed, cellX, cellY) {
+export function cachedWonder(seed, cellX, cellY) {
   const key = `${seed}|${cellX}:${cellY}`;
   if (cellCache.has(key)) return cellCache.get(key);
   if (cellCache.size >= CELL_CACHE_MAX) cellCache.clear();

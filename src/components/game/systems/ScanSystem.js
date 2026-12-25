@@ -396,6 +396,8 @@ export class ScanSystem {
     // which also stops tracking this Wonder now it's been found.
     if (target.discovery.category === "wonder") {
       this.scene.signalSystem?.onWonderFound(target);
+      // Closes its rumour, if it had one, and earns the next lead.
+      this.scene.rumourSystem?.onWonderFound(target.id);
     }
 
     // Cataloged marker for cosmic objects still in a loaded chunk

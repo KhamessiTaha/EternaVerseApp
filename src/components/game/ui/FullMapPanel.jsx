@@ -214,6 +214,63 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
       ctx.globalAlpha = 1;
     }
 
+    // Rumours: a dashed circle the Wonder is somewhere inside - never the
+    // Wonder itself. Leads usually sit past the map's edge, so those get a
+    // marker on the rim pointing the way, with the distance to the circle.
+    if (hunt?.leads?.length) {
+      ctx.font = '9px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      const pad = 34;
+      hunt.leads.forEach((l) => {
+        const lx = centerX + (l.x - player.x) * scale;
+        const ly = centerY + (l.y - player.y) * scale;
+        const r = l.r * scale;
+        const onMap = lx + r > 0 && ly + r > 0 && lx - r < width && ly - r < height;
+        if (onMap) {
+          ctx.fillStyle = ACCENT;
+          ctx.globalAlpha = l.arrived ? 0.05 : 0.08;
+          ctx.beginPath();
+          ctx.arc(lx, ly, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.75;
+          ctx.strokeStyle = ACCENT;
+          ctx.lineWidth = 1.25;
+          ctx.setLineDash([7, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = ACCENT;
+          ctx.font = '600 16px "IBM Plex Mono", monospace';
+          ctx.fillText('?', lx, ly + 5);
+          ctx.font = '9px "IBM Plex Mono", monospace';
+          ctx.fillText('LEAD', lx, ly - 12);
+          return;
+        }
+        // Off-map: clamp the bearing onto the canvas rim.
+        const dx = lx - centerX;
+        const dy = ly - centerY;
+        const k = Math.min((width / 2 - pad) / Math.abs(dx || 1e-6), (height / 2 - pad) / Math.abs(dy || 1e-6));
+        const ex = centerX + dx * k;
+        const ey = centerY + dy * k;
+        const a = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.rotate(a);
+        ctx.fillStyle = ACCENT;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -7);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-6, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        const sectors = Math.max(0, Math.round((Math.hypot(l.x - player.x, l.y - player.y) - l.r) / CHUNK_SIZE));
+        ctx.fillStyle = ACCENT;
+        ctx.fillText(`LEAD · ${sectors}`, ex - Math.cos(a) * 22, ey - Math.sin(a) * 22 + 3);
+      });
+    }
+
     // Wonders you've found: gold, labeled, permanent. The trophy wall.
     if (hunt?.wonders?.length) {
       ctx.font = '9px "IBM Plex Mono", monospace';
@@ -317,6 +374,10 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
             <div className="flex items-center gap-2">
               <span className="text-accent text-[10px] leading-none">★</span>
               Wonder found
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full border border-dashed border-accent" />
+              Lead — a Wonder is inside
             </div>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 border border-dashed border-[#4ec9e0]" />

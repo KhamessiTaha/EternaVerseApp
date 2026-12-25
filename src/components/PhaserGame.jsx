@@ -26,9 +26,10 @@ import { SelfPanel } from "./game/ui/SelfPanel";
 import { MaterialsPanel } from "./game/ui/MaterialsPanel";
 import { DiscoveryToast } from "./game/ui/DiscoveryToast";
 import { SignalOverlay } from "./game/ui/SignalOverlay";
-import { WonderReveal } from "./game/ui/WonderReveal";
+import { WonderReveal, SetCompleteBanner } from "./game/ui/WonderReveal";
 import { DailySurveyCard, DailyCompleteBanner } from "./game/ui/DailySurveyCard";
 import { WONDER_COUNT, isWonderClass } from "./game/world/wonders";
+import { setOfKind } from "./game/world/wonderSets";
 import { OutfittingPanel } from "./game/ui/OutfittingPanel";
 import { SettingsPanel } from "./game/ui/SettingsPanel";
 import { ChroniclePanel } from "./game/ui/ChroniclePanel";
@@ -51,7 +52,7 @@ import { getLoadout } from "../api/userApi";
 import { setLoadoutLocal } from "./game/loadoutStore";
 import { playSfx, stopEngine, stopAmbient } from "./game/audio";
 
-const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration }) => {
+const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
   const { user } = useContext(AuthContext);
   const toast = useToast();
 
@@ -128,7 +129,11 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       // The Hunt's payoff: SignalSystem already played the fanfare in-world;
       // this is the card. No corner toast - one celebration, not two.
       const found = [...seen.set].filter(isWonderClass).length;
-      setWonderReveal({ discovery, found, total: WONDER_COUNT, isNewKind: isNewClass, key: Date.now() });
+      const set = setOfKind(discovery.objectClass);
+      setWonderReveal({
+        discovery, found, total: WONDER_COUNT, isNewKind: isNewClass, key: Date.now(),
+        set: set && { label: set.label, got: set.members.filter((m) => seen.set.has(m)).length, total: set.members.length },
+      });
       onDiscovery?.(discovery);
       return;
     }
@@ -139,6 +144,19 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
     setDiscoveryToast({ discovery, isNewClass, key: Date.now() });
     onDiscovery?.(discovery);
   };
+
+  // Rumours (systems/RumourSystem.js) earned outside the scene: a sealed
+  // critical tear (leadGrant, from GameplayPage) and a finished Daily Survey.
+  // The scene queues a grant itself if you're inside a galaxy right now.
+  useEffect(() => {
+    if (leadGrant) sceneRef.current?.grantRumour?.(leadGrant.source);
+  }, [leadGrant]);
+  useEffect(() => {
+    if (!dailyCelebration) return;
+    // After the survey banner has had its moment.
+    const t = setTimeout(() => sceneRef.current?.grantRumour?.('daily'), 7000);
+    return () => clearTimeout(t);
+  }, [dailyCelebration]);
 
   // Open/close blips for the overlay panels. Compared against previous state
   // so the mount itself (all closed) never fires a sound.
@@ -458,7 +476,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2">
         {/* The Hunt's readout rides on top of the telemetry bar, in flow, so
             the two can never overlap however tall the reading gets. */}
-        <SignalOverlay signal={hudData?.signal} />
+        <SignalOverlay signal={hudData?.signal} lead={hudData?.lead} />
         <HUDPanel hudData={hudData} />
       </div>
 
@@ -510,14 +528,24 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       {/* Discovery toast + Codex + Outfitting overlays */}
       <DiscoveryToast toast={discoveryToast} />
       <WonderReveal reveal={wonderReveal} />
+      {/* Celebrations queue rather than stack: Wonder card, then set, then survey. */}
+      <SetCompleteBanner
+        celebration={setCelebration}
+        delayMs={wonderReveal ? Math.max(0, wonderReveal.key + 6800 - Date.now()) : 0}
+      />
       <DailyCompleteBanner
         celebration={dailyCelebration}
-        delayMs={wonderReveal ? Math.max(0, wonderReveal.key + 6800 - Date.now()) : 0}
+        delayMs={Math.max(
+          wonderReveal ? wonderReveal.key + 6800 - Date.now() : 0,
+          setCelebration && Date.now() - setCelebration.key < 7000 ? setCelebration.key + 13800 - Date.now() : 0,
+          0,
+        )}
       />
       <CodexPanel
         isOpen={isCodexOpen}
         onClose={() => setIsCodexOpen(false)}
         universe={universe}
+        getLeads={() => sceneRef.current?.listRumours?.() ?? []}
       />
       <SelfPanel isOpen={isSelfOpen} onClose={() => setIsSelfOpen(false)} />
       <MaterialsPanel

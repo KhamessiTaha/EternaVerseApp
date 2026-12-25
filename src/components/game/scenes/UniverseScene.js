@@ -32,6 +32,7 @@ import { CosmicEventSystem } from "../systems/CosmicEventSystem";
 import { SignalSystem } from "../systems/SignalSystem";
 import { createChartedStore } from "../world/chartedStore.js";
 import { WONDER_COUNT, isWonderClass } from "../world/wonders.js";
+import { RumourSystem } from "../systems/RumourSystem.js";
 
 // The full map's reach in chunks from the player (was 5 before The Hunt: too
 // small to show a sweep's wedge or much of where you'd been).
@@ -227,6 +228,8 @@ export const UniverseSceneFactory = (props) => {
       this.scanSystem.seedScanned((this.universe.discoveries || []).map((d) => d.id));
       // The Hunt's Deep Sweep [E]. Reads scanSystem to know what's been found.
       this.signalSystem = new SignalSystem(this);
+      // Leads on Wonders beyond sweep range (world/rumours.js).
+      this.rumourSystem = new RumourSystem(this);
       this.chunkSystem = new ChunkSystem(this, this.anomalySystem);
       this.civilizationSystem = new CivilizationSystem(this);
       this.waypointSystem = new WaypointSystem(this);
@@ -774,6 +777,7 @@ export const UniverseSceneFactory = (props) => {
       this.backgroundSystem.update();
       this.scanSystem.update(delta);
       this.signalSystem.update(time, delta);
+      this.rumourSystem.update(time, delta);
 
       // Velocity-reactive engine hum
       updateEngine(this.player.body.velocity.length() / 600, this.player.isBoosting || false);
@@ -1110,6 +1114,7 @@ export const UniverseSceneFactory = (props) => {
       this.artifactSystem.clear();
       // Sweeps listen across intergalactic space; a wedge mustn't follow you in.
       this.signalSystem?.clear();
+      this.rumourSystem?.clear();
       this.chunkSystem.reset();
 
       // A planetary system is small and bounded, so load a wider area (cheap -
@@ -1226,7 +1231,18 @@ export const UniverseSceneFactory = (props) => {
         wonderKinds: this._wonderKinds ?? 0,
         wonderTotal: WONDER_COUNT,
         signal: this.signalSystem?.getMapSignal() ?? null,
+        leads: this.rumourSystem?.getMapData() ?? [],
       };
+    }
+
+    /** A new rumour (source: wonder | anomaly | daily). Called from React. */
+    grantRumour(source) {
+      return this.rumourSystem?.grant(source) ?? false;
+    }
+
+    /** The lead log, for the Codex. */
+    listRumours() {
+      return this.rumourSystem?.list() ?? [];
     }
 
 
@@ -1416,6 +1432,7 @@ export const UniverseSceneFactory = (props) => {
       this.backgroundSystem?.destroy();
       this.scanSystem?.destroy();
       this.signalSystem?.destroy();
+      this.rumourSystem?.destroy();
       this.charted?.flush(); // don't lose the last few seconds of charting
       document.removeEventListener("visibilitychange", this._flushCharted);
       window.removeEventListener("pagehide", this._flushCharted);

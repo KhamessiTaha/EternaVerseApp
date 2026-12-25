@@ -362,6 +362,22 @@ export const CURATOR = {
       "Nothing in range. The sky is quiet here - wonders keep to their own neighbourhoods. Move on and listen again.",
       "Silence. Some marvels prefer crowded clusters, some prefer the empty voids. Wherever they are, it isn't within earshot. Fly, then sweep.",
     ],
+    // RUMOURS (world/rumours.js): leads beyond sweep range. `where` is the
+    // live bearing ("NE, 24 sectors out, along a filament").
+    rumour: {
+      wonder: (sig, where) => `That one wasn't alone. Further out, past where the sweep can hear: "${sig}" ${where}. I've marked it on your map.`,
+      anomaly: (sig, where) => `Sealing that tear cleared the static for a moment, and I caught something underneath it: "${sig}" ${where}. It's on your map.`,
+      daily: (sig, where) => `A survey that thorough turns up things nobody asked for. A faint one: "${sig}" ${where}. Marked on your map.`,
+      backfill: (sig, where) => `I've been listening while you flew. There's something out past sweep range: "${sig}" ${where}. It's on your map [M].`,
+      forSet: (label) => `If I'm right about what it is, it would finish ${label}.`,
+      arrived: [
+        "This is where the rumour pointed. It's in here somewhere - sweep [E].",
+        "We're inside the area I marked. Close enough for the sweep to hear it. Listen.",
+      ],
+      full: "Your log already holds three leads. Chase one down and I'll pass on the next.",
+    },
+    setComplete: (label) => `${label} - complete. Three marvels that belong together, found by the same hands. That's a collection, warden, not a coincidence.`,
+    atlasComplete: "Every kind. All twelve, in one universe. I've never had a complete atlas before. I'm not sure anyone has.",
   },
   // THE DAILY SURVEY. Once-a-day greeting, a nod per task, and a proper beat
   // for finishing - the streak is the thing being protected, so name it.

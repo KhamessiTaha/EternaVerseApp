@@ -6,6 +6,8 @@ import { ANOMALY_TYPE_MAP } from '../constants';
 import { getCodexEntry, getCodexContainment } from '../content/codexEntries.js';
 import { CODEX_PRINCIPLES, getPrinciple } from '../content/codexPrinciples.js';
 import { WONDER_COUNT, isWonderClass, wonderKind } from '../world/wonders.js';
+import { setProgress, GRAND_SET } from '../world/wonderSets.js';
+import { RUMOUR_MAX } from '../world/rumours.js';
 
 const RARITY_COLOR = {
   common: 'text-ink-dim border-line',
@@ -39,7 +41,96 @@ const TabButton = ({ active, onClick, children }) => (
   </button>
 );
 
-export const CodexPanel = ({ isOpen, onClose, universe }) => {
+const HABITAT_HINT = { cluster: 'Lives in clusters', filament: 'Lives along filaments', void: 'Lives in voids' };
+const habitatOf = (kind) => {
+  const h = wonderKind(kind)?.habitat || {};
+  return Object.entries(h).sort((a, b) => b[1] - a[1])[0]?.[0];
+};
+
+// The collection screen: four sets of three, the grand total, and the leads
+// the Curator has passed on. Unfound Wonders show only their SIGNATURE - what
+// a sweep would hear - and where they tend to live, so the Codex teaches you
+// how to hunt for them without telling you what they are.
+const WondersTab = ({ found, leads }) => {
+  const progress = setProgress(found);
+  const total = progress.reduce((s, p) => s + p.got.length, 0);
+  return (
+    <div className="flex-1 overflow-y-auto p-6 font-mono">
+      <div className="flex items-baseline justify-between max-w-4xl mb-5">
+        <p className="text-ink-dim text-[12px] leading-relaxed max-w-xl">
+          Twelve kinds of Wonder, in four sets. Each set lives mostly in one part of the cosmic web —
+          finish one and the server pays a bonus. Find all twelve for <span className="text-accent">{GRAND_SET.label}</span>.
+        </p>
+        <div className="text-right shrink-0 ml-6">
+          <div className="text-[9px] text-ink-faint uppercase tracking-wider">{GRAND_SET.label}</div>
+          <div className="text-accent text-sm tabular-nums">{total} / {WONDER_COUNT} · +{GRAND_SET.bonus} RP</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 max-w-4xl">
+        {progress.map((s) => (
+          <div key={s.id} className={`border p-4 ${s.complete ? 'border-accent bg-accent/5' : 'border-line bg-void-raised/40'}`}>
+            <div className="flex items-baseline justify-between">
+              <div className="font-sans text-ink text-[15px]">{s.label}</div>
+              <div className={`text-[10px] tabular-nums tracking-wider ${s.complete ? 'text-accent' : 'text-ink-faint'}`}>
+                {s.complete ? `✓ +${s.bonus} RP paid` : `${s.got.length}/3 · +${s.bonus} RP`}
+              </div>
+            </div>
+            <p className="mt-1 text-[11px] text-ink-faint font-sans leading-snug">{s.blurb}</p>
+            <div className="mt-3 space-y-2">
+              {s.members.map((m) => {
+                const k = wonderKind(m);
+                const have = s.got.includes(m);
+                return (
+                  <div key={m} className="flex gap-2.5">
+                    <span className={`text-[12px] leading-5 ${have ? 'text-accent' : 'text-ink-faint'}`}>{have ? '★' : '☆'}</span>
+                    <div className="min-w-0">
+                      <div className={`text-[12px] ${have ? 'text-ink' : 'text-ink-dim'}`}>{have ? k?.label : 'Unknown signal'}</div>
+                      {!have && (
+                        <div className="text-[10px] text-ink-faint leading-snug">
+                          <span className="italic">&ldquo;{k?.signature}&rdquo;</span>
+                          <span className="not-italic"> · {HABITAT_HINT[habitatOf(m)] ?? ''}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-8 max-w-4xl">
+        <div className="text-[9px] uppercase tracking-[0.2em] text-accent mb-2">Leads · {leads.length} / {RUMOUR_MAX}</div>
+        {leads.length === 0 ? (
+          <p className="text-[11px] text-ink-faint leading-relaxed">
+            No leads right now. The Curator passes one on when you find a Wonder, seal a critical tear or finish the Daily Survey.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {leads.map((l) => (
+              <div key={l.id} className="border border-line bg-void-raised/40 px-3 py-2 flex items-baseline gap-4">
+                <span className="text-accent text-[12px]">?</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] text-ink-dim italic">&ldquo;{l.signature}&rdquo;</div>
+                  <div className="text-[10px] text-ink-faint">
+                    {l.habitat}{l.setLabel ? ` · for ${l.setLabel}` : ''}
+                  </div>
+                </div>
+                <div className="text-[11px] tabular-nums text-ink shrink-0">
+                  {l.bearing ? (l.bearing.inside ? 'You are here — sweep' : `${l.bearing.compass} · ${l.bearing.sectors} sectors`) : 'Galactic scale only'}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
   const [tab, setTab] = useState('catalog');
   const [selectedId, setSelectedId] = useState(null);
   const [principleId, setPrincipleId] = useState(CODEX_PRINCIPLES[0].id);
@@ -54,10 +145,14 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
     () => new Set(discoveries.filter((d) => !isWonder(d)).map((d) => d.objectClass)).size,
     [discoveries]
   );
-  const wonderKindsFound = useMemo(
-    () => new Set(discoveries.filter(isWonder).map((d) => d.objectClass)).size,
-    [discoveries]
-  );
+  // Wonder kinds collected: the server's never-evicting class list plus any
+  // discovery not yet acknowledged.
+  const wondersFound = useMemo(() => {
+    const out = new Set((universe?.research?.classesDiscovered || []).filter(isWonderClass));
+    for (const d of discoveries) if (isWonder(d)) out.add(d.objectClass);
+    return out;
+  }, [discoveries, universe?.research?.classesDiscovered]);
+  const wonderKindsFound = wondersFound.size;
 
   if (!isOpen) return null;
 
@@ -80,11 +175,12 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
             <div>
               <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Codex</h2>
               <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">
-                {tab === 'catalog' ? 'Deep Field Catalog' : 'Principles of the Universe'}
+                {tab === 'catalog' ? 'Deep Field Catalog' : tab === 'wonders' ? 'Wonder Sets & Leads' : 'Principles of the Universe'}
               </p>
             </div>
             <div className="flex items-center gap-1 self-end">
               <TabButton active={tab === 'catalog'} onClick={() => setTab('catalog')}>Field Catalog</TabButton>
+              <TabButton active={tab === 'wonders'} onClick={() => setTab('wonders')}>Wonders</TabButton>
               <TabButton active={tab === 'principles'} onClick={() => setTab('principles')}>Principles</TabButton>
             </div>
           </div>
@@ -93,7 +189,7 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
               <div className="text-[9px] text-ink-faint uppercase tracking-wider">Research</div>
               <div className="text-accent text-sm tabular-nums">{universe?.research?.points ?? 0} RP</div>
             </div>
-            {tab === 'catalog' ? (
+            {tab !== 'principles' ? (
               <>
                 <div className="text-right">
                   <div className="text-[9px] text-ink-faint uppercase tracking-wider">Classes</div>
@@ -204,6 +300,8 @@ export const CodexPanel = ({ isOpen, onClose, universe }) => {
             </div>
           </div>
         )}
+
+        {tab === 'wonders' && <WondersTab found={wondersFound} leads={getLeads?.() ?? []} />}
 
         {tab === 'principles' && (
           <div className="flex-1 flex min-h-0">

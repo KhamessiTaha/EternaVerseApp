@@ -97,6 +97,23 @@ const GameplayPage = () => {
     }
   };
 
+  // Wonder sets (backend utils/wonderSets.js): the discoveries response names
+  // any set this batch completed, already paid. Celebrate it.
+  const [setCelebration, setSetCelebration] = useState(null);
+  const applyWonderSets = (sets) => {
+    if (!sets?.length) return;
+    playSfx('minigameWin');
+    setSetCelebration({ sets, key: Date.now() });
+    const grand = sets.find((s) => s.id === 'cosmicAtlas');
+    // After the Wonder's own Curator line (SignalSystem speaks at 1.4s).
+    setTimeout(() => narrate(grand ? CURATOR.hunt.atlasComplete : CURATOR.hunt.setComplete(sets[0].label), 'awe'), 7500);
+  };
+
+  // Rumours earned by resolving anomalies. A critical tear always earns a
+  // lead; a minor one sometimes - they're common, and leads should stay worth
+  // something. The scene (RumourSystem) decides whether it can give one.
+  const [leadGrant, setLeadGrant] = useState(null);
+
   const handlePlayerPositionUpdate = (position) => {
     playerPositionRef.current = position;
   };
@@ -261,6 +278,7 @@ const GameplayPage = () => {
 
             setUniverse(data.universe);
             applyDaily(data.daily);
+            setLeadGrant({ source: 'anomaly', key: Date.now() });
             dlog(`✅ Backend anomaly resolved!`);
             dlog(`   Stability boost: +${(data.stabilityBoost * 100).toFixed(2)}%`);
             dlog(`   New stability: ${(data.universe.currentState.stabilityIndex * 100).toFixed(1)}%`);
@@ -292,6 +310,7 @@ const GameplayPage = () => {
             setUniverse(data.universe);
             announceAchievements(data.newAchievements);
             applyDaily(data.daily);
+            if (Math.random() < 0.25) setLeadGrant({ source: 'anomaly', key: Date.now() });
             dlog(`✅ Minor anomaly resolved (+${data.reward} RP)`);
           }
         } catch (apiErr) {
@@ -344,6 +363,7 @@ const GameplayPage = () => {
         setUniverse((prev) => (prev ? { ...prev, research: data.research } : prev));
       }
       announceAchievements(data.newAchievements);
+      applyWonderSets(data.wonderSets);
       applyDaily(data.daily);
     } catch {
       // Server dedup makes retries safe; flush on the next simulate tick.
@@ -837,6 +857,7 @@ const GameplayPage = () => {
           if (latest) setUniverse((prev) => (prev ? { ...prev, research: latest.research } : prev));
           for (const r of results) {
             announceAchievements(r?.newAchievements);
+            applyWonderSets(r?.wonderSets);
             applyDaily(r?.daily);
           }
           if (dropped.length) dlog(`⚠️ Gave up on ${dropped.length} discovery submission(s)`, dropped);
@@ -1005,6 +1026,8 @@ const GameplayPage = () => {
         onBuildArtifact={handleBuildArtifact}
         daily={daily}
         dailyCelebration={dailyCelebration}
+        setCelebration={setCelebration}
+        leadGrant={leadGrant}
       />
       {previewEnd && (
         <CinematicBoundary
