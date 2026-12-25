@@ -1,0 +1,86 @@
+# Automatic releases for the game (EternaVerseApp).
+#
+# On every push to main: if the commits since the last vX.Y.Z tag include a
+# feat / fix / perf (Conventional Commits), run the tests and the production
+# build, then tag the commit and publish a GitHub Release with grouped notes.
+# Nothing to do by hand - the commit messages decide the version
+# (.github/scripts/release.cjs, shared with the other two repos).
+#
+# After a release it tells EternaVerseDesktop, which rebuilds its installer
+# around this exact game version and releases too. That hand-off needs one
+# repository secret, DESKTOP_DISPATCH_TOKEN (see the step below); without it
+# the game still releases and the desktop simply isn't notified.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # create tags and releases
+
+concurrency:
+  group: release
+  cancel-in-progress: false # queue: never cut a release off halfway
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # full history + tags
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Plan the release
+        id: plan
+        run: node .github/scripts/release.cjs plan
+
+      - name: Install
+        if: steps.plan.outputs.release == 'true'
+        run: npm ci
+
+      - name: Test
+        if: steps.plan.outputs.release == 'true'
+        run: npm test
+
+      # Proves the release builds. The deployed site is still built by Vercel.
+      - name: Build
+        if: steps.plan.outputs.release == 'true'
+        run: npm run build
+        env:
+          VITE_API_URL: https://eternaverseapp.vercel.app/api
+
+      - name: Publish the release
+        if: steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.plan.outputs.tag }}" \
+            --target "$GITHUB_SHA" \
+            --title "EternaVerse ${{ steps.plan.outputs.tag }}" \
+            --notes-file "${{ steps.plan.outputs.notes_file }}"
+
+      # DESKTOP_DISPATCH_TOKEN: a fine-grained personal access token with
+      # access to ONLY the EternaVerseDesktop repo and "Contents: Read and
+      # write" permission, saved as a repository secret here.
+      - name: Tell the desktop app to follow
+        if: steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DESKTOP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::DESKTOP_DISPATCH_TOKEN is not set - the desktop installer was not rebuilt for ${{ steps.plan.outputs.tag }}."
+            exit 0
+          fi
+          gh api repos/KhamessiTaha/EternaVerseDesktop/dispatches \
+            -f event_type=game-released \
+            -f "client_payload[version]=${{ steps.plan.outputs.version }}" \
+            -f "client_payload[bump]=${{ steps.plan.outputs.bump }}"
+          echo "Desktop notified: rebuilding around ${{ steps.plan.outputs.tag }}."
