@@ -8,6 +8,8 @@ import { startAmbient, stopAmbient, updateEngine, stopEngine } from "../audio.js
 import { startMusic, stopMusic } from "../music.js";
 import { ChunkSystem } from "../systems/ChunkSystem";
 import { TextureFactory } from "../graphics/TextureFactory.js";
+import { ObjectBaker } from "../graphics/bake/ObjectBaker.js";
+import { createGlBaker } from "../graphics/bake/glBaker.js";
 import { BackgroundSystem } from "../systems/BackgroundSystem.js";
 import { ScanSystem } from "../systems/ScanSystem.js";
 import { AnomalySystem } from "../systems/AnomalySystem";
@@ -122,9 +124,12 @@ export const UniverseSceneFactory = (props) => {
       this.backgroundSystem.create(getSettings().graphicsQuality);
 
       this.initSystems();
+      // Every star, galaxy and planet gets its own baked look (graphics/bake).
+      // Null baker without WebGL2: everything keeps its static texture.
+      this.objectBaker = new ObjectBaker(this, createGlBaker());
       this.createPlayer();
       this.initLighting();
-      this.applyGraphicsQuality();
+      this.applyGraphicsQuality(); // also sets the baker's quality
 
       // Arm the scripted opening BEFORE the first chunk load, so the spawn
       // chunk is generated with the First Light anomaly already in it.
@@ -440,6 +445,7 @@ export const UniverseSceneFactory = (props) => {
         }
         this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
       }
+      this.objectBaker.update(); // a couple of ms of baking, nearest first
       this._updateScalePrompt(delta);
 
       this.anomalySystem.handleInteraction(
@@ -640,7 +646,9 @@ export const UniverseSceneFactory = (props) => {
         });
         this.chunkSystem.loadedChunks.clear();
       }
-      
+      this.objectBaker?.destroy(); // after the chunks released their images
+      this.objectBaker = null;
+
       // Clean up backend anomalies
       if (this.anomalySystem && this.anomalySystem.backendAnomalies) {
         this.anomalySystem.backendAnomalies.forEach((anomaly) => {

@@ -19,6 +19,8 @@ import './App.css';
 // keeps the landing/login/dashboard first paint fast.
 const BigBangPage = lazy(() => import("./pages/BigBangPage"));
 const GameplayPage = lazy(() => import("./pages/GameplayPage"));
+// Dev-only contact sheet for the object bakes; never part of a production build.
+const BakeSheet = import.meta.env.DEV ? lazy(() => import("./pages/dev/BakeSheet")) : null;
 
 const EngineLoader = () => (
   <div className="flex items-center justify-center h-full min-h-[60vh]">
@@ -88,6 +90,7 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {BakeSheet && <Route path="/dev/bake-sheet" element={<BakeSheet />} />}
           </Routes>
           </Suspense>
         </main>

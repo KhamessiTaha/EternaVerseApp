@@ -55,5 +55,7 @@ export const graphicsMethods = {
     }
 
     this.backgroundSystem?.configureQuality(quality);
+    // Low: static textures only. Medium/high: baked looks at 128/256 px.
+    this.objectBaker?.setQuality(quality);
   },
 };

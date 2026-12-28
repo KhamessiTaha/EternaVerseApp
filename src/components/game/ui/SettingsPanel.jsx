@@ -6,6 +6,29 @@
 import { useState } from 'react';
 import { getSettings, updateSettings, resetSettings } from '../settings.js';
 import { playSfx } from '../audio.js';
+import { creditGroups } from '../graphics/remix/sourceLibrary.js';
+
+// Every star, galaxy and planet look is remixed from these images; the
+// licences (CC BY 4.0) require the credit to be shown in the game.
+const IMAGE_CREDITS = creditGroups();
+
+const CreditsSection = () => (
+  <div className="px-5 py-4 border-t border-line">
+    <div className="font-mono text-[13px] text-ink">About &amp; credits</div>
+    <div className="font-mono text-[10px] text-ink-faint mt-0.5 mb-3">
+      Planets and galaxies are remixed from real imagery by:
+    </div>
+    <ul className="space-y-2">
+      {IMAGE_CREDITS.map((g) => (
+        <li key={`${g.author}|${g.licence}`} className="font-mono text-[10px] leading-relaxed">
+          <span className="text-ink-dim">{g.author}</span>
+          <span className="text-ink-faint"> · {g.licence === 'Public domain' ? 'public domain' : g.licence}</span>
+          <div className="text-ink-faint">{g.subjects.join(', ')}</div>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
 
 const OptionButtons = ({ options, value, onSelect }) => (
   <div className="flex gap-1.5">
@@ -217,6 +240,7 @@ export const SettingsPanel = ({ isOpen, onClose }) => {
           />
         </SettingRow>
 
+        <CreditsSection />
         </div>
 
         <div className="flex justify-end px-5 py-3 border-t border-line shrink-0">

@@ -298,6 +298,8 @@ export class ChunkSystem {
     }
 
     const entry = { descriptor, image, light, halo };
+    // Shows the static texture now; its own baked look swaps in shortly.
+    this.scene.objectBaker?.request(entry);
 
     if (this.scene.scanSystem?.isScanned(descriptor.id)) {
       this.scene.scanSystem.attachCatalogedMarker(entry);
@@ -333,6 +335,7 @@ export class ChunkSystem {
 
   cleanupChunk(chunk) {
     for (const entry of chunk.objects) {
+      this.scene.objectBaker?.release(entry);
       this.scene.tweens.killTweensOf(entry.image);
       entry.image.destroy();
       if (entry.light) this.scene.lights.removeLight(entry.light);
