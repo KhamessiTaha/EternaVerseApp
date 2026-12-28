@@ -54,6 +54,7 @@ import { directiveById } from "./game/content/directives";
 import { getLoadout } from "../api/userApi";
 import { setLoadoutLocal } from "./game/loadoutStore";
 import { playSfx, stopEngine, stopAmbient } from "./game/audio";
+import { stopMusic } from "./game/music";
 
 const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
   const { user } = useContext(AuthContext);
@@ -451,6 +452,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
       // playing on the dashboard after leaving the universe.
       stopEngine();
       stopAmbient();
+      stopMusic();
     };
   }, [universe?.seed, universe?.name, loadout]);
 

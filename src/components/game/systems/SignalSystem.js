@@ -13,6 +13,7 @@
 // and the cone is wide at range. If this ever points straight at the target,
 // it has become the Locator, and the hunt is gone.
 import { playSfx } from "../audio.js";
+import { musicCue } from "../music.js";
 import { narrate, narrateOnce, pick, CURATOR } from "../narrator.js";
 import { getShipModifiers } from "../content/upgradeCatalog.js";
 import {
@@ -250,6 +251,7 @@ export class SignalSystem {
     this.onTargetFound(target.id);
 
     playSfx("wonder");
+    musicCue("found"); // the score brightens and plays the Wonder theme
     scene.cameras.main.flash(420, 223, 167, 63, false);
     const cam = scene.cameras.main;
     const z = cam.zoom;

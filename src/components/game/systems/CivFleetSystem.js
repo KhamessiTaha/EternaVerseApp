@@ -24,6 +24,7 @@
 // combat/fleetModel.js. This file is the simulation that joins them.
 import Phaser from "phaser";
 import { playSfx } from "../audio.js";
+import { musicCue } from "../music.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
 import { HULL_STATS } from "../content/hullCatalog.js";
 import { civAttitude } from "../utils";
@@ -59,6 +60,15 @@ export class CivFleetSystem {
 
   registerWith(combatSystem) {
     combatSystem.addProvider(() => this._targets());
+  }
+
+  /** Ships within `radius` of (x, y) that are attacking the player (the adaptive score). */
+  threatsNear(x, y, radius) {
+    let n = 0;
+    for (const s of this._live) {
+      if (s.engagingPlayer && Phaser.Math.Distance.Between(x, y, s.x, s.y) <= radius) n++;
+    }
+    return n;
   }
 
   _targets() {
@@ -256,6 +266,7 @@ export class CivFleetSystem {
       fleet.exhausted = true;
       narrate(pick(CURATOR.fleet.siegeBroken), "proud");
       playSfx("surgeContained");
+      musicCue("relief");
     }
     // Otherwise say nothing yet - _reinforce announces the next wave when it
     // actually arrives, and one line beats two.
@@ -356,6 +367,9 @@ export class CivFleetSystem {
       worldPos: ship.isRaider ? { x: ship.homeX, y: ship.homeY } : null,
       playerThreat,
     });
+
+    // Remembered for the score (threatsNear): is this ship after the player?
+    ship.engagingPlayer = target?.kind === "player";
 
     if (!target) {
       this._patrol(ship, spec, dt);

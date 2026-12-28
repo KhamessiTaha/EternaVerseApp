@@ -4,8 +4,9 @@
 // Module singleton in the same style as settings.js: Phaser systems and
 // React components import the same instance.
 //
-// Signal graph: voices -> sfxBus / ambientBus -> master -> destination.
-// Bus gains track the settings store live. Browsers keep an AudioContext
+// Signal graph: voices -> sfxBus / ambientBus / musicBus -> master ->
+// destination. Bus gains track the settings store live. The adaptive score
+// (music.js) is its own module; it borrows the context and musicBus here. Browsers keep an AudioContext
 // suspended until a user gesture, so everything is created lazily and a
 // one-time pointer/key listener resumes it; sounds requested before that
 // are simply dropped (never queued).
@@ -15,6 +16,7 @@ let ctx = null;
 let master = null;
 let sfxBus = null;
 let ambientBus = null;
+let musicBus = null;
 let noiseBuffer = null;
 let engine = null;   // looping ship-thrust hum, driven by updateEngine()
 let ambient = null;  // deep-space drone
@@ -26,6 +28,7 @@ function applyVolumes() {
   master.gain.value = s.masterVolume ?? 0.8;
   sfxBus.gain.value = s.sfxVolume ?? 1;
   ambientBus.gain.value = s.ambientVolume ?? 0.5;
+  musicBus.gain.value = s.musicVolume ?? 0.6;
 }
 
 function build() {
@@ -40,6 +43,8 @@ function build() {
   sfxBus.connect(master);
   ambientBus = ctx.createGain();
   ambientBus.connect(master);
+  musicBus = ctx.createGain();
+  musicBus.connect(master);
 
   // 1s of shared white noise - looped for the engine hum, one-shot for impacts
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -69,6 +74,17 @@ function ready() {
   if (!build()) return false;
   if (ctx.state === "suspended") ctx.resume();
   return ctx.state === "running";
+}
+
+/**
+ * The context and the music bus, for the adaptive score (music.js), or null
+ * where Web Audio is missing. The context may still be suspended until the
+ * first gesture; anything scheduled on it simply waits.
+ */
+export function audioGraph() {
+  ensureUnlockListeners();
+  if (!build()) return null;
+  return { ctx, musicBus };
 }
 
 // ---------------------------------------------------------------- synthesis
@@ -339,6 +355,18 @@ export function startAmbient() {
   lfo.start();
 
   ambient = { o1, o2, lfo, g };
+}
+
+/**
+ * Retune the drone to the score's key (a root and its fifth), gliding over a
+ * few seconds so an era change is heard as a shift, not a jump. Without this
+ * the drone's fixed pitch sat a dissonant step away from most eras' keys.
+ */
+export function tuneAmbient(rootFreq) {
+  if (!ambient || !ctx || !(rootFreq > 0)) return;
+  const t = ctx.currentTime;
+  ambient.o1.frequency.setTargetAtTime(rootFreq, t, 1.5);
+  ambient.o2.frequency.setTargetAtTime(rootFreq * 1.5, t, 1.5);
 }
 
 export function stopAmbient() {

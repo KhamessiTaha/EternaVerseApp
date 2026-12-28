@@ -38,6 +38,7 @@ import { FadeToColor } from "../../ui/ScreenFlash";
 import { sceneFor } from "../content/universeEnds";
 import { deathFor } from "../content/deathScenes";
 import { playSfx } from "../audio";
+import { stopMusic } from "../music";
 
 const DEEP_COUNT = 3500;   // the static deep field behind it
 const CAM_Z = 26;
@@ -182,7 +183,9 @@ export const UniverseEndCinematic = ({ universe, onComplete }) => {
   };
 
   // The voice of this particular death, started with the visuals.
+  // The score falls silent for it: the death is scored by its own voice.
   useEffect(() => {
+    stopMusic();
     playSfx("universeEnd", scene.motionKind);
   }, [scene.motionKind]);
 

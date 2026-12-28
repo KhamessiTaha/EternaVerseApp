@@ -13,6 +13,7 @@
 import { getChunkCoords, getChunkKey } from "../utils";
 import { ANOMALY_TYPES } from "../constants";
 import { playSfx } from "../audio.js";
+import { musicCue } from "../music.js";
 import { narrate, pick, CURATOR } from "../narrator.js";
 
 const FIRST_SURGE_DELAY = 95000; // ms of settle time before the first surge
@@ -174,6 +175,7 @@ export class SurgeSystem {
     this.contained += 1;
     if (this.scene.inputSystem) this.scene.inputSystem.boostEnergy = 100; // reward: full boost
     playSfx("surgeContained");
+    musicCue("relief");
     this.scene.cameras.main.flash(320, 80, 220, 180, false);
     narrate(pick(CURATOR.surge.contained), "awe");
     this._end(this.scene.time.now);

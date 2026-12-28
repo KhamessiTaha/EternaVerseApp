@@ -191,6 +191,13 @@ export const SettingsPanel = ({ isOpen, onClose }) => {
           />
         </SettingRow>
 
+        <SettingRow label="Music Volume" hint="The score: follows the era, the hunt and the danger">
+          <VolumeSlider
+            value={settings.musicVolume}
+            onChange={(v) => change({ musicVolume: v })}
+          />
+        </SettingRow>
+
         <SettingRow label="Ambience Volume" hint="The deep-space drone">
           <VolumeSlider
             value={settings.ambientVolume}

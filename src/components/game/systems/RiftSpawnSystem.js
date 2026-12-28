@@ -14,6 +14,7 @@ import Phaser from "phaser";
 import seedrandom from "seedrandom";
 import { dropSalvage } from "../world/salvageDrop.js";
 import { playSfx } from "../audio.js";
+import { musicCue } from "../music.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
 import { HULL_STATS } from "../content/hullCatalog.js";
 import { narrate, narrateOnce, pick, CURATOR } from "../narrator.js";
@@ -130,6 +131,7 @@ export class RiftSpawnSystem {
       this.clearedSieges.add(anomalyId);
       narrate(pick(CURATOR.siege.cleared), "proud");
       playSfx("surgeContained");
+      musicCue("relief");
     }
     return true;
   }
@@ -154,6 +156,17 @@ export class RiftSpawnSystem {
   _dropSalvage(entity) {
     const [lo, hi] = SALVAGE_PER_KILL;
     dropSalvage(this.scene, entity.x, entity.y, lo + Math.floor(Math.random() * (hi - lo + 1)));
+  }
+
+  /** Live rift-spawn within `radius` of (x, y) - every one is hostile (the adaptive score). */
+  threatsNear(x, y, radius) {
+    let n = 0;
+    for (const siege of this.sieges.values()) {
+      for (const e of siege.entities) {
+        if (!e.dead && Phaser.Math.Distance.Between(x, y, e.x, e.y) <= radius) n++;
+      }
+    }
+    return n;
   }
 
   /** Containment Pulse interplay: briefly stun rift-spawn near the blast. */

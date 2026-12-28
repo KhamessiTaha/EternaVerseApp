@@ -5,6 +5,7 @@ import { STABILITY_CRITICAL_THRESHOLD } from "../constants";
 import { worldSeed } from "../world/worldScales.js";
 import { getSettings, onSettingsChange } from "../settings.js";
 import { startAmbient, stopAmbient, updateEngine, stopEngine } from "../audio.js";
+import { startMusic, stopMusic } from "../music.js";
 import { ChunkSystem } from "../systems/ChunkSystem";
 import { TextureFactory } from "../graphics/TextureFactory.js";
 import { BackgroundSystem } from "../systems/BackgroundSystem.js";
@@ -42,12 +43,13 @@ import { firstLightMethods } from "./universe/firstLight.js";
 import { mapLayersMethods } from "./universe/mapLayers.js";
 import { graphicsMethods } from "./universe/graphics.js";
 import { devActionsMethods } from "./universe/devActions.js";
+import { musicMethods } from "./universe/music.js";
 
 // The universe scene. This file keeps its lifecycle - construction, systems,
 // the per-frame update, pause, resize, sync from React, shutdown - and the
 // concerns that grew large are in scenes/universe/, mixed onto the prototype
 // at the bottom: scale navigation, ship loss, minigame flow, ship feel, First
-// Light, the map layers, graphics settings and dev actions.
+// Light, the map layers, graphics settings, dev actions and the soundtrack.
 
 // Module-level, not per-scene: survives remounts (leaving and re-entering a
 // universe within the same tab) so the full orientation toast only ever
@@ -179,11 +181,13 @@ export const UniverseSceneFactory = (props) => {
       this.unsubscribePostFX = onSettingsChange(() => this.applyPostFX());
       this.unsubscribeQuality = onSettingsChange(() => this.applyGraphicsQuality());
 
-      // Space drone (fades in on the first user gesture if audio is locked)
+      // Space drone and the adaptive score, in the era's key (both fade in on
+      // the first user gesture if audio is locked)
+      const phase = this.universe.currentState?.cosmicPhase;
       startAmbient();
+      startMusic(phase);
 
       // The Curator greets you, once per session, by cosmic era
-      const phase = this.universe.currentState?.cosmicPhase;
       this.time.delayedCall(2500, () => {
         narrateOnce(`greet:${phase}`, CURATOR.greetings[phase] || CURATOR.greetings.fallback);
       });
@@ -421,6 +425,8 @@ export const UniverseSceneFactory = (props) => {
 
       // Velocity-reactive engine hum
       updateEngine(this.player.body.velocity.length() / 600, this.player.isBoosting || false);
+      // The score follows the era, the hunt, combat and tearing space
+      this._updateMusic(time);
 
       // Send HUD data to React
       if (this.onHUDUpdate) {
@@ -638,6 +644,7 @@ export const UniverseSceneFactory = (props) => {
       this.tweens.timeScale = 1;
       stopEngine();
       stopAmbient();
+      stopMusic();
 
       // Remove lights
       if (this.playerLight) this.lights.removeLight(this.playerLight);
@@ -653,6 +660,6 @@ export const UniverseSceneFactory = (props) => {
 
   // Concerns split out of this file (scenes/universe/*), mixed onto the
   // prototype so every method keeps `this` as the scene.
-  Object.assign(UniverseScene.prototype, scaleNavigationMethods, shipLossMethods, minigameFlowMethods, shipFeelMethods, firstLightMethods, mapLayersMethods, graphicsMethods, devActionsMethods);
+  Object.assign(UniverseScene.prototype, scaleNavigationMethods, shipLossMethods, minigameFlowMethods, shipFeelMethods, firstLightMethods, mapLayersMethods, graphicsMethods, devActionsMethods, musicMethods);
   return UniverseScene;
 };

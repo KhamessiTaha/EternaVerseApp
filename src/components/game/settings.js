@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   masterVolume: 0.8,        // 0 - 1, scales everything
   sfxVolume: 1.0,           // 0 - 1, one-shot effects + engine hum
   ambientVolume: 0.5,       // 0 - 1, the deep-space drone
+  musicVolume: 0.6,         // 0 - 1, the adaptive score (music.js)
   minimapSize: "medium",    // "small" | "medium" | "large" - radar diameter, see MINIMAP_SIZES
   postFx: true,             // bloom + vignette post-processing (WebGL only)
 };

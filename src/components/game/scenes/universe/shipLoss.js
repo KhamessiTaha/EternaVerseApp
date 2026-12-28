@@ -8,6 +8,7 @@
 import Phaser from "phaser";
 import { getSettings } from "../../settings.js";
 import { playSfx } from "../../audio.js";
+import { musicCue } from "../../music.js";
 import { narrate, pick, CURATOR } from "../../narrator.js";
 
 
@@ -35,6 +36,7 @@ export const shipLossMethods = {
     // hit + time-skip (the universe drifts while you recover). Fired once,
     // here, guarded by `respawning`.
     this.onVesselLost?.();
+    musicCue("loss"); // the score drops out, then breathes back in
 
     const x = this.player.x;
     const y = this.player.y;

@@ -11,6 +11,7 @@
 // Echoes live at galactic scale. Unlike rumours, their circles are fixed by
 // the server, so nothing here is stored: what's found is on the universe.
 import { playSfx } from "../audio.js";
+import { musicCue } from "../music.js";
 import { narrate, pick, CURATOR } from "../narrator.js";
 import { bearingTo } from "../world/rumours.js";
 import { unfoundEchoes, echoKind, echoHex, echoTitle, ECHO_KIND_IDS } from "../world/echoes.js";
@@ -116,6 +117,7 @@ export class EchoSystem {
     const color = kind?.color ?? 0xc9a6ff;
 
     playSfx("wonder");
+    musicCue("found");
     scene.cameras.main.flash(520, (color >> 16) & 255, (color >> 8) & 255, color & 255, false);
     const cam = scene.cameras.main;
     scene.tweens.add({ targets: cam, zoom: cam.zoom * 1.1, duration: 420, ease: "Cubic.easeOut", yoyo: true, hold: 600 });
