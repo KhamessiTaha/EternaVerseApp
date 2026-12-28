@@ -29,8 +29,8 @@ export const mapLayersMethods = {
 
   /**
    * The Hunt's layer of the full map: charted space, Wonders found, and the
-   * last sweep. This runs every frame (renderFullMap does), so the two
-   * expensive parts are cached on what actually changes them.
+   * last sweep. renderFullMap can run often while the map is open, so the
+   * two expensive parts are cached on what actually changes them.
    */
   _huntMapData() {
     const galactic = this.world?.scale === "galactic";

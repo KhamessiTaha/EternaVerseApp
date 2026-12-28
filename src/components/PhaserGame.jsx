@@ -271,6 +271,12 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
     else scene.resumeGame();
   }, [anyPanelOpen]);
 
+  // The scene only sends full-map data while the map is open - it's the
+  // heaviest UI feed, and it used to be sent every frame, unseen.
+  useEffect(() => {
+    sceneRef.current?.setFullMapOpen?.(isFullMapOpen);
+  }, [isFullMapOpen]);
+
   // Map toggle handler
   const handleMapToggle = () => {
     setIsFullMapOpen(prev => !prev);

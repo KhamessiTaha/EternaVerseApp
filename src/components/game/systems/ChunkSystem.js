@@ -17,6 +17,11 @@ export class ChunkSystem {
     this.anomalySystem = anomalySystem;
     this.loadedChunks = new Map();
     this.activeChunkRadius = 2;
+    // Chunks this close to the player are built at once (they're on screen).
+    // The rest of the ring is queued and built a little per frame by pump(),
+    // so crossing a chunk border no longer builds five chunks in one frame.
+    this.immediateRadius = 1;
+    this.pending = []; // [{ key, chunkX, chunkY, d }], nearest first
     // First Light: a scripted, guaranteed first-session anomaly (set by the
     // scene). Injected whenever its chunk generates, until it's resolved.
     this.forcedAnomaly = null;
@@ -24,6 +29,7 @@ export class ChunkSystem {
 
   loadNearbyChunks(centerX, centerY) {
     const newChunks = new Map();
+    const pending = [];
     const radius = this.activeChunkRadius;
 
     for (let dx = -radius; dx <= radius; dx++) {
@@ -32,10 +38,12 @@ export class ChunkSystem {
         const chunkY = centerY + dy;
         const key = getChunkKey(chunkX, chunkY);
 
-        if (!this.loadedChunks.has(key)) {
+        if (this.loadedChunks.has(key)) {
+          newChunks.set(key, this.loadedChunks.get(key));
+        } else if (Math.max(Math.abs(dx), Math.abs(dy)) <= this.immediateRadius) {
           newChunks.set(key, this.generateChunk(chunkX, chunkY));
         } else {
-          newChunks.set(key, this.loadedChunks.get(key));
+          pending.push({ key, chunkX, chunkY, d: dx * dx + dy * dy });
         }
       }
     }
@@ -48,6 +56,23 @@ export class ChunkSystem {
     });
 
     this.loadedChunks = newChunks;
+    // Replaces any older queue: chunks that fell out of range are never built.
+    this.pending = pending.sort((a, b) => a.d - b.d);
+  }
+
+  /**
+   * Build up to `max` queued chunks, nearest first. Returns how many were
+   * built, so the caller can draw anything anchored in them.
+   */
+  pump(max = 1) {
+    let built = 0;
+    while (built < max && this.pending.length > 0) {
+      const p = this.pending.shift();
+      if (this.loadedChunks.has(p.key)) continue;
+      this.loadedChunks.set(p.key, this.generateChunk(p.chunkX, p.chunkY));
+      built++;
+    }
+    return built;
   }
 
   // Tear down every loaded chunk - used when changing cosmic scale (descend /
@@ -55,6 +80,7 @@ export class ChunkSystem {
   reset() {
     this.loadedChunks.forEach((chunk) => this.cleanupChunk(chunk));
     this.loadedChunks = new Map();
+    this.pending = [];
   }
 
   generateChunk(chunkX, chunkY) {

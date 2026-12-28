@@ -56,6 +56,9 @@ import { musicMethods } from "./universe/music.js";
 // shows once per browser session, same lifetime as narrator.js's `said` set.
 let welcomeHintShown = false;
 
+// How often the scene feeds the React UI (see _pushUi).
+const UI_PUSH_MS = 33;
+
 export const UniverseSceneFactory = (props) => {
   const { onHUDUpdate, onMinimapUpdate, onFullMapUpdate, onDiscovery, onCivContact, onSceneReady, onEventReward, onVesselLost, onWaypointArrive, onHint, onWarStrike, onBombardment, onHarvest } = props;
 
@@ -428,12 +431,15 @@ export const UniverseSceneFactory = (props) => {
       // The score follows the era, the hunt, combat and tearing space
       this._updateMusic(time);
 
-      // Send HUD data to React
-      if (this.onHUDUpdate) {
-        this.onHUDUpdate(this.hud.getData());
-      }
-
       this.checkChunkChange(time);
+      // The outer ring of chunks is built a little per frame (ChunkSystem.pump);
+      // anything anchored in a chunk that just arrived is drawn now.
+      if (this.chunkSystem.pump(1) > 0) {
+        if (this.world.scale === "galactic") {
+          this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
+        }
+        this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
+      }
       this._updateScalePrompt(delta);
 
       this.anomalySystem.handleInteraction(
@@ -459,22 +465,44 @@ export const UniverseSceneFactory = (props) => {
       this.surgeSystem.update(time);
       this.situationDirector.update(time);
 
-      // Update minimap (now sends data to React)
-      this.minimapSystem.update(
-        this.player,
-        this.currentChunk,
-        this.chunkSystem.loadedChunks,
-        this.anomalySystem.backendAnomalies,
-        this.civilizationSystem.getMapMarkers(),
-        // Works go on the map too - a beacon you raised an hour ago is only
-        // permanent if you can still find it.
-        [...this.cosmicEventSystem.getMapMarkers(), ...this.artifactSystem.getMapMarkers()],
-      );
-      
-      // Update full map (send data to React)
-      this.renderFullMap();
-      
+      this._pushUi(time);
       this.updateCameraShake();
+    }
+
+    /**
+     * Feed the React UI (HUD, radar, full map). Every push is a re-render of
+     * the whole game UI, and all three used to be pushed every frame - the
+     * full map even while closed - which cost more frame time than most of the
+     * game. Now: the HUD at ~30 Hz, the radar at half that on the same tick
+     * (so React renders once for both), and the full map only while it's open.
+     */
+    _pushUi(time) {
+      if (time - (this._uiPushedAt ?? -Infinity) < UI_PUSH_MS) return;
+      this._uiPushedAt = time;
+      this._uiTicks = (this._uiTicks ?? 0) + 1;
+
+      this.onHUDUpdate?.(this.hud.getData());
+      if (this._uiTicks % 2 === 0) {
+        this.minimapSystem.update(
+          this.player,
+          this.currentChunk,
+          this.chunkSystem.loadedChunks,
+          this.anomalySystem.backendAnomalies,
+          this.civilizationSystem.getMapMarkers(),
+          // Works go on the map too - a beacon you raised an hour ago is only
+          // permanent if you can still find it.
+          [...this.cosmicEventSystem.getMapMarkers(), ...this.artifactSystem.getMapMarkers()],
+        );
+      }
+      // Opening the map pauses the game, so this is for the rare unpaused
+      // case (a minigame); setFullMapOpen sends the data the moment it opens.
+      if (this.fullMapOpen) this.renderFullMap();
+    }
+
+    /** Called from React when the full map opens or closes. */
+    setFullMapOpen(open) {
+      this.fullMapOpen = !!open;
+      if (this.fullMapOpen) this.renderFullMap();
     }
 
     checkChunkChange(time) {
