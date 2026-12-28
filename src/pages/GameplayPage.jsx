@@ -3,49 +3,17 @@ import { useEffect, useState, useRef } from "react";
 import PhaserGame from "../components/PhaserGame";
 import { dlog } from "../devLog";
 import { flushPending, queued } from "../components/game/discoveryRetry";
-import {
-  getUniverse,
-  simulateUniverse,
-  resolveAnomaly,
-  cleanupAnomalies,
-  submitDiscoveries,
-  purchaseUpgrade,
-  contactCivilization,
-  respondPetition,
-  devAction,
-  claimMission,
-  resolveMinorAnomaly,
-  claimEventReward,
-  registerVesselLost,
-  setDoctrine,
-  reportWarStrike,
-  reportBombardment,
-  reportHarvest,
-  placeArtifact,
-} from "../api/universeApi";
-import { materialById } from "../components/game/world/materials";
-import { artifactById } from "../components/game/content/artifacts";
-import { getPantheon, getWorks, getDaily } from "../api/userApi";
+import { getUniverse, simulateUniverse, resolveAnomaly, cleanupAnomalies, submitDiscoveries, resolveMinorAnomaly } from "../api/universeApi";
 import { Button } from "../components/ui/primitives";
 import { FadeFromColor } from "../components/ui/ScreenFlash";
 import { useToast } from "../components/ui/ToastProvider";
-import { ACHIEVEMENT_MAP } from "../components/game/content/achievements";
-import { playSfx } from "../components/game/audio";
-import { narrate, narrateOnce, pick, CURATOR } from "../components/game/narrator";
-import { progressOf } from "../components/game/ui/MissionsPanel";
+import { narrate, pick, CURATOR } from "../components/game/narrator";
 import { WelcomeBackPanel, buildDigest } from "../components/game/ui/WelcomeBackPanel";
 import { PetitionPanel } from "../components/game/ui/PetitionPanel";
 import { LegacyPanel } from "../components/game/ui/LegacyPanel";
-import { recordAscension, recordAxis } from "../components/game/wardenProgress";
-import {
-  comprehensionForDiscovery, MASTERY_ASCENSION, MASTERY_RESOLVE,
-  MASTERY_SIEGE_BROKEN, NEGLECT_AGGRESSION, MAX_STRIKE_KILLS, neglectDelta,
-  endingAxis,
-} from "../components/game/self/selfModel";
+import { recordAxis } from "../components/game/wardenProgress";
+import { comprehensionForDiscovery, MASTERY_RESOLVE, endingAxis } from "../components/game/self/selfModel";
 import { RevelationOverlay } from "../components/game/ui/RevelationOverlay";
-import { ANAMNESIS_LINE } from "../components/game/content/revelations";
-import { besiegedWorlds } from "../components/game/combat/fleetModel";
-import { civDesignation } from "../components/game/utils";
 import { UniverseEndPanel } from "../components/game/ui/UniverseEndPanel";
 import { CinematicBoundary } from "../components/game/ui/CinematicBoundary";
 import { hasSeenEnding, markEndingSeen } from "../components/game/content/universeEnds";
@@ -53,8 +21,13 @@ import { hasSeenEnding, markEndingSeen } from "../components/game/content/univer
 // per death, and keeps the latter lazily loaded so a ~1MB renderer is only
 // ever fetched when a death without a film actually happens.
 import { UniverseEnding } from "../components/game/ui/UniverseEnding";
-import { useGenesis } from "../components/game/ui/useGenesis";
-import { isGenesisActive } from "../components/game/firstSession";
+import { useResponseCelebrations } from "./gameplay/useResponseCelebrations";
+import { useDailySurvey } from "./gameplay/useDailySurvey";
+import { useUniverseAnnouncements } from "./gameplay/useUniverseAnnouncements";
+import { useSelf } from "./gameplay/useSelf";
+import { usePetitions } from "./gameplay/usePetitions";
+import { useCombatReports } from "./gameplay/useCombatReports";
+import { universeActions } from "./gameplay/universeActions";
 
 // The discoveries response carries the universe's legacy echoes and materials
 // (a found remnant pays materials and stamps its echo found). Only the fields
@@ -70,7 +43,6 @@ const GameplayPage = () => {
   const toast = useToast();
   const fromBigBang = location.state?.fromBigBang;
   const [universe, setUniverse] = useState(null);
-  const genesisActive = useGenesis().active;
   const [error, setError] = useState(null);
   const [digest, setDigest] = useState(null);
   const [lastSimulation, setLastSimulation] = useState(Date.now());
@@ -83,42 +55,17 @@ const GameplayPage = () => {
   const simulationInProgress = useRef(false);
   const playerPositionRef = useRef({ x: 0, y: 0 });
   const pendingDiscoveriesRef = useRef([]);
-  // The Daily Survey (backend utils/dailySurvey.js): today's contract, and
-  // the completion beat when all three tasks land.
-  const [daily, setDaily] = useState(null);
-  const [dailyCelebration, setDailyCelebration] = useState(null);
 
-  // Any server response that counted toward the survey carries `daily`.
-  // Adopt it, and celebrate whatever it says just finished.
-  const applyDaily = (d) => {
-    if (!d?.tasks) return;
-    setDaily(d);
-    for (const i of d.newlyDone || []) {
-      const t = d.tasks[i];
-      if (!t) continue;
-      playSfx('surveyMilestone');
-      toast(`Daily Survey ✓ ${t.title} (+${t.reward} RP)`, 'success', 5000);
-    }
-    if (d.completedNow) {
-      playSfx('minigameWin');
-      setDailyCelebration({ streak: d.streak, bestStreak: d.bestStreak, bonus: d.bonusPaid, key: Date.now() });
-      narrate(CURATOR.daily.complete(d.streak), 'proud');
-    } else if (d.newlyDone?.length) {
-      narrate(pick(CURATOR.daily.task), 'amused');
-    }
-  };
-
-  // Wonder sets (backend utils/wonderSets.js): the discoveries response names
-  // any set this batch completed, already paid. Celebrate it.
-  const [setCelebration, setSetCelebration] = useState(null);
-  const applyWonderSets = (sets) => {
-    if (!sets?.length) return;
-    playSfx('minigameWin');
-    setSetCelebration({ sets, key: Date.now() });
-    const grand = sets.find((s) => s.id === 'cosmicAtlas');
-    // After the Wonder's own Curator line (SignalSystem speaks at 1.4s).
-    setTimeout(() => narrate(grand ? CURATOR.hunt.atlasComplete : CURATOR.hunt.setComplete(sets[0].label), 'awe'), 7500);
-  };
+  // Concerns split out of this page (pages/gameplay/*).
+  const { announceAchievements, applyWonderSets, setCelebration } = useResponseCelebrations(toast);
+  const { daily, dailyCelebration, applyDaily } = useDailySurvey({ universe, toast });
+  useUniverseAnnouncements({ universe, id, toast });
+  const { applySelfResult, pendingRevelation, setPendingRevelation, legacy, setLegacy } = useSelf({ universe });
+  const { petition, setPetition, dismissedPetitionsRef } = usePetitions({ universe, toast });
+  const { handleWarStrike, handleBombardment } = useCombatReports({ id, setUniverse, toast, applySelfResult });
+  const {
+    handlePurchaseUpgrade, handleContactAction, handlePetitionResponse, handleClaimMission, handleEventReward, handleSetDoctrine, handleVesselLost, handleHarvest, handleBuildArtifact, handleDevAction,
+  } = universeActions({ id, setUniverse, toast, announceAchievements });
 
   // Rumours earned by resolving anomalies. A critical tear always earns a
   // lead; a minor one sometimes - they're common, and leads should stay worth
@@ -128,83 +75,6 @@ const GameplayPage = () => {
   const handlePlayerPositionUpdate = (position) => {
     playerPositionRef.current = position;
   };
-
-  // Any server response can carry newAchievements (see backend
-  // utils/achievements.js) - surface each as a toast + jingle, in whatever
-  // action happened to trigger it.
-  const announceAchievements = (list) => {
-    if (!list?.length) return;
-    playSfx('minigameWin');
-    list.forEach((a) => {
-      const meta = ACHIEVEMENT_MAP[a.id];
-      toast(`Achievement unlocked: ${meta?.title || a.id}`, 'success', 6000);
-    });
-    const first = ACHIEVEMENT_MAP[list[0].id];
-    if (first) narrate(CURATOR.achievement(first.title));
-  };
-
-  // Live-notify the drama: new significantEvents arriving with any universe
-  // refresh (simulate ticks, contact responses...) become toasts, and the
-  // Curator comments on the ones worth commenting on.
-  const lastEventStampRef = useRef(null);
-  useEffect(() => {
-    const events = universe?.significantEvents;
-    if (!events?.length) return;
-    const newestStamp = events[events.length - 1]?.timestamp;
-
-    if (lastEventStampRef.current === null) {
-      // First load: don't replay history
-      lastEventStampRef.current = newestStamp;
-      return;
-    }
-    if (newestStamp === lastEventStampRef.current) return;
-
-    const lastIdx = events.findIndex((e) => e.timestamp === lastEventStampRef.current);
-    const fresh = lastIdx >= 0 ? events.slice(lastIdx + 1) : events.slice(-3);
-    lastEventStampRef.current = newestStamp;
-
-    // Civ drama + milestones make good notifications; cap per tick so a big
-    // catch-up sim doesn't flood the corner of the screen
-    fresh
-      .filter((e) => e.type === 'civilization' || e.type === 'milestone' || e.type === 'war' || e.type === 'chosen')
-      .slice(0, 3)
-      .forEach((e) => {
-        // Chosen-species milestones are the arc's big beats - always a loud
-        // toast + a Curator line (red if your people fell, gold if they rose).
-        if (e.type === 'chosen') {
-          const fell = /are gone|ends here|lost to/i.test(e.description || '');
-          toast(e.description, fell ? 'critical' : 'success', 11000);
-          narrate(e.description);
-          return;
-        }
-        toast(e.description, e.type === 'milestone' ? 'success' : 'info', 7000);
-        if (e.type === 'war' || /holy war|worship|monument|tribute|denounc/i.test(e.description || '')) {
-          narrate(e.description);
-        }
-        // First war the player ever witnesses: teach the intervention options
-        if (e.type === 'war' && /erupts/i.test(e.description || '')) {
-          narrateOnce('war-explainer', CURATOR.war.explainer);
-        }
-      });
-  }, [universe?.significantEvents]);
-
-  // Objective-complete nudge: fires the moment an active mission's progress
-  // reaches its target, once per mission
-  const notifiedMissionsRef = useRef(new Set());
-  useEffect(() => {
-    if (!universe) return;
-    (universe.missions || [])
-      .filter((m) => m.status === 'active' && !notifiedMissionsRef.current.has(m.id))
-      .forEach((m) => {
-        const { done, needed } = progressOf(universe, m);
-        if (done >= needed) {
-          notifiedMissionsRef.current.add(m.id);
-          toast(`Objective complete: ${m.title} - press O to claim +${m.reward} RP`, 'success', 8000);
-          narrateOnce('first-mission-complete', pick(CURATOR.missionComplete));
-          playSfx('scanComplete');
-        }
-      });
-  }, [universe]);
 
   // Initial universe fetch. The guard matters: GET /:id stamps the visit
   // server-side, and React StrictMode double-runs effects in dev - without
@@ -387,74 +257,6 @@ const GameplayPage = () => {
     }
   };
 
-  // Purchase a ship upgrade. No optimistic update: the server owns cost and
-  // validation, and the response carries the new upgrades + research balance.
-  // Returns the response so OutfittingPanel can surface a failure reason.
-  const handlePurchaseUpgrade = async (track) => {
-    try {
-      const data = await purchaseUpgrade(id, track);
-      if (data.ok) {
-        setUniverse((prev) => (prev ? { ...prev, upgrades: data.upgrades, research: data.research } : prev));
-        dlog(`🔧 Upgrade installed: ${track}`, data.upgrades);
-        announceAchievements(data.newAchievements);
-        narrateOnce('first-upgrade', pick(CURATOR.firstUpgrade));
-      }
-      return data;
-    } catch (err) {
-      return { ok: false, error: err.response?.data?.error || "Purchase failed - try again" };
-    }
-  };
-
-  // First Contact action - server owns all effects/costs/rolls; the response
-  // carries the updated universe. Returns the payload so the panel can show
-  // the outcome message.
-  const handleContactAction = async (civId, action) => {
-    try {
-      const data = await contactCivilization(id, civId, action);
-      if (data.ok && data.universe) {
-        setUniverse(data.universe);
-        announceAchievements(data.newAchievements);
-        if (data.outcome === 'backfire') narrate(pick(CURATOR.backfire));
-        if (data.outcome === 'armed') narrate(pick(CURATOR.war.armed));
-        if (data.outcome === 'brokered') narrate(pick(CURATOR.war.brokered));
-        if (data.outcome === 'rescued') narrate(pick(CURATOR.rescue));
-      }
-      return data;
-    } catch (err) {
-      return { ok: false, error: err.response?.data?.error || "Contact failed - try again" };
-    }
-  };
-
-  // Civilizations petition the player (utils/petitionSystem.js). New petitions
-  // arrive on the universe object after a sim tick / on load; announce each
-  // once and surface the oldest unanswered one in a dialog.
-  const seenPetitionsRef = useRef(new Set());
-  const dismissedPetitionsRef = useRef(new Set());
-  const [petition, setPetition] = useState(null);
-
-  useEffect(() => {
-    if (!universe) return;
-    const list = (universe.civilizations || [])
-      .filter((c) => c.petition && !c.extinct)
-      .map((c) => ({ civId: c.id, personality: c.personality, ...c.petition }));
-
-    for (const p of list) {
-      if (!seenPetitionsRef.current.has(p.id)) {
-        seenPetitionsRef.current.add(p.id);
-        toast(`${p.civName} calls out to you`, 'info', 8000);
-        narrate(pick(CURATOR.petition));
-      }
-    }
-
-    setPetition((prev) => {
-      if (prev && list.some((p) => p.id === prev.id)) {
-        return list.find((p) => p.id === prev.id); // keep open, refreshed
-      }
-      // otherwise open the oldest active petition the player hasn't deferred
-      return list.find((p) => !dismissedPetitionsRef.current.has(p.id)) || null;
-    });
-  }, [universe, toast]);
-
   // Arm the death cinematic the moment an ending appears - whether it happened
   // in front of the player (a live tick flipping status to "ended") or before
   // they opened this universe at all. Once seen, it never plays again.
@@ -473,390 +275,6 @@ const GameplayPage = () => {
 
     setPlayEnding(true);
   }, [universe?.status, universe?.endCondition, id]);
-
-  // Distress calls. A siege is the most dramatic thing that happens in this
-  // universe and the player would otherwise have to fly into one by accident,
-  // so every new one is announced the moment it appears on the document. The
-  // Locator ([B]) is where it becomes actionable - hence the nudge.
-  const hailedSiegesRef = useRef(new Set());
-
-  useEffect(() => {
-    if (!universe) return;
-    const civs = universe.civilizations || [];
-    const sieges = besiegedWorlds(civs, universe.activeWars || []);
-    const live = new Set(sieges.map((s) => `${s.attackerId}>${s.civ.id}`));
-
-    for (const { civ, attackerId, war } of sieges) {
-      const key = `${attackerId}>${civ.id}`;
-      if (hailedSiegesRef.current.has(key)) continue;
-      hailedSiegesRef.current.add(key);
-      playSfx('alert');
-      toast(`⚠ ${civDesignation(civ.id)} is under attack — Locator [B]`, 'critical', 12000);
-      // The scripted opening siege (backend utils/openingSiege.js) teaches the
-      // mechanic; every natural one after it gets the short version.
-      if (war?.scripted) {
-        narrateOnce('first-siege', pick(CURATOR.fleet.firstSiege), 'warning');
-      } else {
-        narrate(pick(CURATOR.fleet.distress), 'warning');
-      }
-    }
-
-    // Forget resolved sieges so the same two peoples can raise a fresh call if
-    // they go at it again later.
-    for (const key of hailedSiegesRef.current) {
-      if (!live.has(key)) hailedSiegesRef.current.delete(key);
-    }
-  }, [universe, toast]);
-
-  // The Chosen Species climax: when the people you shepherded reach Type III,
-  // the backend records an immortal legacy (and frees chosenCivId so you may
-  // champion anew). Show the Legacy screen once per new legacy record. Seeding
-  // the "seen" set on first load prevents replaying past ascensions as popups.
-  const legacyCelebratedRef = useRef(null);
-  const [legacy, setLegacy] = useState(null);
-  // The Self: an ascension is the headline act of Mastery.
-  const [pendingRevelation, setPendingRevelation] = useState(null);
-  // Previous universe snapshot for scoring Neglect (the pull toward The Unmaker).
-  const prevUniverseForNeglectRef = useRef(null);
-
-  // Surface the fallout of an axis event: the Curator voices each recovered
-  // Memory, and a realized Self triggers the Revelation sequence.
-  const applySelfResult = (res) => {
-    if (!res) return;
-    for (const m of res.recoveredMemories || []) {
-      narrate(m.text, 'curious');
-    }
-    if ((res.recoveredMemories || []).length > 0) {
-      // Teach the panel the first time a memory ever surfaces (session-once;
-      // effectively account-once since veterans will have heard it already).
-      narrateOnce('self-panel-hint',
-        "That was a memory, warden - a piece of what you are, come back. I keep what you recover where you can read it. Press [J] when you want to look at yourself.");
-    }
-    for (const ins of res.newInsights || []) {
-      narrate(ins.text, 'proud');
-    }
-    if (res.revelation) setPendingRevelation(res.revelation);
-    if (res.anamnesisComplete) narrate(ANAMNESIS_LINE, 'awe');
-  };
-
-  useEffect(() => {
-    if (!universe) return;
-    const records = universe.legacies || [];
-    if (legacyCelebratedRef.current === null) {
-      // First load: remember everything already achieved, celebrate nothing.
-      legacyCelebratedRef.current = new Set(records.map((l) => l.civId));
-      return;
-    }
-    const fresh = records.find((l) => !legacyCelebratedRef.current.has(l.civId));
-    if (fresh) {
-      legacyCelebratedRef.current.add(fresh.civId);
-      // The Ascension is the main goal - completing one advances the eternal
-      // Warden rank across all universes.
-      const warden = recordAscension();
-      applySelfResult(recordAxis('mastery', MASTERY_ASCENSION));
-      setLegacy({ ...fresh, legacyNumber: records.length, warden });
-    }
-  }, [universe]);
-
-  // The echo. Arriving in a universe that isn't the one where they rose, the
-  // Curator names the species you've already carried to the stars - the only
-  // thing in the game that reaches across runs. Entries from THIS universe are
-  // filtered out: those aren't an echo, they're the news.
-  const pantheonHailedRef = useRef(false);
-  useEffect(() => {
-    if (!universe || pantheonHailedRef.current) return;
-    pantheonHailedRef.current = true;
-
-    // A universe with echoes still to find has turned these memories into
-    // places - EchoSystem says so in-world, and saying both would be noise.
-    if ((universe.echoes || []).some((e) => e && !e.foundAt)) return;
-
-    getPantheon().then((pantheon) => {
-      const elsewhere = (pantheon || []).filter((p) => p.universeId !== id);
-      if (elsewhere.length > 0) narrate(CURATOR.pantheonEcho(elsewhere), 'awe');
-    });
-
-    // The same echo for what you BUILT rather than who you raised. Works from
-    // THIS universe are excluded - those aren't a memory, they're just around.
-    getWorks().then((works) => {
-      const elsewhere = (works || []).filter((w) => w.universeId !== id);
-      if (elsewhere.length > 0) narrate(CURATOR.worksEcho(elsewhere), 'warm');
-    });
-  }, [universe, id]);
-
-  // The Daily Survey: load today's contract, and fetch the next one the moment
-  // the UTC day turns over (a player mid-session at midnight gets the new
-  // contract without reloading).
-  useEffect(() => {
-    let cancelled = false;
-    let timer = null;
-    const load = () => getDaily().then((d) => {
-      if (cancelled || !d) return;
-      setDaily(d);
-      const wait = new Date(d.resetsAt).getTime() - Date.now() + 2000;
-      if (wait > 0 && wait < 2 * 86400000) timer = setTimeout(load, wait);
-    });
-    load();
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, []);
-
-  // Greet each new day's survey once (per device), after the universe is up.
-  useEffect(() => {
-    if (!universe || !daily || daily.completed) return;
-    // A new warden's induction comes first; the survey card is hidden until it
-    // ends, so the greeting waits too (and runs when genesisActive flips).
-    // Read the module state, not just the hook: the arc starts in a child's
-    // effect during this same commit.
-    if (isGenesisActive()) return;
-    const KEY = 'ev:daily-greeted';
-    try {
-      if (localStorage.getItem(KEY) === daily.day) return;
-      localStorage.setItem(KEY, daily.day);
-    } catch { return; }
-    const t = setTimeout(() => narrate(
-      daily.streak > 0 ? CURATOR.daily.introStreak(daily.streak) : pick(CURATOR.daily.intro),
-      'warm',
-    ), 4000);
-    return () => clearTimeout(t);
-  }, [universe, daily, genesisActive]);
-
-  // The Self: score Neglect from each universe transition - the fabric tearing
-  // into crisis, or a people you had met left to go extinct. Feeds The Unmaker.
-  useEffect(() => {
-    if (!universe) return;
-    const prev = prevUniverseForNeglectRef.current;
-    prevUniverseForNeglectRef.current = universe;
-    if (!prev) return; // first snapshot: nothing to compare against
-    const weight = neglectDelta(prev, universe);
-    if (weight > 0) applySelfResult(recordAxis('neglect', weight));
-  }, [universe]);
-
-  const handlePetitionResponse = async (civId, petitionId, optionId) => {
-    try {
-      const data = await respondPetition(id, civId, petitionId, optionId);
-      if (data.ok && data.universe) {
-        setUniverse(data.universe);
-        announceAchievements(data.newAchievements);
-        if (data.message) toast(data.message, 'info', 7000);
-      }
-      return data;
-    } catch (err) {
-      return { ok: false, error: err.response?.data?.error || "Response failed - try again" };
-    }
-  };
-
-  // Claim a completed mission - server validates completion and issues a
-  // replacement; the response carries the updated universe.
-  const handleClaimMission = async (missionId) => {
-    try {
-      const data = await claimMission(id, missionId);
-      if (data.ok && data.universe) {
-        setUniverse(data.universe);
-        announceAchievements(data.newAchievements);
-        if (Math.random() < 0.5) narrate(pick(CURATOR.claims));
-      }
-      return data;
-    } catch (err) {
-      return { ok: false, error: err.response?.data?.error || "Claim failed - try again" };
-    }
-  };
-
-  // Live cosmic event rewards - server rate-limits per event kind, so a
-  // cooldown rejection is normal (event fired again too soon) and silent
-  const handleEventReward = async (kind) => {
-    try {
-      const data = await claimEventReward(id, kind);
-      if (data.ok && data.universe) {
-        setUniverse(data.universe);
-        toast(`+${data.reward} RP - ${data.title}`, 'success', 6000);
-      }
-    } catch (err) {
-      if (!err.response?.data?.cooldown) {
-        console.error("Event reward failed:", err.response?.data || err.message);
-      }
-    }
-  };
-
-  // Commit to a build-identity doctrine. Server owns the reward-affecting part;
-  // the movement/scan effects apply live because the scene reads universe.doctrine.
-  const handleSetDoctrine = async (doctrine) => {
-    try {
-      const data = await setDoctrine(id, doctrine);
-      if (data.ok) {
-        setUniverse((prev) => (prev ? { ...prev, doctrine: data.doctrine } : prev));
-      }
-      return data;
-    } catch (err) {
-      return { ok: false, error: err.response?.data?.error || "Failed to set doctrine" };
-    }
-  };
-
-  // Destroyed civilization vessels. A firefight kills ships in bursts, so
-  // strikes are batched per (victim, defended world) and flushed shortly after
-  // the shooting stops - one request per engagement instead of one per kill.
-  const strikeBufferRef = useRef(new Map());
-  const strikeTimerRef = useRef(null);
-
-  const flushWarStrikes = async () => {
-    const pending = [...strikeBufferRef.current.entries()];
-    strikeBufferRef.current.clear();
-    strikeTimerRef.current = null;
-
-    for (const [key, entry] of pending) {
-      try {
-        const data = await reportWarStrike(id, entry.civId, entry.kills, entry.defendingCivId);
-        if (data.ok && data.universe) {
-          setUniverse(data.universe);
-          // The Self hears about this. Breaking a siege is the most direct act
-          // of care available - you had to be there, in person, with a gun.
-          // Killing a people's ships for any other reason is the same act
-          // pointed the other way, and it costs you the same way.
-          if (data.brokeSiege) {
-            // The server's message carries the RP it paid, so the reward and
-            // the reason for it arrive together.
-            toast(data.message, 'good', 8000);
-            playSfx('minigameWin');
-            applySelfResult(recordAxis('mastery', MASTERY_SIEGE_BROKEN));
-          } else {
-            const counted = Math.min(entry.kills, MAX_STRIKE_KILLS);
-            applySelfResult(recordAxis('neglect', NEGLECT_AGGRESSION * counted));
-          }
-        }
-      } catch (err) {
-        console.warn(`War strike (${key}) failed:`, err.response?.data?.error || err.message);
-      }
-    }
-  };
-
-  const handleWarStrike = (civId, kills, context = {}) => {
-    // Only a strike against a genuine besieger can break a siege; a defender's
-    // own losses are just aggression, and the server verifies both.
-    const defendingCivId = context.wasRaider ? context.defendingCivId : undefined;
-    const key = `${civId}:${defendingCivId ?? "-"}`;
-    const buf = strikeBufferRef.current;
-    const entry = buf.get(key) || { civId, defendingCivId, kills: 0 };
-    entry.kills += kills;
-    buf.set(key, entry);
-
-    clearTimeout(strikeTimerRef.current);
-    strikeTimerRef.current = setTimeout(flushWarStrikes, 2500);
-  };
-
-  // Bombardment runs the player did not stop. Batched the same way - a bomber
-  // lands a run every few seconds, and the world only needs to hear about it
-  // in chunks. The server decides what it costs, including extinction.
-  const bombardBufferRef = useRef(new Map());
-  const bombardTimerRef = useRef(null);
-
-  const flushBombardments = async () => {
-    const pending = [...bombardBufferRef.current.entries()];
-    bombardBufferRef.current.clear();
-    bombardTimerRef.current = null;
-
-    for (const [key, entry] of pending) {
-      try {
-        const data = await reportBombardment(id, entry.civId, entry.runs, entry.attackerCivId);
-        if (data.ok && data.universe) {
-          setUniverse(data.universe);
-          if (data.extinct) {
-            toast(data.message, 'critical', 10000);
-            narrate(
-              "They are gone. Not by entropy, not by bad luck - by a decision someone " +
-              "else made and you were close enough to contest. That is the weight of " +
-              "being here, warden.",
-              "grim"
-            );
-          }
-        }
-      } catch (err) {
-        console.warn(`Bombardment (${key}) failed:`, err.response?.data?.error || err.message);
-      }
-    }
-  };
-
-  const handleBombardment = (civId, runs, attackerCivId) => {
-    const key = `${attackerCivId}>${civId}`;
-    const buf = bombardBufferRef.current;
-    const entry = buf.get(key) || { civId, attackerCivId, runs: 0 };
-    entry.runs += runs;
-    buf.set(key, entry);
-
-    clearTimeout(bombardTimerRef.current);
-    bombardTimerRef.current = setTimeout(flushBombardments, 4000);
-  };
-
-  // The death penalty (fail state): the vessel is lost, so the universe drifts
-  // while you recover - a stability hit + forced time-skip, server-authoritative.
-  // The scene has already played the destruction; here we book the consequence
-  // and surface it, so death finally means losing ground.
-  const handleVesselLost = async () => {
-    try {
-      const data = await registerVesselLost(id);
-      if (data.ok && data.universe) {
-        setUniverse(data.universe);
-        const p = data.penalty || {};
-        const myr = Math.round((p.yearsSkipped || 0) / 1e6);
-        const stabPct = Math.abs((p.stabilityDelta || 0) * 100).toFixed(0);
-        toast(`Vessel lost — ${myr} Myr drifted, stability −${stabPct}%`, 'critical', 8000);
-        if (p.hasEnded) {
-          narrate("Your recovery came too late. The universe you were keeping is gone.");
-        } else if ((p.stabilityDelta || 0) <= -0.08) {
-          narrate("You are back — but the cosmos frayed while you were away. Deaths are not free out here.");
-        }
-      }
-    } catch {
-      // Non-fatal: the destruction/respawn already happened client-side.
-    }
-  };
-
-  // Matter harvested from a cosmic source. The server owns the era gate, so an
-  // empty result is a normal outcome the player should be TAUGHT rather than
-  // an error - "this universe has not forged gold yet" is the whole mechanic.
-  const handleHarvest = async (source, grade = 1) => {
-    const data = await reportHarvest(id, source, grade);
-    if (data.ok) {
-      const mat = materialById(data.id);
-      setUniverse((prev) => (prev ? { ...prev, materials: data.materials } : prev));
-      toast(`+${data.amount} ${mat?.label || data.id}`, 'success', 5000);
-      narrateOnce(`material-first:${data.id}`, `${mat?.tell || ''}`, 'awe');
-    } else if (data.empty) {
-      toast(data.reason, 'info', 7000);
-    }
-  };
-
-  // Raise an artifact where the player is standing. The scene supplies the
-  // position AND the cosmic scale/path, because a beacon planted inside a star
-  // system must not render out at the galactic scale pointing at nothing.
-  // `place` comes from the scene (PhaserGame owns the scene ref): position
-  // plus the cosmic scale and descent path it was planted at.
-  const handleBuildArtifact = async (kind, place) => {
-    if (!place) return { ok: false, error: 'No stable position to build on' };
-
-    const data = await placeArtifact(id, { kind, ...place });
-    if (data.ok) {
-      setUniverse((prev) => (prev ? {
-        ...prev, materials: data.materials, artifacts: data.artifacts,
-      } : prev));
-      playSfx('install');
-      const def = artifactById(kind);
-      toast(`${def?.label || kind} raised`, 'success', 6000);
-      if (def?.line) narrate(def.line, 'warm');
-    }
-    return data;
-  };
-
-  // Admin dev/test actions - server re-validates the admin flag per request
-  const handleDevAction = async (action, payload) => {
-    try {
-      const data = await devAction(id, action, payload);
-      if (data.ok && data.universe) {
-        setUniverse(data.universe);
-      }
-      return data;
-    } catch (err) {
-      return { ok: false, error: err.response?.data?.error || "Dev action failed" };
-    }
-  };
 
   // Background simulation (every 30 seconds)
   useEffect(() => {
