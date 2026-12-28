@@ -10,6 +10,7 @@ import { VERTEX } from "./shaders/common.js";
 import { STAR_FRAGMENT } from "./shaders/star.js";
 import { PLANET_FRAGMENT } from "./shaders/planet.js";
 import { GALAXY_FRAGMENT } from "./shaders/galaxy.js";
+import { isSoftwareRenderer, rendererName } from "../../../webgl.js";
 
 const FRAGMENTS = { star: STAR_FRAGMENT, planet: PLANET_FRAGMENT, galaxy: GALAXY_FRAGMENT };
 
@@ -54,6 +55,11 @@ export function createGlBaker() {
     gl = null;
   }
   if (!gl) return null;
+  // A CPU rasteriser would bake at a crawl and steal the frame from the game.
+  if (isSoftwareRenderer(rendererName(gl))) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return null;
+  }
 
   const vao = gl.createVertexArray();
   const programs = new Map(); // family -> { program, uniforms: Map }

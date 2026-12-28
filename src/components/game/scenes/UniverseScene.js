@@ -57,6 +57,7 @@ import { musicMethods } from "./universe/music.js";
 // universe within the same tab) so the full orientation toast only ever
 // shows once per browser session, same lifetime as narrator.js's `said` set.
 let welcomeHintShown = false;
+let canvasHintShown = false;
 
 // How often the scene feeds the React UI (see _pushUi).
 const UI_PUSH_MS = 33;
@@ -127,6 +128,21 @@ export const UniverseSceneFactory = (props) => {
       // Every star, galaxy and planet gets its own baked look (graphics/bake).
       // Null baker without WebGL2: everything keeps its static texture.
       this.objectBaker = new ObjectBaker(this, createGlBaker());
+      // Phaser.AUTO quietly falls back to Canvas when the browser has no
+      // WebGL. Everything still works, drawn by the CPU, at a fraction of the
+      // frame rate: say so instead of leaving the player to guess why.
+      const canvasMode = this.game.renderer.type === Phaser.CANVAS;
+      console.info(
+        `[graphics] renderer: ${canvasMode ? "Canvas (no WebGL)" : "WebGL"}, object bakes: ${this.objectBaker.baker ? "on" : "off"}`,
+      );
+      if (canvasMode && this.onHint && !canvasHintShown) {
+        canvasHintShown = true;
+        this.onHint(
+          "This browser has graphics acceleration turned off, so the universe is drawn without the GPU and will run slowly. In Chrome: Settings → System → turn on \"Use graphics acceleration when available\", then relaunch. The desktop app is not affected.",
+          "warn",
+          15000,
+        );
+      }
       this.createPlayer();
       this.initLighting();
       this.applyGraphicsQuality(); // also sets the baker's quality

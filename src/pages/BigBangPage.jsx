@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { getUniverse } from "../api/universeApi";
 import BigBangSimulation from "../components/BigBangSimulation";
+import { webglAvailable } from "../components/webgl";
 
 const BigBangPage = () => {
   const { id } = useParams();
@@ -9,6 +10,13 @@ const BigBangPage = () => {
   const navigate = useNavigate();
   const [universe, setUniverse] = useState(location.state?.universe || null);
   const [error, setError] = useState(null);
+  // The intro is three.js. Without WebGL it would retry its context on every
+  // render and never play, so go straight to the universe instead.
+  const [canDraw3d] = useState(() => webglAvailable());
+
+  useEffect(() => {
+    if (universe && !canDraw3d) navigate(`/gameplay/${id}`, { replace: true, state: { fromBigBang: true } });
+  }, [universe, canDraw3d, id, navigate]);
 
   useEffect(() => {
     // Universe creation passes the freshly-created universe via nav state so
@@ -41,7 +49,7 @@ const BigBangPage = () => {
     );
   }
 
-  if (!universe) {
+  if (!universe || !canDraw3d) {
     return (
       <div className="h-full w-full bg-void flex items-center justify-center overflow-hidden">
         <p className="text-accent font-mono text-sm tracking-wide animate-pulse">LOADING</p>

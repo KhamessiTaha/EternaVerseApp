@@ -291,7 +291,7 @@ export class CosmicEventSystem {
     e.core.destroy();
     e.glow.destroy();
     e.label.destroy();
-    this.scene.lights.removeLight(e.light);
+    if (e.light) this.scene.lights.removeLight(e.light);
   }
 
   // -------------------------------------------------------------- comet
@@ -422,7 +422,9 @@ export class CosmicEventSystem {
     e.y += Math.sin(e.driftAngle) * 8 * (delta / 1000);
     e.hulk.setPosition(e.x, e.y);
     e.hulk.rotation += 0.0004 * delta;
-    e.light.setPosition(e.x, e.y);
+    // No light at low quality. Touching a null one here threw every frame,
+    // and Phaser stops its loop on an uncaught error: the game froze.
+    if (e.light) e.light.setPosition(e.x, e.y);
     e.label.setPosition(e.x, e.y - 52);
     e.ring.setPosition(e.x, e.y);
 
@@ -469,7 +471,7 @@ export class CosmicEventSystem {
     });
     e.label.destroy();
     e.ring.destroy();
-    this.scene.lights.removeLight(e.light);
+    if (e.light) this.scene.lights.removeLight(e.light);
   }
 
   destroy() {
@@ -479,8 +481,8 @@ export class CosmicEventSystem {
     else if (this.active.kind === "comet") {
       const e = this.active;
       e.motes.forEach((m) => { if (!m.collected) m.gfx.destroy(); });
-      e.head.destroy(); e.tail.destroy(); e.label.destroy();
-      this.scene.lights.removeLight(e.light);
+      e.head.destroy(); e.tail?.destroy?.(); e.label.destroy();
+      if (e.light) this.scene.lights.removeLight(e.light);
     }
     this.active = null;
   }

@@ -195,6 +195,46 @@ test("a source that can never load is dropped instead of blocking the queue", ()
   assert.equal(s.image.texture.key, "bake:star:s:2:256");
 });
 
+test("baking waits while the game is already under 30 FPS", () => {
+  const scene = fakeScene();
+  scene.game = { loop: { actualFps: 24 } };
+  const baker = fakeBaker();
+  const ob = new ObjectBaker(scene, baker);
+  ob.setQuality("high");
+  const p = planet(scene, 1);
+  ob.request(p);
+  ob.update();
+  assert.equal(baker.calls.length, 0);
+  assert.equal(p.image.texture.key, "evtex:planet:terran");
+
+  scene.game.loop.actualFps = 58;
+  ob.update();
+  assert.equal(p.image.texture.key, "bake:planet:p:1:256");
+});
+
+test("a bake that throws switches baking off and puts every static texture back", () => {
+  const scene = fakeScene();
+  const baker = fakeBaker();
+  const ob = new ObjectBaker(scene, baker);
+  ob.setQuality("high");
+  const s = star(scene, 1);
+  ob.request(s);
+  ob.update();
+  assert.equal(s.image.texture.key, "bake:star:s:1:256");
+
+  baker.bake = () => { throw new Error("GPU gone"); };
+  const p = planet(scene, 2);
+  ob.request(p);
+  const warn = console.warn;
+  console.warn = () => {};
+  try { ob.update(); } finally { console.warn = warn; }
+  assert.equal(p.image.texture.key, "evtex:planet:terran");
+  assert.equal(s.image.texture.key, "evtex:star");
+  assert.equal(s.image.blendMode, ADD);
+  assert.equal(baker.destroyed, true);
+  ob.update(); // and stays a no-op afterwards
+});
+
 test("destroy removes every baked texture and the baker", () => {
   const scene = fakeScene();
   const baker = fakeBaker();

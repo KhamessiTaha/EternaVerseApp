@@ -16,6 +16,8 @@ import { starLook } from "../remix/starLook.js";
 
 export const BAKE_BUDGET_MS = 2;
 export const CACHE_CAPACITY = 96;
+// A game already struggling gets no extra work: bakes wait until it recovers.
+export const MIN_FPS_TO_BAKE = 30;
 const NORMAL_BLEND = 0;
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -78,7 +80,20 @@ export class ObjectBaker {
 
   update() {
     if (!this.baker) return;
-    if (this.enabled && this.queue.size() > 0) {
+    try {
+      this._bakeSome();
+    } catch (err) {
+      // A GPU that fails mid-game must not take the game with it: go back to
+      // the static textures for good.
+      console.warn("Object bakes switched off:", err?.message ?? err);
+      this.destroy();
+    }
+  }
+
+  _bakeSome() {
+    const fps = this.scene.game?.loop?.actualFps;
+    const struggling = typeof fps === "number" && fps < MIN_FPS_TO_BAKE;
+    if (this.enabled && !struggling && this.queue.size() > 0) {
       const start = now();
       const { x = 0, y = 0 } = this.scene.player ?? {};
       while (this.queue.size() > 0 && now() - start < BAKE_BUDGET_MS) {
