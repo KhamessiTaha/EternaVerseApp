@@ -3,12 +3,10 @@ import { useEffect, useState, useRef } from "react";
 import PhaserGame from "../components/PhaserGame";
 import { dlog } from "../devLog";
 import { flushPending, queued } from "../components/game/discoveryRetry";
-import { getUniverse, simulateUniverse, resolveAnomaly, cleanupAnomalies, submitDiscoveries, resolveMinorAnomaly } from "../api/universeApi";
+import { getUniverse, resolveAnomaly, cleanupAnomalies, submitDiscoveries, resolveMinorAnomaly } from "../api/universeApi";
 import { Button } from "../components/ui/primitives";
 import { FadeFromColor } from "../components/ui/ScreenFlash";
 import { useToast } from "../components/ui/ToastProvider";
-import { narrate, pick, CURATOR } from "../components/game/narrator";
-import { WelcomeBackPanel, buildDigest } from "../components/game/ui/WelcomeBackPanel";
 import { PetitionPanel } from "../components/game/ui/PetitionPanel";
 import { LegacyPanel } from "../components/game/ui/LegacyPanel";
 import { recordAxis } from "../components/game/wardenProgress";
@@ -28,6 +26,7 @@ import { useSelf } from "./gameplay/useSelf";
 import { usePetitions } from "./gameplay/usePetitions";
 import { useCombatReports } from "./gameplay/useCombatReports";
 import { universeActions } from "./gameplay/universeActions";
+import { useTravelClock } from "./gameplay/useTravelClock";
 
 // The discoveries response carries the universe's legacy echoes and materials
 // (a found remnant pays materials and stamps its echo found). Only the fields
@@ -44,16 +43,14 @@ const GameplayPage = () => {
   const fromBigBang = location.state?.fromBigBang;
   const [universe, setUniverse] = useState(null);
   const [error, setError] = useState(null);
-  const [digest, setDigest] = useState(null);
-  const [lastSimulation, setLastSimulation] = useState(Date.now());
   // Whether the death cinematic still owes this player a showing. Armed when
   // an ending is first observed (live or on load) and disarmed once seen.
   const [playEnding, setPlayEnding] = useState(false);
   // Dev-console preview: an endCondition to play over the LIVING game, purely
   // to look at. Never marks the ending seen and never touches the universe.
   const [previewEnd, setPreviewEnd] = useState(null);
-  const simulationInProgress = useRef(false);
-  const playerPositionRef = useRef({ x: 0, y: 0 });
+  // The scene's mileage counter (HUD `travel`), read by useTravelClock.
+  const travelRef = useRef(null);
   const pendingDiscoveriesRef = useRef([]);
 
   // Concerns split out of this page (pages/gameplay/*).
@@ -72,14 +69,12 @@ const GameplayPage = () => {
   // something. The scene (RumourSystem) decides whether it can give one.
   const [leadGrant, setLeadGrant] = useState(null);
 
-  const handlePlayerPositionUpdate = (position) => {
-    playerPositionRef.current = position;
+  const handleTravelUpdate = (travel) => {
+    travelRef.current = travel;
   };
 
-  // Initial universe fetch. The guard matters: GET /:id stamps the visit
-  // server-side, and React StrictMode double-runs effects in dev - without
-  // it the second fetch sees "you were here milliseconds ago" and the
-  // away-digest can never appear during development.
+  // Initial universe fetch, once per id (React StrictMode double-runs
+  // effects in dev).
   const fetchedRef = useRef(null);
   useEffect(() => {
     if (fetchedRef.current === id) return;
@@ -89,9 +84,6 @@ const GameplayPage = () => {
       try {
         const uni = await getUniverse(id);
         setUniverse(uni);
-        // "While you were away" digest - only materializes after a real
-        // absence with something to report (buildDigest returns null otherwise)
-        setDigest(buildDigest(uni));
         dlog(`🌌 Universe loaded: ${uni.name}`);
         dlog(`   Galaxies: ${uni.currentState.galaxyCount}`);
         dlog(`   Stars: ${uni.currentState.starCount}`);
@@ -276,82 +268,49 @@ const GameplayPage = () => {
     setPlayEnding(true);
   }, [universe?.status, universe?.endCondition, id]);
 
-  // Background simulation (every 30 seconds)
-  useEffect(() => {
-    if (!universe || universe.status === 'ended') return;
+  // Travel is the clock: the universe advances by distance flown, reported
+  // by useTravelClock. Before each report, re-send any discoveries that
+  // failed to submit earlier (offline, transient 5xx) - server-side dedup
+  // makes re-sends harmless, and a failing batch is split so one bad entry
+  // can't block the rest (see discoveryRetry.js).
+  const flushPendingDiscoveries = async () => {
+    if (pendingDiscoveriesRef.current.length === 0) return;
+    const { results, dropped } = await flushPending(
+      pendingDiscoveriesRef.current,
+      (list) => submitDiscoveries(id, list),
+    );
+    const latest = [...results].reverse().find((r) => r?.ok && r.research);
+    if (latest) setUniverse((prev) => (prev ? { ...prev, research: latest.research, ...echoFields(latest) } : prev));
+    for (const r of results) {
+      announceAchievements(r?.newAchievements);
+      applyWonderSets(r?.wonderSets);
+      applyDaily(r?.daily);
+    }
+    if (dropped.length) dlog(`⚠️ Gave up on ${dropped.length} discovery submission(s)`, dropped);
+  };
 
-    const runSimulation = async () => {
-      if (simulationInProgress.current) return;
-      if (Date.now() - lastSimulation < 25000) return; // Wait 25s between simulations
-
-      simulationInProgress.current = true;
-
-      try {
-        // Flush any discoveries that failed to submit earlier (offline,
-        // transient 5xx). Server-side dedup makes re-sends harmless.
-        // A batch that fails is split so one bad entry can't block the rest
-        // (see discoveryRetry.js).
-        if (pendingDiscoveriesRef.current.length > 0) {
-          const { results, dropped } = await flushPending(
-            pendingDiscoveriesRef.current,
-            (list) => submitDiscoveries(id, list),
-          );
-          const latest = [...results].reverse().find((r) => r?.ok && r.research);
-          if (latest) setUniverse((prev) => (prev ? { ...prev, research: latest.research, ...echoFields(latest) } : prev));
-          for (const r of results) {
-            announceAchievements(r?.newAchievements);
-            applyWonderSets(r?.wonderSets);
-            applyDaily(r?.daily);
-          }
-          if (dropped.length) dlog(`⚠️ Gave up on ${dropped.length} discovery submission(s)`, dropped);
-        }
-
-        dlog(`🔄 Running background simulation...`);
-
-        const data = await simulateUniverse(id, playerPositionRef.current);
-
-        if (data.ok) {
-          setUniverse(data.universe);
-          setLastSimulation(Date.now());
-          announceAchievements(data.newAchievements);
-
-          const stats = data.stats;
-          dlog(`✅ Simulation complete:`);
-          dlog(`   Age: ${stats.ageGyr} Gyr (${stats.cosmicPhase})`);
-          dlog(`   Galaxies: ${stats.galaxies}`);
-          dlog(`   Stars: ${stats.stars}`);
-          dlog(`   Stability: ${stats.stability}`);
-          dlog(`   Backend Anomalies: ${stats.anomaliesActive}/${stats.anomaliesTotal}`);
-
-          if (data.createdAnomalies?.length > 0) {
-            dlog(`⚠️  Generated ${data.createdAnomalies.length} new backend anomalies:`);
-            data.createdAnomalies.forEach(a => {
-              dlog(`     - ${a.type} (severity ${a.severity}) at (${a.location.x.toFixed(0)}, ${a.location.y.toFixed(0)})`);
-            });
-          }
-
-          if (data.hasEnded) {
-            console.warn(`🌑 Universe ended: ${data.endCondition} - ${data.endReason}`);
-          }
-        }
-      } catch (err) {
-        console.warn("⚠️  Simulation failed:", err.response?.data?.error || err.message);
-      } finally {
-        simulationInProgress.current = false;
+  const handleSimulated = (data) => {
+    announceAchievements(data.newAchievements);
+    if (data.steps > 0) {
+      const stats = data.stats;
+      dlog(`✅ Travelled ${data.steps} step(s): ${stats.ageGyr} Gyr (${stats.cosmicPhase}), stability ${stats.stability}`);
+      if (data.createdAnomalies?.length > 0) {
+        dlog(`⚠️  Generated ${data.createdAnomalies.length} new backend anomalies`);
       }
-    };
+    }
+    if (data.hasEnded) {
+      console.warn(`🌑 Universe ended: ${data.endCondition} - ${data.endReason}`);
+    }
+  };
 
-    // Run initial simulation after 5 seconds
-    const initialTimeout = setTimeout(runSimulation, 5000);
-    
-    // Then run every 30 seconds
-    const interval = setInterval(runSimulation, 30000);
-
-    return () => {
-      clearInterval(interval);
-      clearTimeout(initialTimeout);
-    };
-  }, [universe, id, lastSimulation]);
+  useTravelClock({
+    id,
+    universe,
+    setUniverse,
+    travelRef,
+    onSimulated: handleSimulated,
+    beforeReport: flushPendingDiscoveries,
+  });
 
   // Cleanup resolved anomalies (every 5 minutes)
   useEffect(() => {
@@ -453,7 +412,7 @@ const GameplayPage = () => {
       <PhaserGame
         universe={universe}
         onAnomalyResolved={handleAnomalyResolved}
-        onPlayerPositionUpdate={handlePlayerPositionUpdate}
+        onTravelUpdate={handleTravelUpdate}
         onDiscovery={handleDiscovery}
         onPurchaseUpgrade={handlePurchaseUpgrade}
         onContactAction={handleContactAction}
@@ -489,18 +448,10 @@ const GameplayPage = () => {
         </CinematicBoundary>
       )}
       <RevelationOverlay selfId={pendingRevelation} onDone={() => setPendingRevelation(null)} />
-      {digest && (
-        <WelcomeBackPanel
-          digest={digest}
-          onClose={() => {
-            setDigest(null);
-            narrate(pick(CURATOR.welcomeBack));
-          }}
-        />
-      )}
-      {petition && !digest && !legacy && (
+      {petition && !legacy && (
         <PetitionPanel
           petition={petition}
+          simStep={universe.simStep}
           onRespond={handlePetitionResponse}
           onClose={() => {
             dismissedPetitionsRef.current.add(petition.id);

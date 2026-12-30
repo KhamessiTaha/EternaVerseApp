@@ -5,6 +5,7 @@ import { StatLine, Meter, StatusPill, SectionTitle, Key, icons } from './primiti
 import { getSettings, onSettingsChange } from '../settings';
 import { visibleControls } from '../firstSession';
 import { useGenesis } from './useGenesis';
+import { stepCaption, yearsPerStep } from '../world/travelConfig';
 
 const STATUS_COLOR = { running: 'good', paused: 'warn', ended: 'critical' };
 
@@ -30,7 +31,26 @@ const fabricState = (stabilityIndex) => {
   return { label: 'Tearing', cls: 'text-critical' };
 };
 
-export const PrimaryInstrument = ({ universe }) => {
+// Travel is the clock: progress toward the universe's next step, in the HUD's
+// segment style. Information, not a warning - so no warning colours.
+const CLOCK_SEGMENTS = 10;
+const TravelClock = ({ travel, difficulty }) => {
+  const filled = Math.floor(Math.min(1, Math.max(0, travel.fraction ?? 0)) * CLOCK_SEGMENTS);
+  return (
+    <div className="mt-2" data-testid="travel-clock">
+      <div className="flex gap-[2px]">
+        {Array.from({ length: CLOCK_SEGMENTS }).map((_, i) => (
+          <div key={i} className={`w-1.5 h-2.5 ${i < filled ? 'bg-accent' : 'bg-line'}`} />
+        ))}
+      </div>
+      <div className="text-[9px] tracking-wider text-ink-faint mt-1">
+        {travel.moving ? `next step · ${stepCaption(yearsPerStep(difficulty))}` : 'time holds while you hold still'}
+      </div>
+    </div>
+  );
+};
+
+export const PrimaryInstrument = ({ universe, travel }) => {
   const cs = universe?.currentState;
   if (!cs) return null;
 
@@ -57,6 +77,7 @@ export const PrimaryInstrument = ({ universe }) => {
           <span className="text-[15px] text-ink-faint ml-1.5">Gyr</span>
         </div>
         <div className="text-[9px] tracking-wider uppercase text-ink-faint mt-1.5">Universe Age</div>
+        {travel && status !== 'ended' && <TravelClock travel={travel} difficulty={universe?.difficulty} />}
       </div>
 
       <div className="relative">

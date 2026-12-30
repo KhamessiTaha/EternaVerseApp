@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CHUNK_SIZE } from '../constants';
 import { BANDS, wonderKind } from '../world/wonders';
+import { SECTORS_PER_STEP, stepsFor, yearsPerStep } from '../world/travelConfig';
 
 const VOID = '#070912';
 const LINE = '#1e2540';
@@ -18,7 +19,7 @@ const CIV_COLORS = {
   Type3: '#8b7bd8',
 };
 
-export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
+export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -270,7 +271,8 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
         ctx.restore();
         const sectors = Math.max(0, Math.round((Math.hypot(l.x - player.x, l.y - player.y) - l.r) / CHUNK_SIZE));
         ctx.fillStyle = color;
-        ctx.fillText(`${label} · ${sectors}`, ex - Math.cos(a) * 22, ey - Math.sin(a) * 22 + 3);
+        // Distance is time now (travel is the clock): say what the trip costs.
+        ctx.fillText(`${label} · ${sectors} · ${stepsFor(sectors * CHUNK_SIZE)} steps`, ex - Math.cos(a) * 22, ey - Math.sin(a) * 22 + 3);
       });
     }
 
@@ -393,6 +395,9 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData }) => {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 border border-line-bright" />
               Loaded chunk
+            </div>
+            <div className="pt-1 border-t border-line text-ink-faint">
+              {SECTORS_PER_STEP} sectors = 1 step = {Math.round(yearsPerStep(difficulty) / 1e6)} Myr
             </div>
           </div>
         </div>

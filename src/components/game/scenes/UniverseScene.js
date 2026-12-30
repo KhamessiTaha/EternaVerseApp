@@ -33,6 +33,10 @@ import { AbilitySystem } from "../systems/AbilitySystem";
 import { CosmicEventSystem } from "../systems/CosmicEventSystem";
 import { SignalSystem } from "../systems/SignalSystem";
 import { createChartedStore } from "../world/chartedStore.js";
+import { createTravelStore } from "../world/travelStore.js";
+import {
+  createOdometer, feedOdometer, startTotal, stepFraction, galacticPosition, resumePosition,
+} from "../world/travelOdometer.js";
 import { RumourSystem } from "../systems/RumourSystem.js";
 import { EchoSystem } from "../systems/EchoSystem.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
@@ -117,7 +121,25 @@ export const UniverseSceneFactory = (props) => {
       this.charted = createChartedStore(this.universe?._id ?? this.universe?.id);
       // Writes are throttled, and closing the tab never runs scene shutdown -
       // save whenever the page is hidden so the last sectors aren't lost.
-      this._flushCharted = () => { if (document.visibilityState === "hidden") this.charted?.flush(); };
+      // Travel is the clock: the mileage counter (galactic flight only) and
+      // its local record, which outlives a tab closed before the last report.
+      // The session resumes from whichever of server and record knows more.
+      this.travelStore = createTravelStore(this.universe?._id ?? this.universe?.id);
+      this._travelRecord = this.travelStore.load();
+      this.odometer = createOdometer(startTotal(this.universe?.travel, this._travelRecord));
+      // Owned by the scene, not copied from the server on every sync: it
+      // moves when the ship actually respawns (shipLoss.js), so a report sent
+      // between the death and the respawn can't pair the new epoch with the
+      // old position. Server values are adopted in updateFromUniverse.
+      this._travelEpoch = Math.max(this.universe?.travel?.epoch ?? 0, this._travelRecord?.epoch ?? 0);
+      this._travelTeleport = true;
+      this._travelChangedAt = -Infinity;
+
+      this._flushCharted = () => {
+        if (document.visibilityState !== "hidden") return;
+        this.charted?.flush();
+        this.travelStore?.flush();
+      };
       document.addEventListener("visibilitychange", this._flushCharted);
       window.addEventListener("pagehide", this._flushCharted);
 
@@ -315,7 +337,11 @@ export const UniverseSceneFactory = (props) => {
 
     createPlayer() {
       const { hull, shipColor } = getLoadoutLocal();
-      this.player = new PlayerObject(this, 0, 0, TextureFactory.hullKey(hull));
+      // A session resumes where the last one stopped flying (galactic scale),
+      // not at the origin - the universe only moved as far as you did.
+      const spawn = resumePosition(this.universe, this._travelRecord);
+      this.player = new PlayerObject(this, spawn.x, spawn.y, TextureFactory.hullKey(hull));
+      this._travelTeleport = true;
       this.player.applyLoadout(hull, shipColor);
       // Spawn grace: no anomaly forces or damage for the first few seconds,
       // so arriving in a hostile neighborhood never means instant pinball
@@ -453,6 +479,7 @@ export const UniverseSceneFactory = (props) => {
       this._updateMusic(time);
 
       this.checkChunkChange(time);
+      this._feedTravel(time);
       // The outer ring of chunks is built a little per frame (ChunkSystem.pump);
       // anything anchored in a chunk that just arrived is drawn now.
       if (this.chunkSystem.pump(1) > 0) {
@@ -549,6 +576,44 @@ export const UniverseSceneFactory = (props) => {
     }
 
     /**
+     * Travel is the clock: add this frame's galactic flight to the mileage
+     * counter (nothing at deeper scales, nothing across a teleport) and keep
+     * the local record current. Reporting it is GameplayPage's job
+     * (useTravelClock), from getTravel() via the HUD.
+     */
+    _feedTravel(time) {
+      const before = this.odometer.total;
+      this.odometer = feedOdometer(this.odometer, {
+        x: this.player.x,
+        y: this.player.y,
+        galactic: this.world.scale === "galactic",
+        teleport: this._travelTeleport,
+      });
+      this._travelTeleport = false;
+      if (this.odometer.total !== before) this._travelChangedAt = time;
+      this.travelStore.save({
+        total: this.odometer.total,
+        position: galacticPosition(this.world, this.descentStack, this.player),
+        epoch: this._travelEpoch,
+      });
+    }
+
+    /** The clock as the UI and the reporter see it (HUD `travel` field). */
+    getTravel() {
+      if (!this.odometer || !this.player) return null;
+      const total = this.odometer.total;
+      const accounted = this.universe?.travel?.accounted ?? 0;
+      return {
+        total,
+        accounted,
+        fraction: stepFraction(total, accounted),
+        position: galacticPosition(this.world, this.descentStack, this.player),
+        epoch: this._travelEpoch,
+        moving: this.time.now - this._travelChangedAt < 1000,
+      };
+    }
+
+    /**
      * Chart the chunk you're in and its neighbours (roughly what you've had in
      * view). Galactic scale only - a star system's chunks are a different
      * coordinate space and would scribble nonsense over the galactic map.
@@ -634,6 +699,11 @@ export const UniverseSceneFactory = (props) => {
 
     updateFromUniverse(newUniverse) {
       this.universe = newUniverse;
+      // Adopt a newer epoch from the server (another tab's respawn) - but not
+      // mid-respawn, where the scene bumps its own once the ship is back.
+      if (!this.respawning) {
+        this._travelEpoch = Math.max(this._travelEpoch ?? 0, newUniverse?.travel?.epoch ?? 0);
+      }
       this.anomalySystem.syncBackendAnomalies();
       this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
       (newUniverse.resolvedMinorAnomalies || []).forEach((id) =>
@@ -681,6 +751,7 @@ export const UniverseSceneFactory = (props) => {
       this.rumourSystem?.destroy();
       this.echoSystem?.destroy();
       this.charted?.flush(); // don't lose the last few seconds of charting
+      this.travelStore?.flush(); // ...or of mileage
       document.removeEventListener("visibilitychange", this._flushCharted);
       window.removeEventListener("pagehide", this._flushCharted);
       this.combatSystem?.destroy();

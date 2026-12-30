@@ -56,7 +56,7 @@ import { setLoadoutLocal } from "./game/loadoutStore";
 import { playSfx, stopEngine, stopAmbient } from "./game/audio";
 import { stopMusic } from "./game/music";
 
-const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
+const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
   const { user } = useContext(AuthContext);
   const toast = useToast();
 
@@ -212,8 +212,9 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
     if (data?.hull !== undefined && data.hull <= 30 && data.hull > 0) {
       narrateOnce('hull-critical', pick(CURATOR.hullCritical));
     }
-    if (data?.position) {
-      onPlayerPositionUpdate?.(data.position);
+    // Travel is the clock: the mileage counter feeds GameplayPage's reporter
+    if (data?.travel) {
+      onTravelUpdate?.(data.travel);
     }
   };
 
@@ -479,7 +480,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
           Reading order: what you have -> where you are -> what you're for. */}
       <div className="absolute top-5 left-5 z-10 flex flex-col gap-3">
         <ResearchCounter universe={universe} />
-        <PrimaryInstrument universe={universe} />
+        <PrimaryInstrument universe={universe} travel={hudData?.travel} />
         <PurposePanel universe={universe} inducting={genesis.active} />
         {/* A new warden's induction (firstSession.js) takes the last slot;
             the Daily Survey waits until it's over - one list at a time. */}
@@ -527,6 +528,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onPlayerPositionUpdate, onDis
         isOpen={isFullMapOpen}
         onClose={handleMapToggle}
         fullMapData={fullMapData}
+        difficulty={universe?.difficulty}
       />
 
       {showPerformanceTelemetry && (

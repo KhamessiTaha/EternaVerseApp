@@ -67,7 +67,10 @@ export class HUD {
       echo: this.scene.echoSystem?.getHud() ?? null,
       // The large beat (SituationDirector): null almost always, and the most
       // important thing on screen when it isn't.
-      situation: this.scene.situationDirector?.getSituation() ?? null
+      situation: this.scene.situationDirector?.getSituation() ?? null,
+      // Travel is the clock: mileage toward the next step, the galactic
+      // position and epoch the reporter sends (UniverseScene.getTravel).
+      travel: this.scene.getTravel?.() ?? null
     };
   }
 

@@ -26,12 +26,11 @@ export const createUniverse = async (universeData) => {
   }
 };
 
-// Get a single universe by id. Also returns previousVisit ({at, age}) for
-// the "while you were away" digest - the server stamps the new visit.
+// Get a single universe by id
 export const getUniverse = async (universeId) => {
   try {
     const res = await axios.get(`${API_URL}/${universeId}`, getAuthHeaders());
-    return { ...res.data.universe, previousVisit: res.data.previousVisit };
+    return res.data.universe;
   } catch (error) {
     console.error(
       "Error fetching universe:",
@@ -69,13 +68,14 @@ export const deleteUniverse = async (universeId) => {
   }
 };
 
-// Advance the server simulation (universe ages by wall-clock time since the
-// last call). playerPosition drives where new anomalies spawn.
-export const simulateUniverse = async (universeId, playerPosition) => {
+// Report travel: the universe advances one step per 3,000 u of galactic flight
+// (travel is the clock). `travel` is { odometer, position, epoch };
+// playerPosition drives where new anomalies spawn.
+export const simulateUniverse = async (universeId, playerPosition, travel) => {
   try {
     const res = await axios.post(
       `${API_URL}/${universeId}/simulate`,
-      { playerPosition },
+      { playerPosition, travel },
       getAuthHeaders()
     );
     return res.data;
@@ -85,6 +85,23 @@ export const simulateUniverse = async (universeId, playerPosition) => {
       error.response?.data || error.message
     );
     throw error;
+  }
+};
+
+// The last report of a session, sent as the page goes away: a keepalive fetch
+// outlives the tab where an axios request would be cancelled. Best effort -
+// the local record (travelStore) covers it if this never lands.
+export const reportTravelKeepalive = (universeId, playerPosition, travel) => {
+  try {
+    const token = localStorage.getItem("token");
+    fetch(`${API_URL}/${universeId}/simulate`, {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json", Authorization: token ? `Bearer ${token}` : "" },
+      body: JSON.stringify({ playerPosition, travel }),
+    }).catch(() => {});
+  } catch {
+    // never throws: this runs inside pagehide
   }
 };
 

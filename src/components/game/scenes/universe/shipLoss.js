@@ -230,6 +230,15 @@ export const shipLossMethods = {
 
     this.time.delayedCall(2000, () => {
       notice.destroy();
+      // Travel clock: the respawn is a jump, not flight, and the server moved
+      // its anchor to the origin and bumped the epoch on vessel-lost - match
+      // both. Descended, the galactic spot to rise back out to is the origin.
+      this._travelTeleport = true;
+      this._travelEpoch = (this._travelEpoch ?? 0) + 1;
+      if (this.descentStack?.length) {
+        this.descentStack[0].playerX = 0;
+        this.descentStack[0].playerY = 0;
+      }
       this.player.setPosition(0, 0);
       this.player.heal(100);
       this.player.setVisible(true);

@@ -642,11 +642,8 @@ export const CURATOR = {
       elegy: (name) => `The last light of ${name}. You kept that universe until it couldn't be kept. Something of it fell here, and it waited for you. Well. Now you've seen it.`,
     },
   },
-  welcomeBack: [
-    "Caught up? Good. It all happened whether you watched or not. That's rather the point of a universe.",
-    "I kept notes while you were gone. I always keep notes. Welcome back, warden.",
-    "The universe managed without you. Barely, I'd say, but I'm biased toward flattery.",
-  ],
+  // Travel is the clock: said once, the first time flight moves the universe.
+  travelClock: "Did you feel that? An age just went by. This universe only moves when you cross it, warden - every three sectors, another stretch of time. Hold still and nothing happens to it at all. Where you go is when it goes.",
   rescue: [
     "You came down for them. Do you understand what that means to a people who thought the sky was empty? They will build ten thousand years of faith on this single hour.",
     "A whole world, saved by hand. Not with research spent from afar - with your own arrival. They will never, ever forget it.",

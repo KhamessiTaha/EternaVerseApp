@@ -116,6 +116,7 @@ export const scaleNavigationMethods = {
     this.chunkSystem.activeChunkRadius = this.world.scale === "planetary" ? 6 : 2;
 
     this.player.setPosition(x, y);
+    this._travelTeleport = true; // a scale change is not flight (travel clock)
     this.player.body?.setVelocity?.(0, 0);
     if (this.playerState) this.playerState.velocity = { x: 0, y: 0 };
 

@@ -5,6 +5,7 @@
 // the actor here; you choose, and the server applies the outcome. Options that
 // cost RP name the price; the server re-validates it.
 import { useState } from 'react';
+import { SECTORS_PER_STEP, petitionStepsLeft } from '../world/travelConfig';
 
 const PERSONALITY = {
   militant: { label: 'MILITANT', cls: 'text-critical border-critical/40' },
@@ -22,7 +23,7 @@ const KIND_LABEL = {
   knowledge: 'EXCHANGE',
 };
 
-export const PetitionPanel = ({ petition, onRespond, onClose }) => {
+export const PetitionPanel = ({ petition, onRespond, onClose, simStep }) => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
 
@@ -62,6 +63,15 @@ export const PetitionPanel = ({ petition, onRespond, onClose }) => {
           <p className="text-ink-dim text-[14px] leading-relaxed font-sans italic">
             &ldquo;{petition.text}&rdquo;
           </p>
+          {/* Travel is the clock: the deadline is in steps, and steps are flight. */}
+          {simStep !== undefined && (() => {
+            const n = petitionStepsLeft(petition, simStep);
+            return (
+              <p className="mt-3 font-mono text-[11px] tracking-wide text-ink-faint">
+                Answer within {n} steps (≈ {n * SECTORS_PER_STEP} sectors of flight)
+              </p>
+            );
+          })()}
         </div>
 
         <div className="px-5 pb-5 flex flex-col gap-2">

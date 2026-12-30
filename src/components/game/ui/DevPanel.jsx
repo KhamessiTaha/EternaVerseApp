@@ -25,16 +25,15 @@ const ACTIONS = [
   { label: 'Spawn HOSTILE TYPE II (fleet attacks on sight)', action: 'spawn-civilizations', payload: { count: 1, civType: 'Type2', disposition: 'hostile' } },
   { label: 'Spawn WORSHIPPING civ (tribute, halo)', action: 'spawn-civilizations', payload: { count: 1, disposition: 'worship' } },
   { label: 'Spawn HOSTILE civ (fires missiles!)', action: 'spawn-civilizations', payload: { count: 1, disposition: 'hostile' } },
-  { label: 'Rewind visit (test away-digest: fast-forward, exit, re-enter)', action: 'rewind-visit', payload: {} },
   { label: 'Start a WAR between the 2 newest civs', action: 'start-war', payload: {} },
   // One click for the whole fleet-combat loop: two Type II powers next door,
   // already at war. Raid waves, escorts, bombardment and extinction all follow
   // from this without any further setup.
   { label: '⚔ STAGE A SIEGE (2 Type II civs at war, nearby)', action: 'stage-siege', payload: {} },
   // The SCRIPTED opening siege fires on its own: meet any civ, then wait for a
-  // live tick. This re-arms it (drops the scripted war + its two civs) so the
-  // real new-player trigger can be tested more than once.
-  { label: '↺ Re-arm the scripted FIRST siege (then meet a civ + wait a tick)', action: 'reset-opening-siege', payload: {} },
+  // travelled step. This re-arms it (drops the scripted war + its two civs) so
+  // the real new-player trigger can be tested more than once.
+  { label: '↺ Re-arm the scripted FIRST siege (then meet a civ + fly 3 sectors)', action: 'reset-opening-siege', payload: {} },
 
   // Material era gates climb over hundreds of steps, so a fresh universe can
   // NEVER show you gold, uranium or a kilonova. These make that reachable.
