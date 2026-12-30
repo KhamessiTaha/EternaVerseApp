@@ -11,7 +11,7 @@ const SurgeAlarmOverlay = ({ surge }) => {
   const sealed = total - remaining;
 
   return (
-    <div className="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center">
+    <div className="pointer-events-none flex flex-col items-center">
       <style>{`@keyframes surge-pulse { 0%,100% { opacity: 0.85; } 50% { opacity: 0.4; } }`}</style>
       <div
         className="flex items-center gap-2.5 rounded border px-4 py-1.5 font-mono"

@@ -155,6 +155,17 @@ export function situationProgress(active, now) {
   };
 }
 
+/**
+ * Where a Cascade Failure stands, from its surge ({ active, lastOutcome }).
+ * Only sealing every tear wins: a surge that fizzles - you flew off and its
+ * tears unloaded, or it was abandoned - used to read as "contained" because
+ * the old check only asked whether the surge had ended.
+ */
+export function cascadeVerdict(surge) {
+  if (surge?.active) return "running";
+  return surge?.lastOutcome === "contained" ? "won" : "lost";
+}
+
 const ARROWS = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
 
 /**

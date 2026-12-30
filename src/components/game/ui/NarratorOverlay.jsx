@@ -7,7 +7,7 @@
 // pitched to the emotion. Everything is driven by content/curatorEmotions.js
 // and morphs SMOOTHLY between feelings (CSS transitions on every pose value).
 import { useEffect, useRef, useState } from 'react';
-import { onNarration, onPrompt, answerCurator } from '../narrator.js';
+import { onNarration, onPrompt, onNarratorPause, answerCurator } from '../narrator.js';
 import { emotionOf } from '../content/curatorEmotions.js';
 import { playSfx } from '../audio.js';
 
@@ -89,26 +89,35 @@ export const NarratorOverlay = () => {
   const [prompt, setPrompt] = useState(null);
   const [shown, setShown] = useState('');
   const [typing, setTyping] = useState(false);
+  const [paused, setPaused] = useState(false);
   const blipRef = useRef(0);
+  // How far the typewriter got, so a pause resumes mid-line instead of restarting.
+  const typedRef = useRef({ key: null, i: 0 });
 
   useEffect(() => onNarration(setLine), []);
   useEffect(() => onPrompt(setPrompt), []);
+  useEffect(() => onNarratorPause(setPaused), []);
 
   // A live question owns the panel; otherwise the current line does.
   const active = prompt ? { ...prompt, isPrompt: true } : line;
   const activeKey = active ? `${active.isPrompt ? 'p' : 'l'}:${active.id}` : null;
 
-  // Typewriter reveal + voice blips, restarted whenever the active content changes.
+  // Typewriter reveal + voice blips: restarted when the active content
+  // changes, stopped (not reset) while the game is paused.
   useEffect(() => {
     if (!active) { setShown(''); setTyping(false); return; }
+    if (paused) return;
     const e = emotionOf(active.mood);
     const text = active.text;
-    let i = 0;
-    setShown('');
+    if (typedRef.current.key !== activeKey) typedRef.current = { key: activeKey, i: 0 };
+    let i = typedRef.current.i;
+    if (i >= text.length) return;
+    setShown(text.slice(0, i));
     setTyping(true);
 
     const tick = setInterval(() => {
       i += 1;
+      typedRef.current.i = i;
       setShown(text.slice(0, i));
       const ch = text[i - 1];
       const now = performance.now();
@@ -123,7 +132,7 @@ export const NarratorOverlay = () => {
     }, e.typeSpeed);
 
     return () => clearInterval(tick);
-  }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeKey, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Answer the active question with number keys once its options are showing.
   const optionsReady = !!prompt && !typing;
@@ -141,12 +150,13 @@ export const NarratorOverlay = () => {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [optionsReady, prompt]);
 
-  if (!active) return null;
+  // Hidden behind a menu; the line picks up where it was on resume.
+  if (!active || paused) return null;
   const e = emotionOf(active.mood);
 
   return (
     <div
-      className="absolute bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none w-[min(92vw,640px)] px-4"
+      className="pointer-events-none w-[min(92vw,640px)] px-4"
       style={{ animation: 'toast-in 0.4s ease-out' }}
     >
       <style>{`

@@ -20,7 +20,7 @@ export const SurveyStreakOverlay = ({ survey }) => {
   const bonus = Math.round(((survey.mult ?? 1) - 1) * 100);
 
   return (
-    <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center"
+    <div className="pointer-events-none flex flex-col items-center"
       style={{ animation: 'toast-in 0.25s ease-out' }}
     >
       <style>{`@keyframes streak-pop { 0% { transform: scale(1.5); } 60% { transform: scale(0.94); } 100% { transform: scale(1); } }`}</style>

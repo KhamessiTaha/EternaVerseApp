@@ -15,6 +15,7 @@ import { ANOMALY_TYPES } from "../constants";
 import { playSfx } from "../audio.js";
 import { musicCue } from "../music.js";
 import { narrate, pick, CURATOR } from "../narrator.js";
+import { surgeAnomalyId } from "../world/surgeIds.js";
 
 const FIRST_SURGE_DELAY = 95000; // ms of settle time before the first surge
 const CALM_MIN = 80000;          // base calm between surges (scaled by stability)
@@ -23,7 +24,7 @@ const ESCALATE_AFTER = 34000;    // unresolved this long -> the tears spread
 const ABANDON_AFTER = 105000;    // give-up window if the player just leaves
 const CHECK_INTERVAL = 500;      // ms between (cheap) containment checks
 
-let surgeSeq = 0; // unique index namespace for surge anomaly ids
+let surgeSeq = 0; // per-spawn counter, folded into the id (world/surgeIds.js)
 
 export class SurgeSystem {
   constructor(scene) {
@@ -32,6 +33,9 @@ export class SurgeSystem {
     this.nextAt = FIRST_SURGE_DELAY;
     this._lastCheck = 0;
     this.contained = 0;
+    // How the last surge ended ("contained" | "fizzled"), null while one
+    // runs: a Cascade Failure is only won by containing its surge.
+    this.lastOutcome = null;
   }
 
   getSurge() {
@@ -84,6 +88,7 @@ export class SurgeSystem {
     if (ids.length === 0) return [];
 
     this.active = { ids, total: ids.length, startedAt: this.scene.time.now, escalated: false };
+    this.lastOutcome = null;
     // Push the next ambient surge out so the player isn't fighting two.
     this.nextAt = this.scene.time.now + CALM_MAX;
     return ids;
@@ -100,6 +105,7 @@ export class SurgeSystem {
     if (ids.length === 0) { this.nextAt = time + 20000; return; } // no loaded chunk near - retry soon
 
     this.active = { ids, total: ids.length, startedAt: time, escalated: false };
+    this.lastOutcome = null;
     playSfx("surgeAlarm");
     this.scene.cameras.main.flash(260, 90, 30, 40, false);
     narrate(pick(CURATOR.surge.start), "warning");
@@ -121,7 +127,7 @@ export class SurgeSystem {
     // Higher severity when the universe is already unstable.
     const roll = Math.random() + (1 - stability) * 0.6;
     const severity = roll > 1.1 ? 3 : roll > 0.65 ? 2 : 1;
-    const id = `${chunkX}:${chunkY}:${900 + (surgeSeq++)}`;
+    const id = surgeAnomalyId(chunkX, chunkY, Date.now(), surgeSeq++);
 
     const anomaly = this.scene.anomalySystem.createAnomaly(x, y, type, severity, id, false);
     anomaly.surge = true;
@@ -173,6 +179,7 @@ export class SurgeSystem {
 
   _contain() {
     this.contained += 1;
+    this.lastOutcome = "contained";
     if (this.scene.inputSystem) this.scene.inputSystem.boostEnergy = 100; // reward: full boost
     playSfx("surgeContained");
     musicCue("relief");
@@ -182,6 +189,7 @@ export class SurgeSystem {
   }
 
   _fizzle() {
+    this.lastOutcome = "fizzled";
     narrate(pick(CURATOR.surge.fizzled), "grim");
     this._end(this.scene.time.now);
   }

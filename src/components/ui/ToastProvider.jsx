@@ -6,6 +6,7 @@
 //   toast("Universe deleted", "success");
 // Toasts stack bottom-right, auto-dismiss, and dismiss on click.
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { pushToast } from './toastQueue.js';
 
 const ToastContext = createContext(() => {});
 
@@ -17,8 +18,6 @@ const VARIANT_STYLE = {
   info: { border: 'border-line-bright', dot: 'bg-accent' },
 };
 
-const MAX_VISIBLE = 4;
-
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
   const idRef = useRef(0);
@@ -29,7 +28,7 @@ export const ToastProvider = ({ children }) => {
 
   const toast = useCallback((message, variant = 'info', duration = 4000) => {
     const id = ++idRef.current;
-    setToasts((prev) => [...prev.slice(-(MAX_VISIBLE - 1)), { id, message, variant }]);
+    setToasts((prev) => pushToast(prev, { id, message, variant }));
     if (duration) setTimeout(() => dismiss(id), duration);
   }, [dismiss]);
 

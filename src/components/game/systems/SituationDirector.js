@@ -26,6 +26,7 @@ import { civLocation } from "../world/civPlacement.js";
 import { cosmicProfile } from "../world/cosmicProfile.js";
 import {
   SITUATIONS, pickSituation, scheduleNext, situationProgress, bearingTo, MIN_GAP_MS,
+  cascadeVerdict,
 } from "../situations/situationModel.js";
 
 const POLL_MS = 500; // how often we re-check a running situation
@@ -125,6 +126,7 @@ export class SituationDirector {
       x: staged.x,
       y: staged.y,
       check: staged.check,
+      failed: staged.failed,
     };
     this.lastId = def.id;
 
@@ -137,7 +139,7 @@ export class SituationDirector {
   _poll(time) {
     const p = situationProgress(this.active, time);
     if (this.active.check?.()) return this._end(true);
-    if (p.expired) return this._end(false);
+    if (p.expired || this.active.failed?.()) return this._end(false);
   }
 
   _end(success) {
@@ -174,8 +176,9 @@ export class SituationDirector {
         if (!s?.active) return null;
         return { done: s.resolved, total: s.total };
       },
-      // Contained when the surge system says the cluster is gone.
-      check: () => !this.scene.surgeSystem?.active,
+      // Won only if every tear was sealed; a fizzled surge is a miss.
+      check: () => cascadeVerdict(this.scene.surgeSystem) === "won",
+      failed: () => cascadeVerdict(this.scene.surgeSystem) === "lost",
     };
   }
 

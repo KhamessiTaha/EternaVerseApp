@@ -3,9 +3,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   SITUATIONS, situationById, pickSituation, scheduleNext, situationProgress,
-  formatClock, formatDistance, bearingTo,
+  formatClock, formatDistance, bearingTo, cascadeVerdict,
   FIRST_SITUATION_MS, INTERVAL_MS, REPEAT_WEIGHT_PENALTY,
 } from "./situationModel.js";
+
+test("a cascade is only won by sealing it - a surge that fizzles is a loss", () => {
+  assert.equal(cascadeVerdict({ active: true, lastOutcome: null }), "running");
+  assert.equal(cascadeVerdict({ active: false, lastOutcome: "contained" }), "won");
+  assert.equal(cascadeVerdict({ active: false, lastOutcome: "fizzled" }), "lost");
+  // The surge system going missing mid-situation is not a win either.
+  assert.equal(cascadeVerdict(null), "lost");
+});
 
 const ctx = (over = {}) => ({
   scale: "galactic",

@@ -46,7 +46,7 @@ import { CuratorLogPanel } from "./game/ui/CuratorLogPanel";
 import { GenesisDirective } from "./game/ui/GenesisDirective";
 import { useGenesis } from "./game/ui/useGenesis";
 import { CivilizationLocatorPanel } from "./game/ui/CivilizationLocatorPanel";
-import { narrate, narrateOnce, pick, CURATOR } from "./game/narrator";
+import { narrate, narrateOnce, pick, CURATOR, setNarratorPaused } from "./game/narrator";
 import { resetTutorial } from "./game/tutorialGate";
 import { resetBests } from "./game/bestScores";
 import { resetClassifyRecord, certifyAllClassify, syncDirectives, resetDirectives } from "./game/wardenProgress";
@@ -270,7 +270,11 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
     if (!scene?.pauseGame) return;
     if (anyPanelOpen && !scene.inputSystem?.isMinigameActive) scene.pauseGame();
     else scene.resumeGame();
+    // The Curator pauses with the game: no lines typing behind a menu.
+    setNarratorPaused(!!scene.paused);
   }, [anyPanelOpen]);
+  // Leaving the game with a menu open must not leave the Curator frozen.
+  useEffect(() => () => setNarratorPaused(false), []);
 
   // The scene only sends full-map data while the map is open - it's the
   // heaviest UI feed, and it used to be sent every frame, unseen.
@@ -505,23 +509,27 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
         </div>
       </div>
 
-      {/* Telemetry bar - bottom center */}
-      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2">
+      {/* Bottom center: the Curator, the Hunt's readout and the telemetry
+          bar, top to bottom, in one column. The Curator used to be pinned at
+          a fixed height above the bar and covered the Hunt readout whenever
+          that grew - in flow, nothing here can sit on anything else. */}
+      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2">
+        <NarratorOverlay />
         {/* The Hunt's readout rides on top of the telemetry bar, in flow, so
             the two can never overlap however tall the reading gets. */}
         <SignalOverlay signal={hudData?.signal} lead={hudData?.lead} echo={hudData?.echo} />
         <HUDPanel hudData={hudData} />
       </div>
 
-      {/* Survey streak - the scanning flow-game counter (top center) */}
-      <SurveyStreakOverlay survey={hudData?.survey} />
-
-      {/* Anomaly surge alarm (top center, above the streak) */}
-      <SurgeAlarmOverlay surge={hudData?.surge} />
-
-      {/* The large beat: a timed, located SITUATION. Rendered above the surge
-          alarm because a Cascade Failure outranks the tears it's made of. */}
-      <SituationBanner situation={hudData?.situation} />
+      {/* Top center: one column, in flow, so these stack instead of landing
+          on the same spot (they used to be three separately-pinned boxes).
+          Rank order: a SITUATION outranks the surge it's made of, and both
+          outrank the scanning streak. */}
+      <div className="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2">
+        <SituationBanner situation={hudData?.situation} />
+        <SurgeAlarmOverlay surge={hudData?.surge} />
+        <SurveyStreakOverlay survey={hudData?.survey} />
+      </div>
 
       {/* Full Map Overlay */}
       <FullMapPanel
@@ -726,7 +734,6 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
           sceneRef.current?.clearCivWaypoint?.();
         }}
       />
-      <NarratorOverlay />
       <CuratorLogPanel isOpen={isCuratorLogOpen} onClose={() => setIsCuratorLogOpen(false)} />
 
       <div id="phaser-container" className="w-full h-full" />

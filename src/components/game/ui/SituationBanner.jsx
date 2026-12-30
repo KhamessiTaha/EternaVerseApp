@@ -26,7 +26,7 @@ const SituationBanner = ({ situation }) => {
   const urgent = situation.remainingMs <= 30000;
 
   return (
-    <div className="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center">
+    <div className="pointer-events-none flex flex-col items-center">
       <style>{`@keyframes situation-urgent { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }`}</style>
 
       <div
