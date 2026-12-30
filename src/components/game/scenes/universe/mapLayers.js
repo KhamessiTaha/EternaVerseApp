@@ -22,7 +22,11 @@ export const mapLayersMethods = {
       this.civilizationSystem.getMapMarkers(),
       // Works go on the map too - a beacon you raised an hour ago is only
       // permanent if you can still find it.
-      [...this.cosmicEventSystem.getMapMarkers(), ...this.artifactSystem.getMapMarkers()],
+      [
+        ...this.cosmicEventSystem.getMapMarkers(),
+        ...(this.lifeCometSystem?.getMapMarkers() ?? []),
+        ...this.artifactSystem.getMapMarkers(),
+      ],
       this._huntMapData(),
     );
   },

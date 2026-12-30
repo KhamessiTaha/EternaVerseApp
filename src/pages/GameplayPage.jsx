@@ -61,7 +61,7 @@ const GameplayPage = () => {
   const { petition, setPetition, dismissedPetitionsRef } = usePetitions({ universe, toast });
   const { handleWarStrike, handleBombardment } = useCombatReports({ id, setUniverse, toast, applySelfResult });
   const {
-    handlePurchaseUpgrade, handleContactAction, handlePetitionResponse, handleClaimMission, handleEventReward, handleSetDoctrine, handleVesselLost, handleHarvest, handleBuildArtifact, handleDevAction,
+    handlePurchaseUpgrade, handleContactAction, handlePetitionResponse, handleClaimMission, handleEventReward, handleSeedLife, handleSetDoctrine, handleVesselLost, handleHarvest, handleBuildArtifact, handleDevAction,
   } = universeActions({ id, setUniverse, toast, announceAchievements });
 
   // Rumours earned by resolving anomalies. A critical tear always earns a
@@ -419,6 +419,7 @@ const GameplayPage = () => {
         onDevAction={handleDevAction}
         onClaimMission={handleClaimMission}
         onEventReward={handleEventReward}
+        onSeedLife={handleSeedLife}
         onVesselLost={handleVesselLost}
         onSetDoctrine={handleSetDoctrine}
         onWarStrike={handleWarStrike}

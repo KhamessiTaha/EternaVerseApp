@@ -162,6 +162,11 @@ export const FirstContactPanel = ({ civId, onClose, universe, onAction }) => {
             <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase mt-0.5">
               First Contact Protocol
             </p>
+            {civ.seeded && (
+              <p className="text-[10px] font-mono tracking-wider uppercase mt-0.5" style={{ color: '#7fffd4' }}>
+                Seeded by you · {civ.seeded.people} people
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-6 font-mono">
             <div className="text-right">

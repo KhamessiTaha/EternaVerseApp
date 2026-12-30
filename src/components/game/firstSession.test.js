@@ -57,6 +57,38 @@ test("state beats are derived from the universe, and a Wonder also covers the sw
   assert.equal(snap(fs).finished, true);
 });
 
+// The Life Comet: a seeded people is born worshipping (relationship 0.6), but
+// the beat is first CONTACT - it waits for the hail.
+const toContact = (fs) => {
+  fs.considerStart(freshUniverse());
+  for (const b of ["move", "seal", "scan", "sweep", "wonder"]) fs.markBeat(b);
+  assert.equal(fs.currentBeat().id, "contact");
+};
+
+test("a seeded people does not complete contact until hailed", async () => {
+  const fs = await load();
+  toContact(fs);
+  const seeded = { id: "a", seeded: { planetClass: "ocean" }, relationship: 0.6 };
+  fs.syncUniverse(freshUniverse({ civilizations: [{ ...seeded, observed: false }] }));
+  assert.equal(fs.currentBeat().id, "contact");
+  fs.syncUniverse(freshUniverse({ civilizations: [{ ...seeded, observed: true }] }));
+  assert.equal(fs.currentBeat().id, "champion");
+});
+
+test("a natural people with a relationship still counts as contact", async () => {
+  const fs = await load();
+  toContact(fs);
+  fs.syncUniverse(freshUniverse({ civilizations: [{ id: "b", relationship: 0.1, observed: false }] }));
+  assert.equal(fs.currentBeat().id, "champion");
+});
+
+test("the contact step teaches the life comet", async () => {
+  const fs = await load();
+  const contact = fs.GENESIS_BEATS.find((b) => b.id === "contact");
+  assert.ok(contact.instruction.includes("life comet"), contact.instruction);
+  assert.ok(contact.instruction.includes("[F]") && contact.instruction.includes("[G]"));
+});
+
 test("a reload mid-arc resumes it, even though the universe is no longer fresh", async () => {
   let fs = await load();
   fs.considerStart(freshUniverse());

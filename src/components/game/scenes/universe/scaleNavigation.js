@@ -132,6 +132,9 @@ export const scaleNavigationMethods = {
     }
     this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
     this.artifactSystem.sync();
+    // A towed life comet follows you to the new scale (carrying it down is the
+    // point); a free or thrown one is left behind. After the player is placed.
+    this.lifeCometSystem?.onScaleChanged();
     this.renderFullMap();
     this._updateBreadcrumb();
     this.cameras.main.flash(220, 12, 15, 28);

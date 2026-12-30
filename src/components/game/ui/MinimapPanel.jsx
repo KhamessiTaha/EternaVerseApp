@@ -117,7 +117,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
     // Live cosmic events: pulsing 4-point star, kind-colored. Drawn at the
     // radar edge (clamped) when out of range so it acts as a direction hint.
     if (events) {
-      const EVENT_COLORS = { supernova: '#e0824a', comet: '#4ec9e0', derelict: '#9497ad' };
+      const EVENT_COLORS = { supernova: '#e0824a', comet: '#4ec9e0', derelict: '#9497ad', lifeComet: '#7fffd4' };
       const pulse = 1 + Math.sin(Date.now() / 180) * 0.35;
       events.forEach((ev) => {
         let ex = (ev.x - player.x) * scale;

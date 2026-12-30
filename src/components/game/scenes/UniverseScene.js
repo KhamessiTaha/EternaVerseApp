@@ -31,6 +31,7 @@ import { HazardSystem } from "../systems/HazardSystem";
 import { SalvageSystem } from "../systems/SalvageSystem";
 import { AbilitySystem } from "../systems/AbilitySystem";
 import { CosmicEventSystem } from "../systems/CosmicEventSystem";
+import { LifeCometSystem } from "../systems/LifeCometSystem.js";
 import { SignalSystem } from "../systems/SignalSystem";
 import { createChartedStore } from "../world/chartedStore.js";
 import { createTravelStore } from "../world/travelStore.js";
@@ -67,7 +68,7 @@ let canvasHintShown = false;
 const UI_PUSH_MS = 33;
 
 export const UniverseSceneFactory = (props) => {
-  const { onHUDUpdate, onMinimapUpdate, onFullMapUpdate, onDiscovery, onCivContact, onSceneReady, onEventReward, onVesselLost, onWaypointArrive, onHint, onWarStrike, onBombardment, onHarvest } = props;
+  const { onHUDUpdate, onMinimapUpdate, onFullMapUpdate, onDiscovery, onCivContact, onSceneReady, onEventReward, onSeedLife, onVesselLost, onWaypointArrive, onHint, onWarStrike, onBombardment, onHarvest } = props;
 
   class UniverseScene extends Phaser.Scene {
     constructor() {
@@ -82,6 +83,9 @@ export const UniverseSceneFactory = (props) => {
       this.onCivContact = onCivContact;
       this.onSceneReady = onSceneReady;
       this.onEventReward = onEventReward;
+      // The Life Comet struck a world: ask the server whether life takes hold
+      // (resolves { ok, reason?, people?, civId?, worldsSeeded? }; never throws).
+      this.onSeedLife = onSeedLife;
       this.onVesselLost = onVesselLost;
       this.onWaypointArrive = onWaypointArrive;
       this.onHint = onHint;
@@ -302,6 +306,8 @@ export const UniverseSceneFactory = (props) => {
       this.salvageSystem = new SalvageSystem(this);
       this.abilitySystem = new AbilitySystem(this);
       this.cosmicEventSystem = new CosmicEventSystem(this);
+      // Not a cosmic event: it must survive scale changes (see its header).
+      this.lifeCometSystem = new LifeCometSystem(this);
       this.minimapSystem = new MinimapSystem(this);
       this.fullMapSystem = new FullMapSystem(this);
       this.inputSystem = new InputSystem(this);
@@ -506,6 +512,8 @@ export const UniverseSceneFactory = (props) => {
       // Civ fleets exist at every scale a civilization can be met at
       this.civFleetSystem.update(time, delta);
       this.combatSystem.update(time, delta);         // the gun cools at any scale
+      // The Life Comet: spawns galactic, but rides with you to every scale
+      this.lifeCometSystem.update(time, delta);
       // Cross-scale civ waypoint (Locator): re-derives its next hop every frame
       // from the live world, so it advances on its own as the player descends.
       this.waypointSystem.update();
@@ -540,7 +548,11 @@ export const UniverseSceneFactory = (props) => {
           this.civilizationSystem.getMapMarkers(),
           // Works go on the map too - a beacon you raised an hour ago is only
           // permanent if you can still find it.
-          [...this.cosmicEventSystem.getMapMarkers(), ...this.artifactSystem.getMapMarkers()],
+          [
+            ...this.cosmicEventSystem.getMapMarkers(),
+            ...this.lifeCometSystem.getMapMarkers(),
+            ...this.artifactSystem.getMapMarkers(),
+          ],
         );
       }
       // Opening the map pauses the game, so this is for the rare unpaused
@@ -760,6 +772,7 @@ export const UniverseSceneFactory = (props) => {
       this.inputSystem?.destroy();
       this.civilizationSystem?.destroy();
       this.cosmicEventSystem?.destroy();
+      this.lifeCometSystem?.destroy();
       this.unsubscribePostFX?.();
       this.unsubscribeQuality?.();
       // Ability effects that alter global timescales must not outlive the scene

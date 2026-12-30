@@ -68,6 +68,8 @@ export class HUD {
       // The large beat (SituationDirector): null almost always, and the most
       // important thing on screen when it isn't.
       situation: this.scene.situationDirector?.getSituation() ?? null,
+      // The Life Comet (LifeCometSystem): null unless one is free or in tow.
+      lifeComet: this.scene.lifeCometSystem?.getHud() ?? null,
       // Travel is the clock: mileage toward the next step, the galactic
       // position and epoch the reporter sends (UniverseScene.getTravel).
       travel: this.scene.getTravel?.() ?? null

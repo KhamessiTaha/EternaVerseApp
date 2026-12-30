@@ -181,6 +181,13 @@ export const claimEventReward = async (universeId, kind) => {
   }
 };
 
+// The Life Comet struck a world: ask the server to seed life there. A refusal
+// (cap, cooldown, a world already seeded) is a 400 carrying the reason.
+export const seedLife = async (universeId, payload) => {
+  const res = await axios.post(`${API_URL}/${universeId}/seed-life`, payload, getAuthHeaders());
+  return res.data;
+};
+
 // Commit to (or clear) a build-identity doctrine. Server-authoritative.
 export const setDoctrine = async (universeId, doctrine) => {
   try {

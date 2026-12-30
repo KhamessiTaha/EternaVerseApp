@@ -7,6 +7,7 @@ import { getLoadoutLocal } from "../loadoutStore.js";
 import { HULL_STATS } from "../content/hullCatalog.js";
 import { narrateOnce, pick, CURATOR } from "../narrator.js";
 import { markBeat } from "../firstSession.js";
+import { releaseAction } from "../world/lifeComet.js";
 import { dlog } from "../../../devLog.js";
 
 // Movement key presets, selected via the settings menu. AZERTY (ZQSD) is the
@@ -115,8 +116,29 @@ export class InputSystem {
   setupControls() {
     this.applyKeyboardLayout();
 
-    // Setup F key listener for anomaly interaction
+    // F: resolve the nearest anomaly - or release a towed life comet inside a
+    // star system (an anomaly in range always wins; F is the anomaly key).
     this.scene.input.keyboard.on('keydown-F', () => {
+      if (this.isMinigameActive || this.scene.paused) return;
+      const comet = this.scene.lifeCometSystem;
+      const action = releaseAction({
+        state: comet?.state ?? 'idle',
+        scale: this.scene.world?.scale,
+        anomalyInRange: !!(this.scene.anomalySystem && this.findNearestAnomaly()),
+      });
+      if (action === 'throw') {
+        comet.release();
+        return;
+      }
+      if (action === 'hint') {
+        this.scene.events.emit('hint', {
+          message: 'Carry it into a star system to release it.',
+          variant: 'info',
+          duration: 4000,
+        });
+        narrateOnce('first-comet-wrong-scale', pick(CURATOR.lifeComet.wrongScale));
+        return;
+      }
       this.handleAnomalyInteraction();
     });
 

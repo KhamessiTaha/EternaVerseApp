@@ -37,6 +37,8 @@ export const shipLossMethods = {
     // here, guarded by `respawning`.
     this.onVesselLost?.();
     musicCue("loss"); // the score drops out, then breathes back in
+    // A life comet in tow goes down with the ship.
+    this.lifeCometSystem?.onShipLost();
 
     const x = this.player.x;
     const y = this.player.y;

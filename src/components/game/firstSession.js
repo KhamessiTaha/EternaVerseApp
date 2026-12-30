@@ -59,8 +59,8 @@ export const GENESIS_BEATS = [
   {
     id: 'contact',
     label: 'Make first contact',
-    hint: 'B · G',
-    instruction: 'Somewhere a civilization is watching the sky. Find one with the Locator [B] - you may have to descend into its galaxy - and hail it [G].',
+    hint: 'F · G',
+    instruction: 'Life is rare this early. Catch the life comet, carry it into a star system and release it at a world [F] - then hail your people [G].',
   },
   {
     id: 'champion',
@@ -252,7 +252,9 @@ export function syncUniverse(universe) {
     markBeat('sweep');
     markBeat('wonder');
   }
-  if ((universe.civilizations || []).some((c) => c.observed || (c.relationship || 0) !== 0)) {
+  // A people seeded with a life comet is born with a relationship (they
+  // worship the one who threw it), so for them only the hail counts.
+  if ((universe.civilizations || []).some((c) => c.observed || (!c.seeded && (c.relationship || 0) !== 0))) {
     markBeat('contact');
   }
   if (universe.chosenCivId) markBeat('contact'); // championing implies contact

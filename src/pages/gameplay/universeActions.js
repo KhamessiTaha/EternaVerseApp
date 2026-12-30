@@ -5,7 +5,7 @@
 // harvesting, building and dev actions. Plain functions, not a hook - built
 // fresh each render like the handlers they were.
 import { dlog } from "../../devLog";
-import { purchaseUpgrade, contactCivilization, respondPetition, devAction, claimMission, claimEventReward, registerVesselLost, setDoctrine, reportHarvest, placeArtifact } from "../../api/universeApi";
+import { purchaseUpgrade, contactCivilization, respondPetition, devAction, claimMission, claimEventReward, seedLife, registerVesselLost, setDoctrine, reportHarvest, placeArtifact } from "../../api/universeApi";
 import { materialById } from "../../components/game/world/materials";
 import { artifactById } from "../../components/game/content/artifacts";
 import { playSfx } from "../../components/game/audio";
@@ -93,6 +93,30 @@ export function universeActions({ id, setUniverse, toast, announceAchievements }
       if (!err.response?.data?.cooldown) {
         console.error("Event reward failed:", err.response?.data || err.message);
       }
+    }
+  };
+
+  // The Life Comet struck a world (LifeCometSystem). Never throws: the scene
+  // plays the time-lapse on whatever comes back - success, a refusal reason
+  // to show, or a bare { ok: false } for a network failure.
+  const handleSeedLife = async (payload) => {
+    try {
+      const data = await seedLife(id, payload);
+      if (data.ok && data.universe) {
+        setUniverse(data.universe);
+        toast(`Life takes hold on ${payload.planetName}.`, 'success', 7000);
+        return {
+          ok: true,
+          people: data.people,
+          civId: data.civId,
+          worldsSeeded: data.universe.metrics?.worldsSeeded,
+        };
+      }
+      return { ok: false, reason: data.error };
+    } catch (err) {
+      if (err.response?.status === 400) return { ok: false, reason: err.response.data?.error };
+      console.error("Seed life failed:", err.response?.data || err.message);
+      return { ok: false };
     }
   };
 
@@ -189,6 +213,7 @@ export function universeActions({ id, setUniverse, toast, announceAchievements }
     handlePetitionResponse,
     handleClaimMission,
     handleEventReward,
+    handleSeedLife,
     handleSetDoctrine,
     handleVesselLost,
     handleHarvest,

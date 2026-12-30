@@ -26,6 +26,7 @@ import { SelfPanel } from "./game/ui/SelfPanel";
 import { MaterialsPanel } from "./game/ui/MaterialsPanel";
 import { DiscoveryToast } from "./game/ui/DiscoveryToast";
 import { SignalOverlay } from "./game/ui/SignalOverlay";
+import { LifeCometOverlay } from "./game/ui/LifeCometOverlay";
 import { WonderReveal, SetCompleteBanner } from "./game/ui/WonderReveal";
 import { EchoReveal } from "./game/ui/EchoReveal";
 import { ECHO_REVEAL_MS } from "./game/world/echoes";
@@ -56,7 +57,7 @@ import { setLoadoutLocal } from "./game/loadoutStore";
 import { playSfx, stopEngine, stopAmbient } from "./game/audio";
 import { stopMusic } from "./game/music";
 
-const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
+const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onSeedLife, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
   const { user } = useContext(AuthContext);
   const toast = useToast();
 
@@ -376,7 +377,10 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       onFullMapUpdate: handleFullMapUpdate,
       onDiscovery: handleDiscoveryFromScene,
       onCivContact: (civId) => {
-        narrateOnce('first-contact', pick(CURATOR.firstContact));
+        // A people you seeded with a life comet already has a word for you.
+        const civ = (sceneRef.current?.universe?.civilizations || []).find((c) => c.id === civId);
+        if (civ?.seeded) narrateOnce(`seeded-hail:${civId}`, pick(CURATOR.lifeComet.hail), 'awe');
+        else narrateOnce('first-contact', pick(CURATOR.firstContact));
         setContactCivId(civId);
         // Reaching a civ you were guided to ends the guidance.
         setWaypointCivId((cur) => {
@@ -389,6 +393,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       // this from create(), when it actually exists.
       onSceneReady: (scene) => { sceneRef.current = scene; },
       onEventReward,
+      onSeedLife,
       onVesselLost,
       onWaypointArrive: () => setWaypointCivId(null),
       onHint: showHint,
@@ -515,6 +520,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
           that grew - in flow, nothing here can sit on anything else. */}
       <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2">
         <NarratorOverlay />
+        <LifeCometOverlay comet={hudData?.lifeComet} />
         {/* The Hunt's readout rides on top of the telemetry bar, in flow, so
             the two can never overlap however tall the reading gets. */}
         <SignalOverlay signal={hudData?.signal} lead={hudData?.lead} echo={hudData?.echo} />

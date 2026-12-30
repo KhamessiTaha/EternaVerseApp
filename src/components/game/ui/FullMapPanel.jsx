@@ -159,6 +159,7 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
         supernova: { color: '#e0824a', label: 'DYING STAR' },
         comet: { color: '#4ec9e0', label: 'COMET' },
         derelict: { color: '#9497ad', label: 'DERELICT' },
+        lifeComet: { color: '#7fffd4', label: 'LIFE COMET' },
       };
       const pulse = 1 + Math.sin(Date.now() / 180) * 0.3;
       events.forEach((ev) => {

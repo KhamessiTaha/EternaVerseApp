@@ -744,4 +744,59 @@ export const CURATOR = {
       "Their hull feeds yours now. Out here, that's what passes for a eulogy.",
     ],
   },
+  // The Life Comet (systems/LifeCometSystem.js): catch it, carry it down,
+  // throw it at a world, and skip four billion years.
+  lifeComet: {
+    announce: (dir) => pick([
+      `Something's coming in from the ${dir} - and it's carrying passengers.`,
+      `A comet to the ${dir}, warden, and it isn't empty. Ice, carbon, and the first stubborn chemistry of life. Catch it before it goes.`,
+    ]),
+    caught: [
+      "You have it. Mind the tail - that ice is the oldest nursery in the galaxy. Now find it a world.",
+      "Latched. A comet full of beginnings, on a leash. Carry it down into a star system and pick somewhere worth beginning.",
+      "Got it. It's melting already, so don't admire it for long. Down, warden. Into a system.",
+    ],
+    melting60: [
+      "One minute before it boils away. Whatever you're looking for, look faster.",
+      "Sixty seconds of ice left. After that you're towing a memory.",
+    ],
+    melting15: [
+      "Fifteen seconds. Throw it at something.",
+      "It's nearly gone, warden. Any world will do better than none.",
+    ],
+    melted: [
+      "Gone. Boiled into vapour between the stars. Another will come - they always do, eventually.",
+      "It melted. Life waits; it's very good at waiting. Less so at being dragged around.",
+    ],
+    wrongScale: [
+      "Not here. Carry it into a star system - it needs a world, not a void.",
+    ],
+    thrown: [
+      "Released. Now we find out whether you can aim.",
+      "Off it goes. If it lands well, this is the most consequential thing you'll do today.",
+    ],
+    birth: [
+      "I just watched you skip four billion years. Don't make a habit of it.",
+      "Oceans, then green, then fire. They'll tell stories about the night the sky fell on them - and they'll get you slightly wrong.",
+      "Life, on demand. The universe took billions of years to manage that the first time. You took an afternoon.",
+    ],
+    refused: [
+      "The water's going back where it came from. It didn't take.",
+      "Nothing. The seed broke on the rock. It happens - even to the sky.",
+    ],
+    brokeUp: [
+      "Gas giants don't do gardens.",
+      "That world was never going to hold it. Steam, and then nothing. Pick one with ground, or water, or both.",
+    ],
+    lostWithShip: [
+      "The comet went down with you. Whatever lives was going to live there will have to wait.",
+    ],
+    capped: [
+      "This universe can hold no more of your seeds.",
+    ],
+    hail: [
+      "They have a word for you already. It translates, roughly, as 'the one who threw the sky'.",
+      "Your people, warden. They've been watching the place where you came from since the first night. Say something worth their faith.",
+    ],
+  },
 };

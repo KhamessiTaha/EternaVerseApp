@@ -57,7 +57,19 @@ const cpTag = (cp) => cp?.phaseKey ?? "neutral";
 //
 // Either way the result is a pure function of the civ, so a people's homeworld
 // never moves once chosen.
+// A people seeded with a life comet is pinned to the world the comet struck
+// (server: utils/seedLife.js stores civ.home = { path: [galaxyId, starId],
+// planetId, planetName }). The pin wins over every derivation below, at every
+// scale the people climbs to: a Type II encloses that star, a Type III is that
+// galaxy.
+const pinOf = (civOrId) => {
+  const path = typeof civOrId === "object" ? civOrId?.home?.path : null;
+  return Array.isArray(path) && path.length === 2 ? civOrId.home : null;
+};
+
 export function homeGalaxyId(seed, civOrId, cp) {
+  const pin = pinOf(civOrId);
+  if (pin) return pin.path[0];
   const civId = typeof civOrId === "string" ? civOrId : civOrId?.id;
   const loc = typeof civOrId === "string" ? null : civOrId?.location;
 
@@ -97,9 +109,12 @@ export function homeGalaxyId(seed, civOrId, cp) {
   return result;
 }
 
-// A stable home star id within the civ's home galaxy.
-export function homeStarId(seed, civId, galaxyId, cp) {
+// A stable home star id within the civ's home galaxy. Takes the civ or its id.
+export function homeStarId(seed, civOrId, galaxyId, cp) {
   if (!galaxyId) return null;
+  const pin = pinOf(civOrId);
+  if (pin && pin.path[0] === galaxyId) return pin.path[1];
+  const civId = typeof civOrId === "string" ? civOrId : civOrId?.id;
   const key = `${seed}:${civId}:${galaxyId}:${cpTag(cp)}`;
   if (_starCache.has(key)) return _starCache.get(key);
   const stellarSeed = worldSeed(seed, "stellar", [galaxyId]);
@@ -123,7 +138,7 @@ export function civHost(seed, civ, cp) {
   const gal = homeGalaxyId(seed, civ, cp);
   if (!gal) return [];
   if (scale === "stellar") return [gal];
-  const star = homeStarId(seed, civ.id, gal, cp);
+  const star = homeStarId(seed, civ, gal, cp);
   return star ? [gal, star] : [gal];
 }
 
@@ -169,18 +184,22 @@ export function civAnchorObject(seed, civ, cp) {
   } else if (scale === "stellar") {
     // A Type II encloses its star.
     const gal = homeGalaxyId(seed, civ, cp);
-    const star = homeStarId(seed, civ.id, gal, cp);
+    const star = homeStarId(seed, civ, gal, cp);
     if (gal && star) {
       anchor = findInChunk(worldSeed(seed, "stellar", [gal]), "stellar", star, cp);
     }
   } else {
-    // Type 0 / I live on a WORLD: pick a planet from their home system.
+    // Type 0 / I live on a WORLD: pick a planet from their home system - the
+    // very world the life comet struck, for a seeded people.
     const gal = homeGalaxyId(seed, civ, cp);
-    const star = homeStarId(seed, civ.id, gal, cp);
+    const star = homeStarId(seed, civ, gal, cp);
     if (gal && star) {
       const planets = generateSystem(worldSeed(seed, "planetary", [gal, star]))
         .filter((o) => o.category === "planet");
-      if (planets.length) {
+      const pinned = civ.home?.planetId ? planets.find((p) => p.id === civ.home.planetId) : null;
+      if (pinned) {
+        anchor = pinned;
+      } else if (planets.length) {
         anchor = planets[hashStr(`${civ.id}#world`) % planets.length];
       }
     }
@@ -262,7 +281,7 @@ export function civHostStructureAt(seed, civ, world, cp) {
     const gal = homeGalaxyId(seed, civ, cp);
     // must be in the galaxy we're currently inside
     if (gal !== world.path[0]) return null;
-    return homeStarId(seed, civ.id, gal, cp);
+    return homeStarId(seed, civ, gal, cp);
   }
   return null;
 }
