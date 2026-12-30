@@ -129,13 +129,25 @@ function renderNotes({ version, lastTag, commits, repoUrl, extraLines = [] }) {
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+/**
+ * The highest vX.Y.Z tag in HEAD's history. Not `git describe`: game and
+ * backend releases re-tag the same desktop commit, and describe picks any of
+ * a commit's tags - often the lowest, re-planning a version that exists.
+ */
 function lastReleaseTag() {
+  let tags;
   try {
-    // Fails (quietly) when the repo has no release tag yet.
-    return git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*");
+    tags = git("tag", "--merged", "HEAD", "--list", "v*").split("\n");
   } catch {
     return null;
   }
+  const cmp = (x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  let best = null;
+  for (const t of tags.map((s) => s.trim())) {
+    const v = t.startsWith("v") ? parseVersion(t) : null;
+    if (v && (!best || cmp(v, best.v) > 0)) best = { t, v };
+  }
+  return best ? best.t : null;
 }
 
 function commitsSince(tag) {
