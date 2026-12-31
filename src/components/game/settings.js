@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   minimapSize: "medium",    // "small" | "medium" | "large" - radar diameter, see MINIMAP_SIZES
   postFx: true,             // bloom + vignette post-processing (WebGL only)
   launchIntro: true,        // desktop: play the title sequence at launch
+  curatorChatter: "talkative", // "talkative" | "quiet" - quiet: the Curator only speaks when spoken to (or for big moments)
 };
 
 // Radar diameter in pixels per minimapSize setting - shared by MinimapPanel

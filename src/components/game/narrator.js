@@ -7,6 +7,10 @@
 // One line at a time, queued, auto-paced by line length.
 
 import { pickUnaskedPrompt } from "./content/curatorPrompts.js";
+import { resolveMood } from "./curator/moods.js";
+import { parseLine } from "./curator/script.js";
+import { ASK } from "./curator/lines.js";
+import { whatNow, howPeople, whatsThat, reaction } from "./curator/mind.js";
 
 let listeners = new Set();
 let historyListeners = new Set();
@@ -85,22 +89,42 @@ export function onNarratorPause(fn) {
 const CUR_KEY = "eterna:curator";
 let rapport = 0;
 const askedPrompts = new Set();
+// What you answered (prompt id -> option index): the Eye brings it back later.
+let answers = {};
+// Things that happen once ever (e.g. "poked7": it laughed at being poked).
+const flags = new Set();
+const isAnswerMap = (a) => a && typeof a === "object" && !Array.isArray(a);
 (function loadRapport() {
   try {
     const s = JSON.parse(localStorage.getItem(CUR_KEY) || "null");
-    if (s) { rapport = s.rapport || 0; (s.asked || []).forEach((id) => askedPrompts.add(id)); }
+    if (s) {
+      rapport = s.rapport || 0;
+      (s.asked || []).forEach((id) => askedPrompts.add(id));
+      if (isAnswerMap(s.answers)) answers = { ...s.answers };
+      (Array.isArray(s.flags) ? s.flags : []).forEach((f) => flags.add(f));
+    }
   } catch { /* first run / private mode */ }
 })();
 function saveRapport() {
-  try { localStorage.setItem(CUR_KEY, JSON.stringify({ rapport, asked: [...askedPrompts] })); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(CUR_KEY, JSON.stringify({ rapport, asked: [...askedPrompts], answers, flags: [...flags] }));
+  } catch { /* ignore */ }
 }
 export const getRapport = () => rapport;
 export const hasAskedPrompt = (id) => askedPrompts.has(id);
+/** The option index you chose for a prompt, or undefined if never answered. */
+export const getCuratorAnswer = (id) => answers[id];
+export const hasCuratorFlag = (name) => flags.has(name);
+export function setCuratorFlag(name) {
+  if (flags.has(name)) return;
+  flags.add(name);
+  saveRapport();
+}
 
 // The Curator remembers you across every universe it has watched - which was
 // only true until you cleared your cookies. Part of the account-wide Self now
 // (see selfSync.js); these two are how it joins that payload.
-export const exportRapport = () => ({ rapport, asked: [...askedPrompts] });
+export const exportRapport = () => ({ rapport, asked: [...askedPrompts], answers: { ...answers }, flags: [...flags] });
 
 export function importRapport(state) {
   if (!state) return;
@@ -108,6 +132,14 @@ export function importRapport(state) {
   // can only ever add to what this device knew.
   if (Number.isFinite(state.rapport)) rapport = state.rapport;
   (state.asked || []).forEach((id) => askedPrompts.add(id));
+  // An answer given on this device stands; others are adopted. Older blobs
+  // have neither field.
+  if (isAnswerMap(state.answers)) {
+    for (const [id, i] of Object.entries(state.answers)) {
+      if (answers[id] === undefined && Number.isInteger(i)) answers[id] = i;
+    }
+  }
+  (Array.isArray(state.flags) ? state.flags : []).forEach((f) => flags.add(f));
   saveRapport();
 }
 
@@ -116,7 +148,7 @@ export function importRapport(state) {
 // when a call site didn't set an explicit mood.
 function biasMood(mood) {
   if (mood !== "dry") return mood;
-  if (rapport > 0.3 && Math.random() < 0.35) return Math.random() < 0.5 ? "warm" : "amused";
+  if (rapport > 0.3 && Math.random() < 0.35) return Math.random() < 0.5 ? "fond" : "amused";
   if (rapport < -0.3 && Math.random() < 0.35) return "annoyed";
   return "dry";
 }
@@ -125,48 +157,80 @@ function biasMood(mood) {
 // Mood drives the Eye's colour + motion, the text tint, and the voice-blip
 // pitch - so a warning reads and SOUNDS different from an idle musing without
 // having to retag hundreds of existing lines.
-// Order matters: earlier patterns win. See content/curatorEmotions.js for the
-// eight emotions these map to.
+// Order matters: earlier patterns win. See curator/moods.js for the twenty
+// feelings; only some are reachable from words alone.
 const MOOD_PATTERNS = [
-  ["warning", /collapse|imminent|critical|dying|distress|incoming|supernova|detonat|unstable|\btear|fray|hostile|missile|shooting|weaponized|erupts|\bwar\b|danger|too fast/i],
-  ["grim", /\bgone\b|\bdead\b|exploded|extinct|destroyed|ends here|lost to|\bfell\b|tragedy|too late|\bmourn|eulogy|no un-seeing|\bomen\b|silence|dark age/i],
+  ["warning", /collapse|imminent|critical|dying|distress|incoming|supernova|detonat|unstable|\btear|fray|hostile|missile|shooting|weaponized|erupts|\bwar\b|danger|too fast|careful/i],
+  ["grief", /\bgone\b|\bdead\b|exploded|extinct|destroyed|ends here|lost to|\bfell\b|tragedy|too late|\bmourn|eulogy|no un-seeing|\bomen\b|silence|dark age/i],
+  ["wistful", /going out|evening|the end of|used to|remember when|once was/i],
   ["awe", /heavens|transcend|ascend|legacy|legend|worship|billion|magnificent|miracle|exceptional|reached the stars|first fire|the light|colossal|monument|forged inside/i],
   ["annoyed", /poisoned|weaponized|\bbold\b|historic|angrily|declined|must you|sweet that you|it bites|remarkable\.|nine seconds|patience/i],
   ["proud", /noted|recorded|etched|impressed|well done|\bprogress\b|worthy|ledger|achievement|congratulations|almost impressed/i],
-  ["warm", /came down|worship the memory|held.*open|mercy|shepherd|your people|will never.*forget|faith/i],
+  ["fond", /came down|worship the memory|held.*open|mercy|shepherd|your people|will never.*forget|faith/i],
   ["curious", /\?|wonder|curious|interesting|somewhere|debating|scheming|question|\bwhy\b/i],
-  ["amused", /charming|adorable|frankly|honestly|I'll admit|top twenty|I once|I named|don't quote me|awkward|delegation|jazz/i],
+  ["amused", /\bha\b|charming|adorable|frankly|honestly|I'll admit|top twenty|I once|I named|don't quote me|awkward|delegation|jazz/i],
 ];
 export function deriveMood(text) {
   for (const [mood, re] of MOOD_PATTERNS) if (re.test(text)) return mood;
   return "dry"; // the Curator's baseline: dry, ancient, faintly amused
 }
 
+let currentTimer = null; // the line on screen's hold
+let breathTimer = null;  // the pause before the next line
+let lastLineAt = -Infinity; // when the last line went on screen (Date.now)
+
 function pump() {
   // A live prompt owns the channel - don't talk over a question you asked.
   if (paused || current || currentPrompt || queue.length === 0) return;
   current = queue.shift();
+  lastLineAt = Date.now();
   history.push(current);
   if (history.length > 80) history.shift();
   emit();
   emitHistory();
-  // Generous pace: the typewriter needs time to finish, then a read buffer.
-  // ~6.5s floor plus per-character time, capped at 15s.
-  const holdMs = Math.min(15000, 6500 + current.text.length * 60);
-  pausableTimeout(() => {
+  currentTimer = pausableTimeout(() => {
+    currentTimer = null;
     current = null;
     emit();
-    pausableTimeout(pump, 700); // breath between lines
-  }, holdMs);
+    breathTimer = pausableTimeout(() => { breathTimer = null; pump(); }, 700); // breath between lines
+  }, current.holdMs);
 }
 
-/** Say a line (queued; at most 3 waiting - the Curator doesn't backlog). */
+/**
+ * Say a line (queued; at most 3 waiting - the Curator doesn't backlog). The
+ * text may carry stage directions ({mood}, {p}, {act:...}, {point:...}, see
+ * curator/script.js); listeners get the plain `text` and the raw `script`.
+ */
 export function narrate(text, mood) {
   if (queue.length >= 3) queue.shift();
-  // Explicit mood wins; otherwise infer, then let rapport tint the baseline.
-  const m = mood || biasMood(deriveMood(text));
-  queue.push({ id: ++seq, text, mood: m, at: Date.now() });
+  const parsed = parseLine(text);
+  // Explicit mood wins, then the line's own first mood; otherwise infer, and
+  // let rapport tint the baseline.
+  const m = mood ? resolveMood(mood) : parsed.lead.mood || biasMood(deriveMood(parsed.plain));
+  // Generous pace: the typewriter needs time to finish, then a read buffer.
+  // ~6.5s floor plus per-character time, capped at 15s, plus the line's beats.
+  const holdMs = Math.min(15000, 6500 + parsed.plain.length * 60) + parsed.pauseMs;
+  queue.push({ id: ++seq, text: parsed.plain, script: String(text), mood: m, at: Date.now(), holdMs });
   pump();
+}
+
+/** Drop whatever is on screen or waiting (and any open question, silently). */
+function interrupt({ keepQueue = false } = {}) {
+  if (!keepQueue) queue = [];
+  clearPausable(currentTimer); currentTimer = null;
+  clearPausable(breathTimer); breathTimer = null;
+  if (current) { current = null; emit(); }
+}
+
+/** Say this now: whatever was being said, or asked, gives way. */
+export function narrateNow(text, mood) {
+  if (currentPrompt) {
+    clearPausable(promptTimer); promptTimer = null;
+    currentPrompt = null;
+    emitPrompt();
+  }
+  interrupt();
+  narrate(text, mood);
 }
 
 /**
@@ -222,12 +286,15 @@ export function askCurator(prompt) {
 /** Answer the active prompt by option index - applies rapport + a reply. */
 export function answerCurator(index) {
   if (!currentPrompt) return;
-  const opt = currentPrompt.options[index];
+  if (currentPrompt.isAsk) { answerAskMenu(index); return; }
+  const prompt = currentPrompt;
+  const opt = prompt.options[index];
   clearPausable(promptTimer);
   currentPrompt = null;
   emitPrompt();
   if (!opt) { pump(); return; }
   rapport = Math.max(-1, Math.min(1, rapport + (opt.rapport || 0)));
+  answers[prompt.id] = index; // the Eye brings it back later
   saveRapport();
   if (opt.reply) narrate(opt.reply, opt.mood);
   else pump();
@@ -236,10 +303,128 @@ export function answerCurator(index) {
 /** Let the question pass unanswered (timeout, or player dismiss). */
 export function declineCurator() {
   if (!currentPrompt) return;
+  if (currentPrompt.isAsk) { closeAskMenu(); return; }
   clearPausable(promptTimer);
   currentPrompt = null;
   emitPrompt();
   narrate("No answer, then. I'll file the silence — it says as much as words, usually.", "dry");
+}
+
+// ------------------------------------------------------------- the ask menu
+// You can ask the Eye things (click it, or T). It is a prompt like the others
+// (onPrompt, number keys, pause-safe), except it's yours: it pushes the line on
+// screen aside, never marks anything asked, and closes quietly when ignored.
+let askWorld = null;      // () => World, from whoever opened the menu
+let worldGetter = null;   // () => World, set by the overlay (reactions use it)
+let logOpener = null;     // () => void, opens the Curator log
+const NO_WORLD = { people: { state: "none" }, marks: {}, answers: {} };
+
+export const setCuratorWorldGetter = (fn) => { worldGetter = fn || null; };
+export const setCuratorLogOpener = (fn) => { logOpener = fn || null; };
+
+/** Open the ask menu (or close it, if it's open). False if it can't open now. */
+export function openAskMenu(getWorld) {
+  if (paused) return false;
+  if (currentPrompt && !currentPrompt.isAsk) return false; // its own question waits
+  if (currentPrompt?.isAsk) { closeAskMenu(); return true; }
+  askWorld = getWorld || worldGetter;
+  interrupt({ keepQueue: true });
+  currentPrompt = { id: "ask", isAsk: true, text: ASK.text, mood: "curious", options: ASK.options.map((o) => ({ ...o })) };
+  emitPrompt();
+  clearPausable(promptTimer);
+  promptTimer = pausableTimeout(closeAskMenu, 25000);
+  return true;
+}
+
+export function closeAskMenu() {
+  if (!currentPrompt?.isAsk) return;
+  clearPausable(promptTimer); promptTimer = null;
+  currentPrompt = null;
+  emitPrompt();
+  pump();
+}
+
+function answerAskMenu(index) {
+  const world = (askWorld || worldGetter)?.() || NO_WORLD;
+  clearPausable(promptTimer); promptTimer = null;
+  currentPrompt = null;
+  emitPrompt();
+  if (index === 0) narrateNow(whatNow(world).text);
+  else if (index === 1) narrateNow(howPeople(world).text);
+  else if (index === 2) narrateNow(whatsThat(world).text);
+  else if (index === 3) muse({ now: true });
+  else { if (index === 4) logOpener?.(); pump(); }
+}
+
+// --------------------------------------------------------------- reactions
+// The Eye reacts to things that happen: mostly with its face, sometimes with
+// a line. At most one reaction per kind every 4 s, so a battle doesn't spin
+// it; none while paused (a flinch is of the moment). A reaction's line never
+// lands on top of a line that has only just started, unless it matters
+// (`force`: your people chosen, ascended, lost; the universe's dusk).
+const reactionListeners = new Set();
+const reactedAt = {};
+const REACT_GAP_MS = 4000;
+const FRESH_LINE_MS = 3000;
+
+export function onCuratorReaction(fn) {
+  reactionListeners.add(fn);
+  return () => reactionListeners.delete(fn);
+}
+
+export function curatorReact(kind, data) {
+  if (paused) return false;
+  const now = Date.now();
+  if (reactedAt[kind] !== undefined && now - reactedAt[kind] < REACT_GAP_MS) return false;
+  reactedAt[kind] = now;
+  const event = { kind, data, at: now };
+  reactionListeners.forEach((fn) => fn(event));
+  const r = reaction(kind, data, worldGetter?.() || NO_WORLD);
+  if (r?.line && Math.random() < r.lineChance && (r.force || now - lastLineAt >= FRESH_LINE_MS)) {
+    narrate(r.line);
+  }
+  return true;
+}
+
+// ------------------------------------------------------- talkative / quiet
+let chatter = "talkative";
+/** "quiet" stops the musings and the Curator's own questions; nothing else. */
+export function setCuratorChatter(next) {
+  chatter = next === "quiet" ? "quiet" : "talkative";
+}
+
+// ------------------------------------------------------ its own questions
+// While it still has questions you haven't answered, it asks one every four
+// to six minutes of play - never while the scene says it's busy (combat, a
+// situation, a surge). Every wait is pausable.
+let cadenceTimer = null;
+let cadenceBusy = () => false;
+const cadenceGap = () => 240000 + Math.random() * 120000;
+const CADENCE_RETRY_MS = 30000;
+
+function armCadence(ms) {
+  clearPausable(cadenceTimer);
+  cadenceTimer = pausableTimeout(cadenceTick, ms);
+}
+
+function cadenceTick() {
+  cadenceTimer = null;
+  // Quiet waits rather than stopping, so switching back resumes the questions.
+  if (chatter === "quiet") { armCadence(cadenceGap()); return; }
+  const next = pickUnaskedPrompt(hasAskedPrompt);
+  if (!next) return; // nothing left to ask
+  if (cadenceBusy()) { armCadence(CADENCE_RETRY_MS); return; }
+  armCadence(askCurator(next) ? cadenceGap() : CADENCE_RETRY_MS);
+}
+
+export function startPromptCadence(isBusy) {
+  cadenceBusy = isBusy || (() => false);
+  armCadence(cadenceGap());
+}
+
+export function stopPromptCadence() {
+  clearPausable(cadenceTimer);
+  cadenceTimer = null;
 }
 
 export const pick = (lines) =>
@@ -250,10 +435,10 @@ export const pick = (lines) =>
 // nothing repeats until the whole pool has been heard.
 
 const MUSINGS = [
-  "Every atom in your hull was forged inside a dying star. Try to bring them back in one piece.",
-  "I've watched fourteen universes end. This one is... promising. Don't quote me.",
+  "{awe}Every atom in your hull was forged inside a dying star.{p}{dry} Try to bring them back in one piece.",
+  "I've watched fourteen universes end.{p}{curious} This one is...{p} promising.{p}{amused} Don't quote me.",
   "Dark matter outweighs everything you can see five to one. Your people named it 'dark matter' and moved on. Remarkable.",
-  "Somewhere out there, a civilization just invented jazz. It happens in every universe. Nobody knows why.",
+  "Somewhere out there, a civilization just invented jazz.{p}{delighted} It happens in every universe.{p}{curious} Nobody knows why.",
   "You could scan something. Just a thought. [V]",
   "The universe is expanding. So is my patience. Only one of these is accelerating.",
   "Entropy always wins. But it's polite to make it work for the victory.",
@@ -264,7 +449,7 @@ const MUSINGS = [
   "If a supernova detonates and nobody scans it, does it grant research points? No. No, it does not.",
   "Black holes don't suck. Things fall. Everything falls. You fall prettier than most, I'll admit.",
   "Your species' first question was 'are we alone?' You weren't. You aren't. You won't be.",
-  "I don't sleep. I tried once. There was an incident with a false vacuum. We don't discuss it.",
+  "I don't sleep.{p} I tried once.{p}{grief} There was an incident with a false vacuum.{p}{annoyed} We don't discuss it.",
   "Time dilation means somewhere, this conversation is already over. Lucky them.",
   "The anomalies aren't personal. The universe breaks things; you fix things. It's a healthy arrangement.",
   "Gravity: the weakest force, yet it always collects in the end. There's a lesson there. I won't be explaining it.",
@@ -273,7 +458,7 @@ const MUSINGS = [
   "Kardashev Type III is a civilization using an entire galaxy's energy. Type IV is when they stop returning my calls.",
   "Somewhere a proton just decayed. Or didn't. Physics is still deciding. I find that charming.",
   "Salvage drifts. Hulls mend. The universe wastes nothing except, occasionally, my time.",
-  "I named a comet after you. It missed everything and left. The resemblance ends there, I hope.",
+  "I named a comet after you.{p}{amused} It missed everything and left.{p}{dry} The resemblance ends there, I hope.",
 ];
 
 // Mechanic teachings in the same voice - the Curator as reluctant tutor.
@@ -295,20 +480,26 @@ const TIPS = [
 
 let museBag = [];
 let tipBag = [];
-export function muse() {
-  // Sometimes the Curator turns the silence into a question for YOU instead of
-  // a musing - the moment the monologue becomes a conversation. Only when idle.
-  if (!current && !currentPrompt && Math.random() < 0.3) {
+/**
+ * The Curator fills a silence. Unprompted (the scene's idle loop) it's quiet
+ * when the player asked for quiet; its questions have their own cadence now
+ * (startPromptCadence). Asked ("Tell me something", `now`), it always answers:
+ * a musing, a tip, or now and then one of its questions.
+ */
+export function muse({ now = false } = {}) {
+  if (!now && chatter === "quiet") return;
+  const say = now ? narrateNow : narrate;
+  if (now && Math.random() < 0.3) {
     if (askCurator(pickUnaskedPrompt(hasAskedPrompt))) return;
   }
   // ~1 in 3 remaining idle lines is a teaching; the rest are atmosphere
   if (Math.random() < 0.35) {
     if (tipBag.length === 0) tipBag = [...TIPS].sort(() => Math.random() - 0.5);
-    narrate(tipBag.pop());
+    say(tipBag.pop());
     return;
   }
   if (museBag.length === 0) museBag = [...MUSINGS].sort(() => Math.random() - 0.5);
-  narrate(museBag.pop());
+  say(museBag.pop());
 }
 
 // ---------------------------------------------------------------- the voice

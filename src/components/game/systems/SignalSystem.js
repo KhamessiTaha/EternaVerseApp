@@ -14,7 +14,7 @@
 // it has become the Locator, and the hunt is gone.
 import { playSfx } from "../audio.js";
 import { musicCue } from "../music.js";
-import { narrate, narrateOnce, pick, CURATOR } from "../narrator.js";
+import { narrate, narrateOnce, pick, CURATOR, curatorReact } from "../narrator.js";
 import { getShipModifiers } from "../content/upgradeCatalog.js";
 import {
   SWEEP_RANGE, SWEEP_COOLDOWN_MS, nearestWonder, sweepReading, trendFor, wonderKind,
@@ -135,6 +135,7 @@ export class SignalSystem {
     this.lastSweep = { at: now, quiet: false, targetId: hit.id, reading, trend, origin: { x: p.x, y: p.y }, target: hit };
 
     playSfx(trend === "warmer" ? "sweepWarmer" : trend === "colder" ? "sweepColder" : "sweep");
+    if (trend === "warmer" || trend === "colder") curatorReact(trend);
     if (reading.band.id === "locked") {
       playSfx("signalLock");
       narrateOnce("hunt-locked", pick(CURATOR.hunt.locked), "awe");
@@ -251,6 +252,7 @@ export class SignalSystem {
     this.onTargetFound(target.id);
 
     playSfx("wonder");
+    curatorReact("wonder");
     musicCue("found"); // the score brightens and plays the Wonder theme
     scene.cameras.main.flash(420, 223, 167, 63, false);
     const cam = scene.cameras.main;

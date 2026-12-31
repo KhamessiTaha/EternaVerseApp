@@ -11,8 +11,8 @@
 // HazardSystem) and capped well below thrust (280), so gravity curves you but
 // can never trap you - it's a tool, not a tractor beam.
 import { playSfx } from "../audio.js";
-import { narrate, narrateOnce, pick, CURATOR } from "../narrator.js";
-
+import { narrate, narrateOnce, pick, CURATOR, curatorReact } from "../narrator.js";
+
 import { FONTS, PALETTE } from '../ui/theme.js';
 const GRAVITY_K = 46;       // pull per unit mass at point-blank (falloff below)
 const MAX_GRAVITY = 150;    // summed cap - always beatable by thrust
@@ -26,6 +26,8 @@ const GRAZE_COOLDOWN = 650; // ms between graze pops (per system, debounced)
 
 // A body's gravitational mass, from its kind + rendered size. Only real bodies
 // pull - nebulae/anomalies/planets are too diffuse or small to matter here.
+const BLACK_HOLE_NEAR = 420; // world units from a black-hole binary Wonder
+
 function massOf(d) {
   if (d.category === "galaxy") return 1.4 * (0.6 + (d.scale || 0.5));
   if (d.category === "star") return 1.0 * (0.5 + (d.scale || 0.5)) * (d.central ? 2.3 : 1);
@@ -60,8 +62,15 @@ export class GravitySlingSystem {
     let nearest = null;
     let nearestD = Infinity;
 
+    let nearBlackHole = false;
     this.scene.chunkSystem.loadedChunks.forEach((chunk) => {
+      // A black hole: a merger anomaly within its interaction reach.
+      for (const a of chunk.anomalies || []) {
+        if (!a.resolved && a.type === "blackHoleMerger" && Math.hypot(a.x - player.x, a.y - player.y) < (a.radius || 15) * 5) nearBlackHole = true;
+      }
       for (const { descriptor: d } of chunk.objects) {
+        // ...or a black-hole binary Wonder close by.
+        if (d.objectClass === "bhBinary" && Math.hypot(d.x - player.x, d.y - player.y) < BLACK_HOLE_NEAR) nearBlackHole = true;
         const mass = massOf(d);
         if (mass <= 0) continue;
         const assist = 250 + mass * 180;
@@ -80,6 +89,10 @@ export class GravitySlingSystem {
         if (dist < nearestD) { nearestD = dist; nearest = { d, mass, assist }; }
       }
     });
+
+    // The Curator is afraid of them: once per approach, not every frame.
+    if (nearBlackHole && !this._nearBlackHole) curatorReact("blackhole");
+    this._nearBlackHole = nearBlackHole;
 
     // Gentle, capped gravity - curves the path, never traps.
     const total = Math.hypot(fx, fy);
@@ -117,6 +130,7 @@ export class GravitySlingSystem {
     player.body.velocity.y += (vy / speed) * GRAZE_KICK;
 
     playSfx('slingshot');
+    curatorReact('slingshot');
     this._grazeFx(player.x, player.y);
 
     // The Curator notices a properly reckless pass now and then.

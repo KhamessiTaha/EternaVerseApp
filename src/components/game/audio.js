@@ -218,12 +218,17 @@ const SFX = {
   // Surge contained: a resolving rise of relief.
   surgeContained: () => notes([392, 523.25, 659.25, 783.99], { spacing: 0.08, dur: 0.2, type: "triangle", vol: 0.17 }),
   // The Curator's "voice": a tiny blip per revealed character, pitched + timbred
-  // by the emotion (freq/type passed in from content/curatorEmotions.js). Kept
+  // by the emotion (freq/type passed in from curator/moods.js). Kept
   // very short and quiet so a rapid stream reads as speech, not buzz. `i` varies
   // pitch slightly char-to-char for an organic cadence.
   curatorBlip: ({ freq = 430, type = "triangle", i = 0 } = {}) => {
     tone({ freq: freq + (i % 3) * 22 - 22, type, dur: 0.035, vol: 0.04, attack: 0.002 });
   },
+  // The Eye's little noises: a chirp when startled or poked (rising, or
+  // falling), a four-note laugh, and the breath of an eye-roll.
+  curatorChirp: ({ up = true } = {}) => tone({ freq: up ? 420 : 760, end: up ? 820 : 380, type: "triangle", dur: 0.14, vol: 0.05 }),
+  curatorLaugh: () => [620, 580, 540, 500].forEach((freq, i) => tone({ freq, type: "triangle", dur: 0.08, vol: 0.035, at: i * 0.1 })),
+  curatorBreath: () => burst({ dur: 0.9, vol: 0.05, filter: 700 }),
   // The death of a universe (ui/UniverseEndCinematic). One voice per way of
   // dying, each roughly as long as the cinematic it scores - so the sound is
   // the scene rather than a sting laid over it. These are the longest cues in

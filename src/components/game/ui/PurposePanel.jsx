@@ -9,20 +9,12 @@ import { civDesignation } from '../utils';
 import { Key } from './primitives';
 import { getWarden, getDirectivesDone } from '../wardenProgress';
 import { currentDirective, directiveProgress } from '../content/directives';
+import { TIERS, ascensionOf } from '../content/ascension';
 
-const TIERS = ['Type0', 'Type1', 'Type2', 'Type3'];
 const TIER_LABEL = { Type0: '0', Type1: 'I', Type2: 'II', Type3: 'III' };
-const BANDS = { Type0: [0, 20], Type1: [20, 50], Type2: [50, 80] };
 
 // Overall climb 0..1 across the whole ladder (each tier is a third of the bar).
-const overallProgress = (civ) => {
-  const idx = TIERS.indexOf(civ.type);
-  if (idx < 0) return 0;
-  if (civ.type === 'Type3') return 1;
-  const [lo, hi] = BANDS[civ.type] || [0, 100];
-  const within = Math.max(0, Math.min(1, ((civ.technology || 0) - lo) / (hi - lo)));
-  return Math.min(1, (idx + within) / 3);
-};
+const overallProgress = (civ) => ascensionOf(civ).overall;
 
 export const PurposePanel = ({ universe, inducting = false }) => {
   const cs = universe?.currentState;

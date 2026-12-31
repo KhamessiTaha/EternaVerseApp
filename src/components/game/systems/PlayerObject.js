@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getSettings } from '../settings.js';
+import { curatorReact } from '../narrator.js';
 import { TextureFactory } from '../graphics/TextureFactory.js';
 import { HULL_SHAPES } from '../content/hullCatalog.js';
 
@@ -290,8 +291,12 @@ export class PlayerObject extends Phaser.Physics.Arcade.Sprite {
    * Damage the ship
    */
   takeDamage(amount) {
+    // The Curator holds its questions for a while after a hit (UniverseScene's
+    // prompt cadence busy check).
+    if (this.scene) this.scene._lastHitAt = this.scene.time?.now ?? 0;
     this.state.health = Math.max(0, this.state.health - amount);
     this.playDamageAnimation();
+    if (amount >= 1) curatorReact("hit");
     return this.state.health;
   }
   

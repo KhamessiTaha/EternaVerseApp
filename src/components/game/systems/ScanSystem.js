@@ -10,7 +10,7 @@ import { SCAN_RANGE, SCAN_DURATION_MS, SCAN_CANCEL_RANGE, ANOMALY_TYPE_MAP } fro
 import { ANOMALY_SCAN_BASE } from "../world/researchValues.js";
 import { getShipModifiers } from "../content/upgradeCatalog.js";
 import { playSfx } from "../audio.js";
-import { narrate, narrateOnce, pick, CURATOR } from "../narrator.js";
+import { narrate, narrateOnce, pick, CURATOR, curatorReact } from "../narrator.js";
 import {
   CLASSIFY_BUCKETS, isClassifiable, classifyResult, shouldPrompt, isHardSpecimen,
   isCertified, CERTIFY_MIN_CALLS,
@@ -265,6 +265,7 @@ export class ScanSystem {
     if (!nearest) return;
 
     playSfx('scanStart');
+    curatorReact('scanStart');
     this.active = {
       target: nearest,
       elapsed: 0,
@@ -361,6 +362,7 @@ export class ScanSystem {
     }
 
     playSfx('scanComplete');
+    curatorReact('scanDone');
     this.scannedIds.add(target.id);
     target.discovery.surveyStreak = this.streak;
     target.discovery.surveyMult = this.surveyMult();

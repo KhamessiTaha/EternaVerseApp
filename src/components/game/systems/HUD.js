@@ -72,7 +72,12 @@ export class HUD {
       lifeComet: this.scene.lifeCometSystem?.getHud() ?? null,
       // Travel is the clock: mileage toward the next step, the galactic
       // position and epoch the reporter sends (UniverseScene.getTravel).
-      travel: this.scene.getTravel?.() ?? null
+      travel: this.scene.getTravel?.() ?? null,
+      // Where the Curator's Eye can look and beam, in viewport px
+      // (systems/CuratorMarks.js).
+      curatorMarks: this.scene.curatorMarks?.getMarks() ?? null,
+      // A minigame owns the screen: the Curator steps aside.
+      minigame: !!this.scene.inputSystem?.isMinigameActive
     };
   }
 

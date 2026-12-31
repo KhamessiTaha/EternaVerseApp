@@ -13,7 +13,7 @@
 // bearing; active events ping on both maps.
 import Phaser from "phaser";
 import { playSfx } from "../audio.js";
-import { narrate, pick, CURATOR } from "../narrator.js";
+import { narrate, pick, CURATOR, curatorReact } from "../narrator.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
 import { HULL_STATS } from "../content/hullCatalog.js";
 import { TextureFactory } from "../graphics/TextureFactory.js";
@@ -224,6 +224,7 @@ export class CosmicEventSystem {
       detonateAt: time + 90000, captured: false,
     };
     narrate(CURATOR.events.supernova(dir));
+    curatorReact("supernova");
   }
 
   _update_supernova(time) {

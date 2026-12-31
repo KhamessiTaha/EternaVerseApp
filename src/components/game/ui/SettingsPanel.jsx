@@ -206,6 +206,16 @@ export const SettingsPanel = ({ isOpen, onClose }) => {
         <Row label="Ambience" hint="The deep-space drone">
           <Slider value={settings.ambientVolume} onChange={(v) => change({ ambientVolume: v })} onRelease={click} />
         </Row>
+        <Row label="The Curator" hint="Quiet: it only speaks when you ask, or when something big happens">
+          <Choice
+            value={settings.curatorChatter}
+            onSelect={(v) => change({ curatorChatter: v })}
+            options={[
+              { value: 'talkative', label: 'Talkative' },
+              { value: 'quiet', label: 'Quiet' },
+            ]}
+          />
+        </Row>
       </SheetSection>
 
       <Credits />

@@ -16,7 +16,7 @@ import { cosmicProfile } from "../world/cosmicProfile.js";
 import { generateScaleObjects } from "../world/worldScales.js";
 import { nextHopToCiv, civLocation } from "../world/civPlacement.js";
 import { civDesignation } from "../utils";
-
+
 import { FONTS, HEX, PALETTE } from '../ui/theme.js';
 const ARROW_COLOR = HEX.oiii;
 const ORBIT_R = 170;       // world units the arrow floats from the ship
@@ -73,23 +73,41 @@ export class WaypointSystem {
     return null;
   }
 
+  /**
+   * Where a civ is from here, at this scale: "here" (pos = its home world),
+   * "descend" (pos = the structure to dive into next; never across scales),
+   * "ascend" (wrong branch: rise first) or "gone". Shared by the arrow and
+   * the Curator's Eye (systems/CuratorMarks.js).
+   * @returns {{ mode: "here"|"descend"|"ascend"|"gone", pos: {x:number,y:number,name?:string}|null, name: string }}
+   */
+  locateCiv(civ) {
+    const name = civ ? civDesignation(civ.id) : "";
+    if (!civ || civ.extinct || !this.scene.world) return { mode: "gone", pos: null, name };
+    // Placement is computed from the BASE universe seed (civHost/homeStarId
+    // derive their own per-scale seeds internally) - NOT worldSeed(), which
+    // changes on descent and would make the home stop matching the path.
+    const baseSeed = this.scene.universe?.seed ?? "seed";
+    // Same profile the world is rendered with, so the civ's home is chosen from
+    // structures that actually exist on screen (not the full-density fallback).
+    const cp = cosmicProfile(this.scene.universe?.currentState);
+    const hop = nextHopToCiv(baseSeed, civ, this.scene.world, cp);
+    if (hop.mode === "gone" || hop.mode === "ascend") return { mode: hop.mode, pos: null, name };
+    // Anchored position: the world the civ actually lives on, so the final
+    // hop guides the player onto its planet/star rather than empty space.
+    if (hop.mode === "here") return { mode: "here", pos: civLocation(civ, baseSeed, cp), name };
+    return { mode: "descend", pos: this._structurePos(hop.structureId), name };
+  }
+
   update() {
     if (!this.civId || !this.scene.player) return;
     const civ = (this.scene.universe?.civilizations || []).find((c) => c.id === this.civId);
     if (!civ || civ.extinct) { this.clear(); return; }
 
-    // Placement is computed from the BASE universe seed (civHost/homeStarId
-    // derive their own per-scale seeds internally) - NOT worldSeed(), which
-    // changes on descent and would make the home stop matching the path.
-    const baseSeed = this.scene.universe?.seed ?? "seed";
-    const name = civDesignation(civ.id);
-    // Same profile the world is rendered with, so the civ's home is chosen from
-    // structures that actually exist on screen (not the full-density fallback).
-    const cp = cosmicProfile(this.scene.universe?.currentState);
-    const hop = nextHopToCiv(baseSeed, civ, this.scene.world, cp);
+    const loc = this.locateCiv(civ);
+    const { name } = loc;
 
-    if (hop.mode === "gone") { this.clear(); return; }
-    if (hop.mode === "ascend") {
+    if (loc.mode === "gone") { this.clear(); return; }
+    if (loc.mode === "ascend") {
       // No direction to point - back out to the branch that leads to the civ.
       this.arrow.setVisible(false);
       this.ring.setVisible(false);
@@ -97,11 +115,8 @@ export class WaypointSystem {
       return;
     }
 
-    let pos, prefix, hint;
-    if (hop.mode === "here") {
-      // Anchored position: the world the civ actually lives on, so the final
-      // hop guides the player onto its planet/star rather than empty space.
-      pos = civLocation(civ, baseSeed, cp);
+    let pos = loc.pos, prefix, hint;
+    if (loc.mode === "here") {
       prefix = name;
       const d = Phaser.Math.Distance.Between(this.scene.player.x, this.scene.player.y, pos.x, pos.y);
       // Reached them: stop guiding automatically (the arrow's job is done).
@@ -112,7 +127,6 @@ export class WaypointSystem {
       }
       hint = "here";
     } else {
-      pos = this._structurePos(hop.structureId);
       if (!pos) { this._hide(); return; }
       prefix = pos.name ? `${name}, via ${pos.name}` : name;
       hint = "descend [ENTER]";

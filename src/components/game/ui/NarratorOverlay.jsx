@@ -1,220 +1,197 @@
 // src/components/game/ui/NarratorOverlay.jsx
 //
-// The Curator, as a PRESENCE that FEELS. An animated Eye transmits to you and
-// physically emotes: eyelids squint / widen / droop, a brow furrows or lifts,
-// the pupil dilates with wonder or narrows with irritation, it wells up when
-// grim and sparkles when awed. Lines type out with a per-character voice blip
-// pitched to the emotion. Everything is driven by content/curatorEmotions.js
-// and morphs SMOOTHLY between feelings (CSS transitions on every pose value).
-import { useEffect, useRef, useState } from 'react';
-import { onNarration, onPrompt, onNarratorPause, answerCurator } from '../narrator.js';
-import { emotionOf } from '../content/curatorEmotions.js';
+// The Curator: an Eye that watches the game with you, feels things about it,
+// and talks. This component owns what the Eye knows: the narrator's lines and
+// questions, its reactions, and a plain snapshot of the world rebuilt from the
+// HUD feed (curator/mind.js), which it diffs to notice what changed. The Eye
+// itself (CuratorEye) owns the drawing loop, the gaze, pokes and stares.
+//
+// The Eye is always there, bottom centre: a 140x150 slot that never jumps.
+// Behind a menu (paused) or during a minigame the whole overlay steps aside,
+// and the line resumes mid-word on return.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  onNarration, onPrompt, onNarratorPause, onCuratorReaction, answerCurator, closeAskMenu,
+  setCuratorWorldGetter, setCuratorLogOpener, exportRapport, narrate, curatorReact,
+} from '../narrator.js';
+import { emotionOf } from '../curator/moods.js';
+import { createBrain, lineStarted, lineEnded, applyReaction, feel } from '../curator/director.js';
+import { buildCuratorWorld, diffWorld, reaction } from '../curator/mind.js';
+import { STILL } from '../curator/lines.js';
+import { currentDirective } from '../content/directives.js';
+import { getDirectivesDone } from '../wardenProgress.js';
+import { civDesignation } from '../utils';
 import { playSfx } from '../audio.js';
+import { CuratorEye } from './CuratorEye';
+import { session, wakeUp } from './curatorSession';
 
-const BG = '#05070d';
+const SLEEPY_MS = 9000;           // mind.baseMood: still this long and it dozes
+const STILL_LINE_MS = SLEEPY_MS + 16000;
 
-// The watchful, emotive Eye. `e` is a full emotion pose; `speaking` drives the
-// iris pulse.
-const CuratorEye = ({ e, speaking }) => {
-  const c = e.color;
-  const trans = 'transform .55s ease, opacity .55s ease, stroke .7s ease, fill .7s ease';
-  return (
-    <svg viewBox="0 0 100 100" width="52" height="52" className="shrink-0" aria-hidden="true">
-      <defs>
-        <clipPath id="cur-lens"><circle cx="50" cy="50" r="38" /></clipPath>
-      </defs>
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-      {/* Brow: tilts DOWN at the inner ends when furrowed (concern/anger), UP
-          when lifted (wonder/surprise). A huge amount of emotion for one arc. */}
-      <path d="M28 23 Q50 15 72 23" fill="none" strokeWidth="3.5" strokeLinecap="round"
-        style={{
-          stroke: c, opacity: e.browShow ? 0.85 : 0,
-          transformBox: 'fill-box', transformOrigin: 'center',
-          transform: `rotate(${e.brow}deg)`, transition: trans,
-        }} />
+export const NarratorOverlay = ({ universe, hudData, onOpenLog }) => {
+  const brainRef = useRef(null);
+  if (!brainRef.current) brainRef.current = createBrain();
+  const brain = brainRef.current;
+  const worldRef = useRef(null);
+  const textRef = useRef(null);
+  const caretRef = useRef(null);
+  const logRef = useRef(onOpenLog);
+  logRef.current = onOpenLog;
+  const track = useRef({ stillMs: 0, lastAt: null, lostAt: null, lastChosenId: null, directive: null, directiveAt: -1e9 });
+  const reduced = useMemo(prefersReducedMotion, []);
 
-      {/* Outer watchful ring + a slow-rotating dashed ring */}
-      <circle cx="50" cy="50" r="47" fill="none" strokeWidth="1.5" style={{ stroke: c, opacity: 0.3, transition: trans }} />
-      <circle cx="50" cy="50" r="47" fill="none" strokeWidth="1.5" strokeDasharray="6 10"
-        className="cur-spin" style={{ stroke: c, opacity: 0.5, transformOrigin: '50px 50px', transition: 'stroke .7s' }} />
-
-      {/* Lens backing */}
-      <circle cx="50" cy="50" r="38" fill={BG} />
-
-      <g clipPath="url(#cur-lens)">
-        {/* Iris - pulses while speaking */}
-        <g className={speaking ? 'cur-pulse' : ''} style={{ transformBox: 'fill-box', transformOrigin: 'center', animationDuration: `${e.pulse}s` }}>
-          <circle cx="50" cy="50" r="24" fill={c} style={{ transition: trans }} fillOpacity="0.16" />
-          <circle cx="50" cy="50" r="24" fill="none" strokeWidth="1.5" style={{ stroke: c, transition: trans }} strokeOpacity="0.8" />
-          {/* faint clockwork spokes - an ancient, made thing */}
-          {[0, 45, 90, 135].map((a) => (
-            <line key={a} x1="50" y1="30" x2="50" y2="70" strokeWidth="0.75" strokeOpacity="0.25"
-              style={{ stroke: c, transformBox: 'fill-box', transformOrigin: 'center', transform: `rotate(${a}deg)` }} />
-          ))}
-        </g>
-
-        {/* Pupil - dilates (emotion) via scale, drifts (looks around) via keyframe */}
-        <g style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: `scale(${e.pupil})`, transition: trans }}>
-          <g className="cur-drift" style={{ transformBox: 'fill-box', transformOrigin: 'center', animationDuration: `${e.drift}s` }}>
-            <circle cx="50" cy="50" r="9.5" fill="#04050b" strokeWidth="1" style={{ stroke: c, transition: trans }} strokeOpacity="0.4" />
-            <circle cx="46" cy="46" r="2.6" fill="#ffffff" fillOpacity="0.85" />
-          </g>
-        </g>
-
-        {/* Tear (grief): wells at the lower lid and slides */}
-        {e.shimmer === 'tear' && (
-          <ellipse cx="38" cy="66" rx="3" ry="4" fill={c} fillOpacity="0.75" className="cur-tear" />
-        )}
-        {/* Sparkle (wonder): little twinkles across the iris */}
-        {e.shimmer === 'sparkle' && [[40, 40], [62, 46], [52, 62]].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="1.8" fill="#ffffff" className="cur-sparkle" style={{ animationDelay: `${i * 0.5}s` }} />
-        ))}
-
-        {/* Eyelids - scaleY from top/bottom edges gives squint / droop / widen */}
-        <rect x="6" y="6" width="88" height="46" rx="6" fill={BG}
-          style={{ transformBox: 'fill-box', transformOrigin: 'top', transform: `scaleY(${e.lidTop})`, transition: trans }} />
-        <rect x="6" y="48" width="88" height="46" rx="6" fill={BG}
-          style={{ transformBox: 'fill-box', transformOrigin: 'bottom', transform: `scaleY(${e.lidBottom})`, transition: trans }} />
-
-        {/* Blink - a quick full close, paced by the emotion */}
-        <rect x="2" y="2" width="96" height="96" rx="8" fill={BG}
-          className="cur-blink" style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: 'scaleY(0)', animationDuration: `${e.blink}s` }} />
-      </g>
-    </svg>
-  );
-};
-
-export const NarratorOverlay = () => {
   const [line, setLine] = useState(null);
   const [prompt, setPrompt] = useState(null);
-  const [shown, setShown] = useState('');
-  const [typing, setTyping] = useState(false);
   const [paused, setPaused] = useState(false);
-  const blipRef = useRef(0);
-  // How far the typewriter got, so a pause resumes mid-line instead of restarting.
-  const typedRef = useRef({ key: null, i: 0 });
+  const [moodId, setMoodId] = useState(brain.eye.m);
+  const [readyKey, setReadyKey] = useState(null);
+  const [shownItem, setShownItem] = useState(null);
 
+  useEffect(() => { brain.onMood = setMoodId; return () => { brain.onMood = null; }; }, [brain]);
   useEffect(() => onNarration(setLine), []);
   useEffect(() => onPrompt(setPrompt), []);
   useEffect(() => onNarratorPause(setPaused), []);
+  useEffect(() => {
+    setCuratorWorldGetter(() => worldRef.current);
+    setCuratorLogOpener(() => logRef.current?.());
+    return () => { setCuratorWorldGetter(null); setCuratorLogOpener(null); };
+  }, []);
 
-  // A live question owns the panel; otherwise the current line does.
+  // Reactions: its face, an act, a look or a beam (the narrator decides any line).
+  useEffect(() => onCuratorReaction(({ kind, data }) => {
+    const world = worldRef.current;
+    applyReaction(brain, reaction(kind, data, world || undefined), { marks: world?.marks, play: playSfx, reduced });
+  }), [brain, reduced]);
+
+  // A live question owns the Eye; otherwise the current line does.
   const active = prompt ? { ...prompt, isPrompt: true } : line;
   const activeKey = active ? `${active.isPrompt ? 'p' : 'l'}:${active.id}` : null;
-
-  // Typewriter reveal + voice blips: restarted when the active content
-  // changes, stopped (not reset) while the game is paused.
   useEffect(() => {
-    if (!active) { setShown(''); setTyping(false); return; }
-    if (paused) return;
-    const e = emotionOf(active.mood);
-    const text = active.text;
-    if (typedRef.current.key !== activeKey) typedRef.current = { key: activeKey, i: 0 };
-    let i = typedRef.current.i;
-    if (i >= text.length) return;
-    setShown(text.slice(0, i));
-    setTyping(true);
+    if (!active) { if (brain.active) lineEnded(brain); return; }
+    if (textRef.current) textRef.current.textContent = '';
+    setShownItem({ key: activeKey, isPrompt: !!active.isPrompt, isAsk: !!active.isAsk, options: active.options || [] });
+    lineStarted(brain, { ...active, id: activeKey }, { marks: worldRef.current?.marks, play: playSfx, reduced, quick: !!active.isAsk });
+    if (active.isAsk) setReadyKey(activeKey); // the menu's options show at once
+  }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const tick = setInterval(() => {
-      i += 1;
-      typedRef.current.i = i;
-      setShown(text.slice(0, i));
-      const ch = text[i - 1];
-      const now = performance.now();
-      if (ch && ch !== ' ' && now - blipRef.current > 42) {
-        blipRef.current = now;
-        playSfx('curatorBlip', { freq: e.blip.freq, type: e.blip.type, i });
-      }
-      if (i >= text.length) {
-        clearInterval(tick);
-        setTyping(false);
-      }
-    }, e.typeSpeed);
-
-    return () => clearInterval(tick);
-  }, [activeKey, paused]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Answer the active question with number keys once its options are showing.
-  const optionsReady = !!prompt && !typing;
+  // The world, on every HUD push: rebuilt, diffed, and every change becomes
+  // a reaction. Also: how long you've held still (it dozes), and waking.
   useEffect(() => {
-    if (!optionsReady) return;
+    if (!universe?._id) return;
+    const tr = track.current, now = performance.now();
+    const dtMs = tr.lastAt == null ? 0 : Math.min(500, now - tr.lastAt);
+    tr.lastAt = now;
+    if (brain.stillReset) { tr.stillMs = 0; brain.stillReset = false; }
+    if (!paused && !hudData?.minigame) {
+      if (hudData?.travel?.moving) {
+        if (tr.stillMs > SLEEPY_MS) wakeUp(brain, { reduced });
+        tr.stillMs = 0;
+      } else tr.stillMs += dtMs;
+    }
+    if (tr.stillMs >= STILL_LINE_MS && !session.still) { session.still = true; narrate(STILL); }
+    if (universe.chosenCivId) tr.lastChosenId = universe.chosenCivId;
+    if (now - tr.directiveAt > 2000) { tr.directive = currentDirective(getDirectivesDone()); tr.directiveAt = now; }
+    const world = buildCuratorWorld(universe, hudData, {
+      stillMs: tr.stillMs,
+      lostAgoMs: tr.lostAt == null ? Infinity : Date.now() - tr.lostAt,
+      answers: exportRapport().answers,
+      lastChosenId: tr.lastChosenId,
+      directive: tr.directive,
+      nameOf: civDesignation,
+    });
+    const events = diffWorld(worldRef.current, world);
+    worldRef.current = world;
+    for (const ev of events) {
+      if (ev.kind === 'reset') tr.lostAt = null;
+      if (ev.kind === 'lost') tr.lostAt = Date.now();
+      curatorReact(ev.kind, ev.data);
+    }
+  }, [hudData, universe]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Number keys answer; Esc closes the ask menu. Capture phase, swallowed,
+  // so the game never also sees them.
+  const optionsReady = !!prompt && readyKey === activeKey;
+  useEffect(() => {
+    if (!optionsReady || paused) return;
     const onKey = (ev) => {
       const n = parseInt(ev.key, 10);
       if (n >= 1 && n <= (prompt.options?.length || 0)) {
-        ev.stopPropagation();
+        ev.stopPropagation(); ev.preventDefault();
         playSfx('uiClick');
         answerCurator(n - 1);
+      } else if (ev.key === 'Escape' && prompt.isAsk) {
+        ev.stopPropagation(); ev.preventDefault();
+        playSfx('uiClose');
+        closeAskMenu();
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [optionsReady, prompt]);
+  }, [optionsReady, prompt, paused]);
 
-  // Hidden behind a menu; the line picks up where it was on resume.
-  if (!active || paused) return null;
-  const e = emotionOf(active.mood);
+  // Considering an answer: the Eye leans the way that answer would.
+  const considerOption = (el, opt) => { brain.hoverOpt = el; if (opt.lean) feel(brain, opt.lean); };
+  const leaveOption = () => { brain.hoverOpt = null; if (prompt?.isAsk) feel(brain, 'curious'); };
+
+  // Hidden behind a menu or a minigame; it picks up where it was.
+  if (paused || hudData?.minigame) return null;
+  const e = emotionOf(moodId);
 
   return (
-    <div
-      className="pointer-events-none w-[min(92vw,600px)]"
-      style={{ animation: 'toast-in 0.4s ease-out' }}
-    >
+    <div className="pointer-events-none w-[min(92vw,640px)]">
       <style>{`
-        @keyframes cur-spin { to { transform: rotate(360deg); } }
-        .cur-spin { animation: cur-spin 26s linear infinite; }
-        @keyframes cur-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
-        .cur-pulse { animation-name: cur-pulse; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
-        @keyframes cur-drift {
-          0%,100% { transform: translate(0,0); } 25% { transform: translate(3px,-2px); }
-          50% { transform: translate(-2px,3px); } 75% { transform: translate(-3px,-1px); }
-        }
-        .cur-drift { animation-name: cur-drift; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
-        @keyframes cur-blink { 0%,94%,100% { transform: scaleY(0); } 96%,98% { transform: scaleY(1); } }
-        .cur-blink { animation-name: cur-blink; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
-        @keyframes cur-sparkle { 0%,100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 0.95; transform: scale(1); } }
-        .cur-sparkle { transform-box: fill-box; transform-origin: center; animation: cur-sparkle 1.8s ease-in-out infinite; }
-        @keyframes cur-tear { 0% { opacity: 0; transform: translateY(-3px); } 40% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(16px); } }
-        .cur-tear { transform-box: fill-box; animation: cur-tear 4.5s ease-in infinite; }
         @keyframes cur-caret { 50% { opacity: 0; } }
         .cur-caret { animation: cur-caret 0.9s steps(1) infinite; margin-left: 1px; }
       `}</style>
+      <div className="flex items-center gap-3">
+        <CuratorEye
+          brain={brain}
+          worldRef={worldRef}
+          reduced={reduced}
+          textRef={textRef}
+          caretRef={caretRef}
+          onTypingDone={(l) => setReadyKey(l.id)}
+        />
+        <div className="min-w-0 flex-1 text-left" style={{ opacity: active ? 1 : 0, transition: 'opacity .55s ease' }}>
+          {shownItem && (
+            <>
+              <div className="text-[14px] mb-0.5" style={{ color: e.color, transition: 'color .6s' }}>
+                {shownItem.isPrompt ? 'The Curator, asking' : 'The Curator'}
+              </div>
+              <p className="font-serif italic font-light text-[21px] leading-snug text-star">
+                <span ref={textRef} />
+                <span ref={caretRef} className="cur-caret not-italic" style={{ color: e.color }}>▌</span>
+              </p>
 
-      {/* Spectral lines: no box. The Eye and its voice sit on space; the
-          HUD's text shadow and the column's soft shade keep it readable. */}
-      <div className="flex items-start gap-4">
-        <div className="shrink-0 -mt-1" style={{ filter: `drop-shadow(0 0 6px ${e.color}88)`, transition: 'filter .6s' }}>
-          <CuratorEye e={e} speaking={typing} />
-        </div>
-        <div className="min-w-0 flex-1 text-left">
-          <div className="text-[14px] mb-0.5" style={{ color: e.color, transition: 'color .6s' }}>
-            {active.isPrompt ? `${e.label.replace(' · ', ', ')}, asking` : e.label.replace(' · ', ', ')}
-          </div>
-          <p className="font-serif italic font-light text-[21px] leading-snug text-star">
-            {shown}
-            {typing && <span className="cur-caret not-italic" style={{ color: e.color }}>▌</span>}
-          </p>
-
-          {/* A question's answers, once it's finished asking. Keyboard [1]/[2]
-              or click - either way it shifts how the Curator regards you. */}
-          {active.isPrompt && optionsReady && (
-            <div className="mt-2.5 flex flex-col items-start gap-1" style={{ animation: 'toast-in 0.3s ease-out' }}>
-              {prompt.options.map((opt, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => { playSfx('uiClick'); answerCurator(i); }}
-                  className="pointer-events-auto flex items-center gap-2.5 text-left text-[16px] text-star-2 hover:text-star transition-colors py-0.5"
-                >
-                  <span
-                    className="inline-block min-w-[22px] px-1.5 text-center font-medium text-[13px] leading-[18px] border border-b-2 rounded [text-shadow:none]"
-                    style={{ borderColor: `${e.color}99`, color: e.color }}
-                  >
-                    {i + 1}
-                  </span>
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+              {/* A question's answers: number keys or a click. */}
+              {active && shownItem.isPrompt && optionsReady && (
+                <div className="mt-2.5 flex flex-col items-start gap-1" style={{ animation: 'toast-in 0.3s ease-out' }}>
+                  {shownItem.options.map((opt, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => { playSfx('uiClick'); answerCurator(i); }}
+                      onMouseEnter={(ev) => considerOption(ev.currentTarget, opt)}
+                      onFocus={(ev) => considerOption(ev.currentTarget, opt)}
+                      onMouseLeave={leaveOption}
+                      onBlur={leaveOption}
+                      className="pointer-events-auto flex items-center gap-2.5 text-left text-[16px] text-star-2 hover:text-star transition-colors py-0.5"
+                    >
+                      <span
+                        className="inline-block min-w-[22px] px-1.5 text-center font-medium text-[13px] leading-[18px] border border-b-2 rounded [text-shadow:none]"
+                        style={{ borderColor: `${e.color}99`, color: e.color }}
+                      >
+                        {i + 1}
+                      </span>
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

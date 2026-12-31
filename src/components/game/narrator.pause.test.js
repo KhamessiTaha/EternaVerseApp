@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   narrate, onNarration, askCurator, onPrompt, setNarratorPaused, onNarratorPause,
+  openAskMenu, startPromptCadence, stopPromptCadence,
 } from "./narrator.js";
 
 // Tracks the last value each channel emitted.
@@ -86,6 +87,40 @@ test("a question can't time out, or be asked, while paused", (t) => {
   t.mock.timers.tick(1);
   assert.equal(seen.prompt, null, "declined after its full 17 s of unpaused time");
 
+  stop();
+  drain(t);
+});
+
+test("the ask menu can't time out behind a menu", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { seen, stop } = watch();
+  openAskMenu(() => ({ people: { state: "none" }, marks: {} }));
+  t.mock.timers.tick(5000);
+  setNarratorPaused(true);
+  t.mock.timers.tick(60000);
+  setNarratorPaused(false);
+  assert.equal(seen.prompt?.isAsk, true, "still open after the pause");
+  t.mock.timers.tick(19999);
+  assert.equal(seen.prompt?.isAsk, true);
+  t.mock.timers.tick(1);
+  assert.equal(seen.prompt, null, "closed after 25 s of unpaused time");
+  stop();
+  drain(t);
+});
+
+test("the prompt cadence holds while paused", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { seen, stop } = watch();
+  t.mock.method(Math, "random", () => 0);
+  startPromptCadence(() => false);
+  t.mock.timers.tick(200000);
+  setNarratorPaused(true);
+  t.mock.timers.tick(600000);
+  assert.ok(!seen.prompt, "nothing asked behind a menu");
+  setNarratorPaused(false);
+  t.mock.timers.tick(40000);
+  assert.ok(seen.prompt, "asked once 240 s of play have passed");
+  stopPromptCadence();
   stop();
   drain(t);
 });

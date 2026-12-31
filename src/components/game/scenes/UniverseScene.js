@@ -23,6 +23,7 @@ import { CombatSystem } from "../systems/CombatSystem";
 import { RiftSpawnSystem } from "../systems/RiftSpawnSystem";
 import { CivFleetSystem } from "../systems/CivFleetSystem";
 import { WaypointSystem } from "../systems/WaypointSystem";
+import { CuratorMarks } from "../systems/CuratorMarks";
 import { GravitySlingSystem } from "../systems/GravitySlingSystem";
 import { SurgeSystem } from "../systems/SurgeSystem";
 import { SituationDirector } from "../systems/SituationDirector";
@@ -41,7 +42,7 @@ import {
 import { RumourSystem } from "../systems/RumourSystem.js";
 import { EchoSystem } from "../systems/EchoSystem.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
-import { narrateOnce, pick, muse, CURATOR } from "../narrator.js";
+import { narrateOnce, pick, muse, CURATOR, startPromptCadence, stopPromptCadence } from "../narrator.js";
 import { scaleNavigationMethods } from "./universe/scaleNavigation.js";
 import { shipLossMethods } from "./universe/shipLoss.js";
 import { minigameFlowMethods } from "./universe/minigameFlow.js";
@@ -260,6 +261,10 @@ export const UniverseSceneFactory = (props) => {
           if (Math.random() < 0.65) muse();
         },
       });
+      // Its own questions, every four to six minutes - never mid-fight, mid
+      // situation or mid surge (narrator.js waits and tries again).
+      startPromptCadence(() => !!this.situationDirector?.active || !!this.surgeSystem?.getSurge()
+        || this.time.now - (this._lastHitAt ?? -1e9) < 10000);
 
       // Phaser fires 'shutdown' as an EVENT - a method merely named
       // shutdown() is never auto-called, so without this line none of the
@@ -294,6 +299,7 @@ export const UniverseSceneFactory = (props) => {
       this.chunkSystem = new ChunkSystem(this, this.anomalySystem);
       this.civilizationSystem = new CivilizationSystem(this);
       this.waypointSystem = new WaypointSystem(this);
+      this.curatorMarks = new CuratorMarks(this);
       this.hazardSystem = new HazardSystem(this);
       this.gravitySlingSystem = new GravitySlingSystem(this);
       this.surgeSystem = new SurgeSystem(this);
@@ -734,6 +740,7 @@ export const UniverseSceneFactory = (props) => {
     }
 
     shutdown() {
+      stopPromptCadence();
       // Stop all tweens
       this.tweens.killAll();
       
@@ -773,6 +780,7 @@ export const UniverseSceneFactory = (props) => {
       this.civilizationSystem?.destroy();
       this.cosmicEventSystem?.destroy();
       this.lifeCometSystem?.destroy();
+      this.curatorMarks?.destroy();
       this.unsubscribePostFX?.();
       this.unsubscribeQuality?.();
       // Ability effects that alter global timescales must not outlive the scene

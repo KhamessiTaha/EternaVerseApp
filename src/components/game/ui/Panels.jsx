@@ -214,6 +214,7 @@ export const ControlsHint = () => {
     ['crafting', 'U', 'Crafting'],
     ['ability', 'Space', 'Ability'],
     ['boost', 'Shift', 'Boost'],
+    ['curator', 'T', 'Talk to the Curator'],
     ['menu', 'Esc', 'Menu'],
   ];
   const shown = learned && !showAll ? rows.filter(([id]) => learned.has(id)) : rows;

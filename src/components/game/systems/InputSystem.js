@@ -5,7 +5,7 @@ import { getSettings, onSettingsChange } from "../settings.js";
 import { playSfx } from "../audio.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
 import { HULL_STATS } from "../content/hullCatalog.js";
-import { narrateOnce, pick, CURATOR } from "../narrator.js";
+import { narrateOnce, pick, CURATOR, curatorReact } from "../narrator.js";
 import { markBeat } from "../firstSession.js";
 import { releaseAction } from "../world/lifeComet.js";
 import { dlog } from "../../../devLog.js";
@@ -474,7 +474,9 @@ export class InputSystem {
     // Store state for HUD
     player.boostEnergy = this.boostEnergy;
     player.boostLocked = this.boostLocked;
+    const wasBoosting = player.isBoosting;
     player.isBoosting = isBoosting && isThrusting;
+    if (player.isBoosting && !wasBoosting) curatorReact("boost");
 
     // Clamp resultant speed - Arcade Physics' setMaxVelocity caps each axis
     // independently, not the vector length, so combining forward thrust with
@@ -588,7 +590,9 @@ export class InputSystem {
 
     player.boostEnergy = this.boostEnergy;
     player.boostLocked = this.boostLocked;
+    const wasBoosting = player.isBoosting;
     player.isBoosting = isBoosting;
+    if (player.isBoosting && !wasBoosting) curatorReact("boost");
 
     // Resultant-speed cap (same authority as the sim models; boost raises it).
     const maxSpeed = this.params.MAX_SPEED * mods.maxSpeed *

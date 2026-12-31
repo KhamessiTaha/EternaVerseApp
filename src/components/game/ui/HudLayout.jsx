@@ -26,7 +26,7 @@ import { NarratorOverlay } from './NarratorOverlay';
 import { GenesisDirective } from './GenesisDirective';
 
 export const HudLayout = ({
-  universe, hudData, minimapData, stats, daily, genesisActive, onGenesisComplete, onMapToggle,
+  universe, hudData, minimapData, stats, daily, genesisActive, onGenesisComplete, onMapToggle, onOpenLog,
 }) => (
   <div className="hud-text contents">
     {/* Currency, primary instrument, and the main-goal tracker - top left.
@@ -66,7 +66,7 @@ export const HudLayout = ({
         on anything else. */}
     <div className="hud-shade" style={{ left: '50%', bottom: -120, width: 900, height: 560, transform: 'translateX(-50%)' }} />
     <div className="absolute bottom-7 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-3 w-max max-w-[min(680px,calc(100vw_-_780px))]">
-      <NarratorOverlay />
+      <NarratorOverlay universe={universe} hudData={hudData} onOpenLog={onOpenLog} />
       <LifeCometOverlay comet={hudData?.lifeComet} />
       <SignalOverlay signal={hudData?.signal} lead={hudData?.lead} echo={hudData?.echo} />
       <HUDPanel hudData={hudData} />

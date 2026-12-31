@@ -9,7 +9,7 @@ import Phaser from "phaser";
 import { getSettings } from "../../settings.js";
 import { playSfx } from "../../audio.js";
 import { musicCue } from "../../music.js";
-import { narrate, pick, CURATOR } from "../../narrator.js";
+import { narrate, pick, CURATOR, curatorReact } from "../../narrator.js";
 
 
 import { FONTS, HEX, PALETTE } from '../../ui/theme.js';
@@ -37,6 +37,7 @@ export const shipLossMethods = {
     // hit + time-skip (the universe drifts while you recover). Fired once,
     // here, guarded by `respawning`.
     this.onVesselLost?.();
+    curatorReact("die");
     musicCue("loss"); // the score drops out, then breathes back in
     // A life comet in tow goes down with the ship.
     this.lifeCometSystem?.onShipLost();

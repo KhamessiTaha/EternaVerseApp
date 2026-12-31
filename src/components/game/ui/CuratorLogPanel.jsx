@@ -7,7 +7,7 @@
 // each with a small mark in its mood's colour, newest first.
 import { useEffect, useState } from 'react';
 import { onCuratorHistory } from '../narrator.js';
-import { emotionOf } from '../content/curatorEmotions.js';
+import { emotionOf } from '../curator/moods.js';
 import { Sheet } from './Sheet';
 
 const ago = (t) => {

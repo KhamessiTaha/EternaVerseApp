@@ -37,7 +37,7 @@ import { markOpened } from "./game/ui/openedStore";
 import { CuratorLogPanel } from "./game/ui/CuratorLogPanel";
 import { useGenesis } from "./game/ui/useGenesis";
 import { CivilizationLocatorPanel } from "./game/ui/CivilizationLocatorPanel";
-import { narrate, narrateOnce, pick, CURATOR, setNarratorPaused } from "./game/narrator";
+import { narrate, narrateOnce, pick, CURATOR, setNarratorPaused, openAskMenu, setCuratorChatter } from "./game/narrator";
 import { resetTutorial } from "./game/tutorialGate";
 import { resetBests } from "./game/bestScores";
 import { resetClassifyRecord, certifyAllClassify, syncDirectives, resetDirectives } from "./game/wardenProgress";
@@ -241,8 +241,10 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   };
 
   useEffect(() => {
+    setCuratorChatter(getSettings().curatorChatter);
     const unsubscribe = onSettingsChange((settings) => {
       setShowPerformanceTelemetry(settings.performanceTelemetry);
+      setCuratorChatter(settings.curatorChatter);
     });
     return unsubscribe;
   }, []);
@@ -346,8 +348,10 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       if (e.key === 'b' || e.key === 'B') {
         setIsLocatorOpen(prev => !prev);
       }
+      // T: talk to the Curator (its ask menu); with the log open, T closes it.
       if (e.key === 't' || e.key === 'T') {
-        setIsCuratorLogOpen(prev => !prev);
+        if (isCuratorLogOpen) setIsCuratorLogOpen(false);
+        else openAskMenu();
       }
       if (e.key === 'Escape') {
         if (sceneRef.current?.inputSystem?.isMinigameActive) return;
@@ -506,6 +510,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
         genesisActive={genesis.active}
         onGenesisComplete={handleGenesisComplete}
         onMapToggle={handleMapToggle}
+        onOpenLog={() => setIsCuratorLogOpen(true)}
       />
 
       {/* Full Map Overlay */}
