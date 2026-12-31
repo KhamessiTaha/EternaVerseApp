@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { markOpened, hasOpened, resetOpened } from './openedStore.js';
+import { setCurrentUniverse } from '../universeScope.js';
 
 const fakeStorage = (initial = {}) => {
   const data = { ...initial };
@@ -56,4 +57,14 @@ test('resetOpened forgets every panel', () => {
   markOpened('materials', s);
   resetOpened(s);
   assert.equal(hasOpened('materials', s), false);
+});
+
+test('opened panels are per universe', () => {
+  const s = fakeStorage();
+  setCurrentUniverse('A');
+  markOpened('materials', s);
+  assert.equal(s.data['ev:opened:A'], '["materials"]');
+  setCurrentUniverse('B');
+  assert.equal(hasOpened('materials', s), false);
+  setCurrentUniverse(null);
 });

@@ -256,3 +256,29 @@ export const endedUniverse = {
     discoveries: 96,
   },
 };
+
+// The main menu (/menu), one fixture per state: what GET /universes/current
+// returns (backend utils/oneWorld.js menuSummary), plus the kept worlds.
+const DAY = 86400000;
+const menuFallen = [
+  { universeId: "u_old_1", name: "Hollowmere", endCondition: "big-rip", finalAgeGyr: 9.4, civilizationsMet: 2, ascended: 0, endedAt: "2026-12-20T10:00:00Z" },
+];
+export const menuAlive = {
+  summary: {
+    id: "u_menu_alive", name: "Kestrel Reach", status: "running", difficulty: "Beginner", shareCode: "KX7-2291",
+    createdAt: new Date(Date.now() - 6 * DAY).toISOString(), age: 4.8e9, stability: 0.82, phase: "stellar",
+    peoples: { count: 3, ascended: 1 }, wars: 1, chosenCivId: "civ_k1",
+    chosenCiv: { id: "civ_k1", name: "The Vale", techLevel: 3, extinct: false }, legacyIds: ["civ_k0"],
+    galaxiesCharted: 9, wondersFound: ["einsteinRing", "blazar", "magnetar", "stellarStream", "greenPea"], ended: null,
+  },
+  fallen: menuFallen,
+};
+export const menuDead = {
+  summary: {
+    ...menuAlive.summary, id: "u_menu_dead", status: "ended", wars: 0,
+    wondersFound: ["einsteinRing", "bulletCluster", "blazar", "frb", "magnetar", "pulsar", "stellarStream", "voidGalaxy", "greenPea"],
+    ended: { endCondition: "heat-death", endedAt: new Date().toISOString(), finalAgeGyr: 13.1, civilizationsMet: 3, ascended: 1 },
+  },
+  fallen: menuFallen,
+};
+export const menuNone = { summary: null, fallen: menuFallen };

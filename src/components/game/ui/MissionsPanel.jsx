@@ -1,6 +1,6 @@
 // src/components/game/ui/MissionsPanel.jsx
 //
-// Objectives ([O]): the Long Directive that runs across every universe, then
+// Objectives ([O]): the Long Directive, this universe's arc, then
 // this universe's three active missions with live progress, claim buttons, and
 // the claimed count. Progress is computed client-side from the same universe
 // state the server validates against (metric readers mirror
@@ -83,8 +83,8 @@ export const MissionsPanel = ({ isOpen, onClose, universe, onClaim }) => {
     >
       {error && <p className="mb-3 text-[15px] text-halpha">{error}</p>}
 
-      {/* The Long Directive: the arc that runs across every universe you are
-          ever handed. It sits ABOVE the rotating missions because those are
+      {/* The Long Directive: this universe's arc, begun again with every new
+          universe. It sits ABOVE the rotating missions because those are
           this cosmos's errands, and this is the reason you're here at all.
           Only the current beat shows its instruction - eight paragraphs of
           fiction at once is a wall, not a thread. */}

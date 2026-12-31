@@ -5,8 +5,7 @@ import NavHeader from "./components/NavHeader";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import Dashboard from "./pages/Dashboard";
-import UniverseCreation from "./pages/UniverseCreation";
+import MainMenu from "./pages/MainMenu";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { GuestBanner } from "./components/GuestBanner";
 import { UpdateNotice } from "./components/UpdateNotice";
@@ -16,7 +15,7 @@ import './App.css';
 
 // Code-split the engine-heavy pages: Three.js (Big Bang cinematic) and
 // Phaser (gameplay) together dwarf the rest of the app - splitting them
-// keeps the landing/login/dashboard first paint fast.
+// keeps the landing/login/main menu first paint fast.
 const BigBangPage = lazy(() => import("./pages/BigBangPage"));
 const GameplayPage = lazy(() => import("./pages/GameplayPage"));
 // Dev-only contact sheet for the object bakes; never part of a production build.
@@ -36,8 +35,8 @@ const EngineLoader = () => (
 function App() {
   const { user, offline } = useContext(AuthContext);
   // Desktop edition: one local profile, already signed in - the landing page
-  // and the account screens have nothing to offer, so they lead to the game.
-  const toGame = <Navigate to="/dashboard" replace />;
+  // and the account screens have nothing to offer, so they lead to the menu.
+  const toGame = <Navigate to="/menu" replace />;
 
   return (
     <ToastProvider>
@@ -57,7 +56,7 @@ function App() {
           <Suspense fallback={<EngineLoader />}>
           <Routes>
             <Route path="/" element={offline ? toGame : <Home />} />
-            <Route path="/login" element={offline ? toGame : !user ? <Login /> : <Navigate to="/dashboard" />} />
+            <Route path="/login" element={offline ? toGame : !user ? <Login /> : <Navigate to="/menu" replace />} />
             <Route path="/register" element={offline ? toGame : !user ? <Register /> : <Navigate to="/login" />} />
             <Route
               path="/big-bang/:id"
@@ -78,21 +77,16 @@ function App() {
               }
             />
             <Route
-              path="/dashboard"
+              path="/menu"
               element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  <MainMenu />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/universe-creation"
-              element={
-                <ProtectedRoute>
-                  <UniverseCreation />
-                </ProtectedRoute>
-              }
-            />
+            {/* The old pages, before the main menu replaced them. */}
+            <Route path="/dashboard" element={<Navigate to="/menu" replace />} />
+            <Route path="/universe-creation" element={<Navigate to="/menu" replace />} />
             {BakeSheet && <Route path="/dev/bake-sheet" element={<BakeSheet />} />}
             {UiSheet && <Route path="/dev/ui-sheet" element={<UiSheet />} />}
             {IntroSheet && <Route path="/dev/intro" element={<IntroSheet />} />}

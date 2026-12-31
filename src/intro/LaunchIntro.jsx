@@ -3,8 +3,8 @@
 // A full-screen canvas over everything, mounted beside the app (main.jsx),
 // so the game boots underneath while it plays: the local sign-in happens
 // behind it. Any key or button skips it; while it is up it swallows every
-// key and pointer event, so nothing reaches the dashboard. When it ends it
-// fades away in 0.3 s onto whatever is ready - the dashboard, or the
+// key and pointer event, so nothing reaches the main menu. When it ends it
+// fades away in 0.3 s onto whatever is ready - the main menu, or the
 // "Opening your saves…" loader if the sign-in is still going - and renders
 // nothing from then on.
 import { useEffect, useRef, useState } from "react";
@@ -65,7 +65,7 @@ export default function LaunchIntro() {
       const { drawT, fade, done } = frameState(t, skipAt);
       if (!ended && skipAt === null && t > T.end) {
         ended = true;
-        sound?.fadeOut(3.5);   // the last bell rings on into the dashboard
+        sound?.fadeOut(3.5);   // the last bell rings on into the main menu
       }
       renderer.draw(drawT, Math.max(0, fade), frame++);
       if (done) {

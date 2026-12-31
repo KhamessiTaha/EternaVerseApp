@@ -27,8 +27,9 @@
 //      the universe and The Self, evaluated on sync. No call sites to wire, and
 //      nothing to miss when a reward path changes.
 //
-// Account-wide, not per-universe: this is the warden's arc. You should not have
-// to rediscover iron in every cosmos you're handed.
+// This universe's arc; it begins again with every universe (one world at a
+// time - progress is tied to the world you are in). Stored per universe by
+// wardenProgress.js.
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const held = (ctx, id) => num(ctx?.universe?.materials?.[id]);
@@ -77,7 +78,7 @@ export const DIRECTIVES = [
     label: "Make something of it",
     hint: "U, craft a Mk2",
     instruction:
-      "Research designs a thing. Matter builds it. Spend what you gathered and carry something out of this cosmos that it gave you.",
+      "Research designs a thing. Matter builds it. Spend what you gathered and make something of what this cosmos gave you.",
     reward: "The first thing you ever made from a dead star.",
     done: (ctx) => Object.values(ctx?.universe?.upgrades || {}).some((lvl) => num(lvl) >= 2),
   },
@@ -95,8 +96,8 @@ export const DIRECTIVES = [
     label: "Raise something that outlives you",
     hint: "G, build",
     instruction:
-      "Beacons, monuments, vaults. Universes end. What you build is copied to your name and survives the sky it stood under.",
-    reward: "It will still be yours when this cosmos is gone.",
+      "Beacons, monuments, vaults. Universes end. What you build is copied to your name, and the Warden remembers it after the sky it stood under is gone.",
+    reward: "The Warden will remember it when this cosmos is gone.",
     done: (ctx) => (ctx?.universe?.artifacts || []).length >= 1,
   },
   {

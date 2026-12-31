@@ -42,8 +42,7 @@ import { REVELATIONS } from '../../components/game/content/revelations';
 import NavHeader from '../../components/NavHeader';
 import Home from '../Home';
 import Login from '../Login';
-import Dashboard from '../Dashboard';
-import UniverseCreation from '../UniverseCreation';
+import MainMenu from '../MainMenu';
 
 // A page outside the game, under the real nav bar, scrolling like the app.
 const Page = ({ children }) => (
@@ -185,7 +184,7 @@ const VIEWS = {
       open
       danger
       title="Leave this universe?"
-      message="It keeps evolving while you are away. Your ship returns to the dashboard."
+      message="Nothing in it moves until you come back."
       confirmLabel="Leave"
       cancelLabel="Stay"
       onConfirm={noop}
@@ -202,8 +201,9 @@ const VIEWS = {
   revelation: () => <RevelationOverlay selfId={REVELATION_ID} onDone={noop} />,
   home: () => <Page><Home /></Page>,
   login: () => <Page><Login /></Page>,
-  dashboard: () => <Page><Dashboard /></Page>,
-  create: () => <Page><UniverseCreation /></Page>,
+  'menu-alive': () => <MainMenu fixture={fx.menuAlive} />,
+  'menu-dead': () => <MainMenu fixture={fx.menuDead} />,
+  'menu-none': () => <MainMenu fixture={fx.menuNone} />,
   primitives: () => (
     <div className="absolute inset-0 p-12 grid grid-cols-3 gap-12 text-star overflow-auto">
       <div>
@@ -227,7 +227,7 @@ const VIEWS = {
         <Segments filled={5} color="hbeta" />
         <Segments filled={2} color="halpha" pulse />
         <Segments filled={7} width={18} height={3} />
-        <div className="flex gap-3"><Button variant="primary">Resume</Button><Button>Settings</Button><Button variant="quiet">Leave for the dashboard</Button></div>
+        <div className="flex gap-3"><Button variant="primary">Resume</Button><Button>Settings</Button><Button variant="quiet">Main menu</Button></div>
         <div className="flex gap-3"><Button variant="primary" disabled>Build seed vault</Button></div>
       </div>
     </div>

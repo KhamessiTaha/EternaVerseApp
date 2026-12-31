@@ -22,18 +22,23 @@ export function speakMs(script) {
   return p.plain.length * 32 + p.pauseMs + 600;
 }
 
-export function createTeach(lit = []) {
+export function createTeach(lit = [], { taught = [] } = {}) {
   const set = new Set(lit);
+  // Taught in an earlier universe: the Warden already knows it, so here it
+  // lights silently when used - no second moment, no card.
+  const known = new Set(taught);
   return {
     lit: set,
+    taught: known,
     queue: [],            // { id, line, from, resume? }
     waiting: new Map(),   // id -> true: its warning was said, the act hasn't happened yet
     preSaid: new Set(),
     active: null,         // { id, phase: "speak" | "pre" | "card", speakUntil, cardUntil, from, readyFrom? }
     lastEndAt: -Infinity,
     lastLitAt: -Infinity,
-    // A player whose six are all lit at load never hears "whole" on load.
-    wholeDone: HIDDEN_IDS.every((id) => set.has(id)),
+    // A player whose six are all lit at load never hears "whole" on load, and
+    // a Warden who was taught all six heard it once already, in another universe.
+    wholeDone: HIDDEN_IDS.every((id) => set.has(id) || known.has(id)),
   };
 }
 
@@ -49,7 +54,7 @@ export function stepTeach(state, { now, blocked, promptOpen, signals = [] }) {
   // 1-3. Read the signals.
   for (const s of signals) {
     if (!s || state.lit.has(s.id)) continue;
-    if (s.kind === "silent") {
+    if (s.kind === "silent" || (state.taught?.has(s.id) && (s.kind === "ready" || s.kind === "pending"))) {
       if (state.active?.id === s.id) continue; // an active moment finishes normally
       state.queue = state.queue.filter((q) => q.id !== s.id);
       state.waiting.delete(s.id);

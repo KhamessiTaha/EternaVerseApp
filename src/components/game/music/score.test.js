@@ -138,3 +138,8 @@ test("the Wonder theme fills exactly two bars and tempo math is sane", () => {
   assert.equal(WONDER_THEME.reduce((n, x) => n + x.len, 0), 16);
   assert.ok(Math.abs(stepSeconds(moodFor("stellar_peak")) - 60 / 72 / 2) < 1e-12);
 });
+
+test("the main menu has its own calm mood", () => {
+  assert.deepEqual(moodFor("menu"), { era: "menu", root: 38, mode: "lydian", bpm: 48, progression: [0, 4, 1, 0], brightness: 0.28 });
+  assert.equal(moodFor("nonsense").era, "stellar_peak");
+});

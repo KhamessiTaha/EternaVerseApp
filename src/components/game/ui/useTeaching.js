@@ -12,7 +12,7 @@ import { SPECTRUM, HIDDEN_IDS, lineFor, darkAskLine } from '../content/spectrum.
 import { evaluateTriggers } from '../teach/triggers.js';
 import { createTeach, stepTeach } from '../teach/runner.js';
 import { derivedKnown } from '../teach/derived.js';
-import { getTaught, markTaught } from '../teach/knownStore.js';
+import { getTaught, markTaught, getLit, markLit } from '../teach/knownStore.js';
 import { onTeach } from '../teach/teachEvents.js';
 import { hasOpened } from './openedStore.js';
 import { getDirectivesDone } from '../wardenProgress.js';
@@ -126,11 +126,13 @@ export function useTeaching({ universe, hudData, genesisActive, onOpenPanel }) {
     if (!u || !hudData) return;
     if (!stRef.current) {
       openedRef.current = new Set(PANELS.filter((p) => hasOpened(p)));
+      // Lit is per universe; taught is the Warden's, and only decides whether a
+      // line lights with a moment or silently (teach/knownStore.js).
       const known = new Set([
-        ...getTaught(),
+        ...getLit(u._id),
         ...derivedKnown({ universe: u, opened: (p) => openedRef.current.has(p), directivesDone: getDirectivesDone() }),
       ]);
-      stRef.current = createTeach(HIDDEN_IDS.filter((id) => known.has(id)));
+      stRef.current = createTeach(HIDDEN_IDS.filter((id) => known.has(id)), { taught: getTaught() });
       setLit(new Set([...ALWAYS_LIT, ...stRef.current.lit]));
     }
     const st = stRef.current;
@@ -157,10 +159,12 @@ export function useTeaching({ universe, hudData, genesisActive, onOpenPanel }) {
       else if (a.type === 'say') narrateTeaching(a.script);
       else if (a.type === 'light') {
         markTaught(a.id);
+        markLit(u._id, a.id);
         dropFrom(setPending, a.id);
         addTo(setLit, a.id);
       } else if (a.type === 'unveil') {
         markTaught(a.id);
+        markLit(u._id, a.id);
         const m = marks[a.from];
         const from = m?.on ? m : marks.ship?.on ? marks.ship : null;
         const to = slotCenter(a.id);

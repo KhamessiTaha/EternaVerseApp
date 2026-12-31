@@ -77,8 +77,8 @@ export const MaterialsPanel = ({ isOpen, onClose, universe, onBuild }) => {
       lede={`This universe has forged ${availableIds.length} of its ${MATERIAL_IDS.length} elements. The heavier ones need stars to die first, so they come later and rarer.`}
       footer={
         <p className="font-serif italic text-[14px] leading-relaxed text-star-3">
-          Matter is forged by this cosmos and dies with it. What you build from it does not: a work is named in
-          every universe you keep afterwards.
+          Matter is forged by this cosmos and dies with it, and so does everything you build from it. The Warden
+          remembers what you built.
         </p>
       }
     >

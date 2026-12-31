@@ -35,15 +35,15 @@ export const SPECTRUM = [
   { id: "chronicle", name: "Chronicle", key: "L", color: "#ABA597", x: 0.53, known: true, panel: "chronicle" },
   {
     id: "beacons", name: "Beacons", key: "I", color: "#4EC9E0", x: 0.61, known: false, panel: "materials",
-    riddle: "Some lights outlast the universe that holds them.",
-    body: "A fixed light, built from matter, planted where you choose. It is copied to your name and **outlives this universe**.",
+    riddle: "Some lights are remembered after the universe that holds them.",
+    body: "A fixed light, built from matter, planted where you choose. It is copied to your name, and **the Warden remembers it** after this universe ends.",
     act: "Build one",
   },
   { id: "hangar", name: "Hangar", key: "H", color: "#EEE8DA", x: 0.685, known: true, panel: "hangar" },
   {
     id: "monuments", name: "Monuments", key: "I", color: "#DFA73F", x: 0.775, known: false, panel: "materials",
     riddle: "Some places deserve to be remembered.",
-    body: "Raised where something happened, carrying a line of the record with it. **Gold makes them rare**, and every universe after this one will know.",
+    body: "Raised where something happened, carrying a line of the record with it. **Gold makes them rare**, and the Warden will remember it.",
     act: "Raise one",
   },
   { id: "objectives", name: "Objectives", key: "O", color: "#C9B7FF", x: 0.855, known: true, panel: "missions" },

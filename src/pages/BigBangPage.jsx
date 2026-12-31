@@ -28,7 +28,7 @@ const BigBangPage = () => {
       .catch(() => setError("Could not load this universe."));
   }, [id, universe]);
 
-  // Straight into gameplay - no dashboard detour. GameplayPage uses the
+  // Straight into gameplay - no main menu detour. GameplayPage uses the
   // fromBigBang flag to fade in from the same flash color BigBangSimulation
   // fades out to, so the scene handoff reads as one continuous cut.
   const handleEnterGameplay = () => navigate(`/gameplay/${id}`, { state: { fromBigBang: true } });
@@ -39,10 +39,10 @@ const BigBangPage = () => {
         <div className="text-center">
           <p className="text-halpha font-cond text-[16px] mb-4">{error}</p>
           <button
-            onClick={() => navigate("/dashboard")}
+            onClick={() => navigate("/menu")}
             className="font-cond text-[16px] font-medium rounded text-star hover:border-hbeta border border-star/20 px-4 py-2 transition-colors"
           >
-            Return to the dashboard
+            Return to the main menu
           </button>
         </div>
       </div>

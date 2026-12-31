@@ -49,8 +49,14 @@ import { setLoadoutLocal } from "./game/loadoutStore";
 import { playSfx, stopEngine, stopAmbient } from "./game/audio";
 import { stopMusic } from "./game/music";
 import { fontsReady } from "./game/ui/theme";
+import { setCurrentUniverse } from "./game/universeScope";
 
 const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onSeedLife, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
+  // Per-universe stores (opened markers, the Long Directive, lit spectrum
+  // lines) key on this universe. Set during render - idempotent - so it is in
+  // place before any effect below reads or writes them; cleared on the way out.
+  setCurrentUniverse(universe?._id ?? null);
+  useEffect(() => () => setCurrentUniverse(null), []);
   const { user } = useContext(AuthContext);
   const toast = useToast();
 
@@ -522,7 +528,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       sceneRef.current = null;
       // The audio engine lives outside Phaser - destroying the game does not
       // silence it, so the drone/hum must be stopped here or it would keep
-      // playing on the dashboard after leaving the universe.
+      // playing on the main menu after leaving the universe.
       stopEngine();
       stopAmbient();
       stopMusic();

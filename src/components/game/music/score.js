@@ -43,8 +43,13 @@ export const ERA_MOODS = {
 
 const DEFAULT_ERA = "stellar_peak";
 
+// The main menu: slow, open and low - the universe kept at a distance. Not an
+// era, so it isn't in ERA_MOODS (which is walked as the cosmic arc).
+const MENU_MOOD = { root: 38, mode: "lydian", bpm: 48, progression: [0, 4, 1, 0], brightness: 0.28 };
+
 /** The era's mood, with its key. Unknown or missing phases get the stellar peak. */
 export function moodFor(phase) {
+  if (phase === "menu") return { era: "menu", ...MENU_MOOD };
   const key = ERA_MOODS[phase] ? phase : DEFAULT_ERA;
   return { era: key, ...ERA_MOODS[key] };
 }

@@ -1,4 +1,4 @@
-// Shared UI primitives for the pages outside the game (home, login, dashboard,
+// Shared UI primitives for the pages outside the game (home, login, main menu,
 // universe creation). Same Spectral lines language as the in-game UI
 // (src/components/game/ui): Barlow for controls, Spectral for words that
 // carry voice, sentence case, nothing under 13px.

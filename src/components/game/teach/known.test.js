@@ -1,7 +1,7 @@
 // Who knows what: taught ids persist per user; a returning player's systems are derived.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getTaught, markTaught, resetTaught } from "./knownStore.js";
+import { getTaught, markTaught, resetTaught, getLit, markLit, clearLit } from "./knownStore.js";
 import { derivedKnown } from "./derived.js";
 import { userScopedKey } from "../tutorialGate.js";
 
@@ -57,4 +57,17 @@ test("opened panels, a built monument and the gold directive count too", () => {
 test("a new player knows none of the six", () => {
   assert.equal(derivedKnown({ universe: {}, opened: () => false, directivesDone: [] }).size, 0);
   assert.equal(derivedKnown({ universe: { materials: { iron: 0 }, upgrades: { scanner: 1 } }, opened: () => false }).size, 0);
+});
+
+test("lit lines are per universe, and taught ones stay with the Warden", () => {
+  const s = memStore();
+  markLit("A", "matter", s); markLit("A", "matter", s);
+  assert.deepEqual(getLit("A", s), ["matter"]);
+  assert.deepEqual(getLit("B", s), []);
+  assert.ok(s.keys().includes("ev:lit:A"));
+  clearLit("A", s);
+  assert.deepEqual(getLit("A", s), []);
+  assert.deepEqual(getLit(null, s), []);
+  assert.deepEqual(getLit("A", throwingStore()), []);
+  assert.doesNotThrow(() => markLit("A", "matter", throwingStore()));
 });

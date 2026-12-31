@@ -32,8 +32,8 @@ const Home = () => {
   const [demoBusy, setDemoBusy] = useState(false);
 
   const handleGetStarted = () => {
-    if (user) navigate("/dashboard");
-    else navigate("/login", { state: { from: "/dashboard" } });
+    if (user) navigate("/menu");
+    else navigate("/login", { state: { from: "/menu" } });
   };
 
   // Cold-visitor path: straight into a playable universe, no signup. Falls

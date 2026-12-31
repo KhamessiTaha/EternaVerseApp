@@ -220,3 +220,19 @@ test("a local write notifies the sync layer that a push is owed", async () => {
   wp.recordAscension();
   assert.equal(fired, 1, "unsubscribing works");
 });
+
+test("the Long Directive is per universe, not part of the Self", async () => {
+  const wp = await fresh();
+  const scope = await import("./universeScope.js");
+  scope.setCurrentUniverse(null);
+  const earned = wp.syncDirectives({ _id: "A", metrics: { anomaliesResolved: 1 } });
+  assert.ok(earned.includes("contain"));
+  assert.ok(wp.getDirectivesDone().includes("contain"));
+  assert.ok(mem.has("ev:directives:A"));
+  assert.equal(wp.exportSelf().directives, undefined, "the arc no longer travels with the Self");
+  scope.setCurrentUniverse("B");
+  assert.deepEqual(wp.getDirectivesDone(), []);
+  scope.setCurrentUniverse("A");
+  assert.ok(wp.getDirectivesDone().includes("contain"));
+  scope.setCurrentUniverse(null);
+});

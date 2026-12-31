@@ -1,6 +1,6 @@
 // src/components/ui/AchievementsPanel.jsx
 //
-// Account-wide trophy case, opened from the Dashboard and from the game. Shows
+// Account-wide trophy case, opened from the main menu and from the game. Shows
 // the full catalog with unlocked entries lit up and dated, locked ones dimmed
 // with their description hidden (title still shown, so it reads as a goal).
 import { useEffect, useState } from 'react';

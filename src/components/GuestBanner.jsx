@@ -4,7 +4,7 @@
 // unobtrusive top banner; opening it reveals the "Save your universe" claim
 // form, which upgrades the guest account in place (same _id, so the universe
 // they've been playing is simply kept). Mounted globally so it follows the
-// guest across the dashboard and into gameplay.
+// guest across the main menu and into gameplay.
 import { useState, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 import { claimAccount } from "../api/authApi";

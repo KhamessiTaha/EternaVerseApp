@@ -120,10 +120,10 @@ export const UniverseEndPanel = ({ universe, onReturn }) => {
           <p className="font-serif text-[19px] leading-relaxed text-star-2 max-w-[520px] mb-3">
             {universe?.endReason || universe?.endCondition?.replace(/-/g, ' ') || 'It ended without a recorded cause.'}
           </p>
-          {/* Legacy echoes: an ended universe becomes an elegy - a findable site
-              - in the player's next one (backend utils/echoes.js). */}
+          {/* Legacy echoes: an ended universe is remembered: it may surface
+              as an elegy, a memory, in a later one (backend utils/echoes.js). */}
           <p className="font-serif italic text-[17px] leading-relaxed max-w-[520px]" style={{ color: echoHex('elegy') }}>
-            Its last light will reach your next universe. Go and find it.
+            The Warden will remember it.
           </p>
 
           {/* What ascended comes FIRST and by name. It's the only thing that was
@@ -146,7 +146,7 @@ export const UniverseEndPanel = ({ universe, onReturn }) => {
           )}
 
           <div className="mt-10 flex flex-wrap gap-3">
-            <Button onClick={onReturn}>Return to the dashboard</Button>
+            <Button onClick={onReturn}>Return to the main menu</Button>
             <Button variant="secondary" onClick={() => downloadDeathCard(universe)}>Save the death card</Button>
           </div>
         </div>

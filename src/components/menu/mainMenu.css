@@ -1,0 +1,159 @@
+/* src/components/menu/mainMenu.css
+ *
+ * The main menu, laid out on a fixed 1920x1080 stage that is scaled to fit
+ * the window (like a game's title screen), so it reads the same at any size.
+ * Ported from the approved prototype (docs/superpowers/specs/2026-12-31-one-
+ * world-prototype.html); colours are the theme's (game/ui/theme.js PALETTE).
+ * Plain CSS rather than Tailwind: every size here is in stage pixels.
+ */
+.mm-root {
+  position: fixed; inset: 0; overflow: hidden; background: #000; color: #EEE8DA;
+  font-family: "Barlow Semi Condensed", "Segoe UI", sans-serif;
+  --star: #EEE8DA; --star2: #ABA597; --star3: #736E64;
+  --hbeta: #8AAEFF; --halpha: #F2645E; --oiii: #72DBBB; --sodium: #F5BA4E; --curator: #C9B7FF;
+  --serif: "Spectral", Georgia, serif; --cond: "Barlow Semi Condensed", "Segoe UI", sans-serif;
+}
+.mm-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: #020206; }
+.mm-sky { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.mm-veil { position: absolute; inset: 0; pointer-events: none; transition: opacity 1s;
+  background: linear-gradient(90deg, rgba(2,2,6,.92) 0, rgba(2,2,6,.72) 560px, rgba(2,2,6,.18) 900px, rgba(2,2,6,0) 1200px); }
+.mm-root kbd { display: inline-block; min-width: 22px; padding: 0 6px; text-align: center; font: 500 13px/18px var(--cond);
+  border: 1px solid rgba(238,232,218,.45); border-bottom-width: 2px; border-radius: 4px; color: var(--star); margin: 0 4px; }
+
+/* ---- the title ---- */
+.mm-title { position: absolute; left: 140px; top: 150px; transform-origin: 0 0;
+  transition: transform .6s cubic-bezier(.2,.8,.2,1); animation: mm-titleIn 1.4s ease backwards; }
+.mm-title h1 { margin: 0; font: 300 92px/1 var(--serif); letter-spacing: -.005em; }
+.mm-band { position: relative; width: 470px; height: 9px; margin-top: 22px; }
+.mm-band .mm-cont { position: absolute; inset: 0; border-radius: 2px; transition: opacity 1s;
+  background: linear-gradient(90deg, #5a3fd8, #4f7dff 12%, #4fc7ff 27%, #6fe0b0 41%, #e7ea7a 56%, #ffb45a 71%, #ff5a4a 87%, #8a2230); }
+.mm-band i { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--c); box-shadow: 0 0 6px var(--c), 0 0 14px var(--c);
+  transform: scaleY(0); animation: mm-grow .9s cubic-bezier(.2,.7,.2,1) forwards; }
+.mm-band i.mm-dark { width: 5px; margin-left: -2px; top: 0; bottom: 0; background: #020206; box-shadow: none; }
+.mm-tagline { margin-top: 22px; font: italic 300 22px var(--serif); color: var(--star2); min-height: 30px; transition: opacity .6s; }
+.mm-deep .mm-title { transform: translateY(-84px) scale(.5); }
+.mm-deep .mm-tagline { opacity: 0; }
+@keyframes mm-grow { to { transform: scaleY(1); } }
+@keyframes mm-titleIn { from { opacity: 0; } }
+@keyframes mm-itemIn { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes mm-nudge { 0%, 100% { transform: translateX(12px); } 33% { transform: translateX(20px); } 66% { transform: translateX(6px); } }
+
+/* ---- the menu ---- */
+.mm-screen { position: absolute; left: 140px; top: 430px; width: 620px; transition: opacity .45s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+.mm-screen.mm-hidden { opacity: 0; transform: translateX(-24px); pointer-events: none; visibility: hidden; transition: opacity .45s ease, transform .45s, visibility 0s .45s; }
+.mm-item { position: relative; display: block; width: max-content; background: none; border: 0; padding: 9px 0 9px 26px; margin: 0;
+  font: 400 34px/1.15 var(--serif); color: var(--star2); text-align: left; cursor: pointer; outline: none;
+  transition: color .25s, transform .3s cubic-bezier(.2,.8,.2,1); }
+.mm-item .mm-sub { display: block; font: 400 16px/1.3 var(--cond); color: var(--star3); margin-top: 3px; max-height: 0; overflow: hidden; opacity: 0;
+  transition: max-height .35s ease, opacity .3s ease; }
+.mm-item::before { content: ""; position: absolute; left: 0; top: 14px; height: 30px; width: 2px; background: var(--c, var(--star));
+  box-shadow: 0 0 8px var(--c, var(--star)), 0 0 18px var(--c, var(--star)); transform: scaleY(0); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.mm-item.mm-primary { font-size: 40px; }
+.mm-item.mm-primary .mm-sub, .mm-item.mm-sel .mm-sub { max-height: 30px; opacity: 1; }
+.mm-item.mm-sel { color: var(--star); transform: translateX(12px); }
+.mm-item.mm-sel::before { transform: scaleY(1); }
+.mm-item:focus-visible { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; text-decoration-color: rgba(238,232,218,.35); }
+.mm-item.mm-off { color: var(--star3); cursor: default; }
+.mm-item.mm-off.mm-sel { color: var(--star2); }
+.mm-item.mm-off::before { width: 5px; background: #020206; box-shadow: 0 0 0 1px rgba(238,232,218,.22); }
+.mm-item.mm-off .mm-sub { font: italic 400 17px/1.3 var(--serif); }
+.mm-item.mm-nudge { animation: mm-nudge .28s ease; }
+.mm-gap { height: 18px; }
+.mm-enter .mm-item { animation: mm-itemIn .7s cubic-bezier(.2,.8,.2,1) backwards; }
+
+/* ---- screens ---- */
+.mm-panel { top: 236px; }
+.mm-panel.mm-wide { width: 1100px; }
+.mm-panel h2 { margin: 0; font: 300 58px/1.05 var(--serif); }
+.mm-kicker { font: 500 15px var(--cond); color: var(--c, var(--star2)); display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.mm-kicker::before { content: ""; width: 2px; height: 16px; background: var(--c, var(--star2)); box-shadow: 0 0 8px var(--c, var(--star2)); }
+.mm-lede { font: italic 300 21px/1.45 var(--serif); color: var(--star2); margin: 8px 0 0; max-width: 32em; }
+.mm-age { font: 300 74px/1 var(--serif); margin-top: 26px; }
+.mm-age small { font: 400 23px var(--serif); color: var(--star2); margin-left: 10px; }
+.mm-rows { margin-top: 26px; width: 520px; }
+.mm-row { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 8px 0; font: 400 18px var(--cond); color: var(--star2);
+  border-bottom: 1px solid rgba(238,232,218,.06); }
+.mm-row b { color: var(--star); font-weight: 500; text-align: right; }
+.mm-row b.mm-halpha { color: var(--halpha); }
+.mm-row button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: flex; justify-content: space-between; width: 100%; outline: none; }
+.mm-row button:hover, .mm-row button:focus-visible { color: var(--star); }
+.mm-acts { display: flex; align-items: center; gap: 28px; margin-top: 34px; }
+.mm-btn { font: 500 19px var(--cond); padding: 10px 26px; border-radius: 6px; cursor: pointer; border: 1px solid var(--star); background: var(--star); color: #05060b; outline: none; }
+.mm-btn:focus-visible, .mm-btn:hover { box-shadow: 0 0 0 2px #020206, 0 0 0 3px var(--star); }
+.mm-btn:disabled { opacity: .5; cursor: default; }
+.mm-link { font: 500 18px var(--cond); color: var(--star2); background: none; border: 0; cursor: pointer; padding: 6px 0; outline: none; }
+.mm-link:hover, .mm-link:focus-visible { color: var(--star); }
+.mm-link.mm-danger:hover, .mm-link.mm-danger:focus-visible { color: var(--halpha); }
+.mm-link:focus-visible { text-decoration: underline; text-underline-offset: 6px; }
+.mm-record { margin-top: 24px; width: 560px; }
+.mm-record p { margin: 0 0 10px; font: 300 20px/1.45 var(--serif); color: var(--star2); }
+.mm-memory { margin-top: 18px; width: 100%; }
+.mm-memory .mm-m { padding: 10px 0; border-bottom: 1px solid rgba(238,232,218,.06); }
+.mm-memory .mm-n { font: 400 21px var(--serif); }
+.mm-memory .mm-d { font: italic 300 17px var(--serif); color: var(--star2); margin-top: 2px; }
+.mm-rank { font: 300 40px var(--serif); }
+.mm-rank-sub { font: 400 17px var(--cond); color: var(--star3); margin-top: 4px; }
+.mm-bars { margin-top: 20px; width: 520px; }
+.mm-bar { margin-top: 12px; }
+.mm-bar .mm-l { display: flex; justify-content: space-between; font: 400 17px var(--cond); color: var(--star2); }
+.mm-bar .mm-t { height: 3px; background: rgba(238,232,218,.08); margin-top: 6px; }
+.mm-bar .mm-f { height: 3px; box-shadow: 0 0 8px currentColor; transition: width .6s ease; }
+.mm-cols { display: flex; gap: 70px; margin-top: 28px; }
+.mm-confirm { margin-top: 26px; padding-left: 18px; border-left: 2px solid var(--c, var(--halpha)); max-width: 560px; }
+.mm-confirm p { margin: 0 0 16px; font: 300 20px/1.45 var(--serif); color: var(--star2); }
+.mm-confirm b, .mm-record b { font-weight: 400; color: var(--star); }
+
+/* ---- the begin screen's form ---- */
+.mm-field { margin-top: 26px; width: 520px; }
+.mm-field label, .mm-field legend { display: block; font: 400 16px var(--cond); color: var(--star2); margin-bottom: 8px; padding: 0; }
+.mm-input { width: 100%; background: rgba(238,232,218,.04); border: 0; border-bottom: 1px solid rgba(238,232,218,.3); color: var(--star);
+  font: 300 34px var(--serif); padding: 6px 2px; outline: none; border-radius: 0; }
+.mm-input:focus { border-bottom-color: var(--sodium); background: rgba(238,232,218,.07); }
+.mm-input.mm-code { font: 500 24px var(--cond); }
+.mm-choices { display: flex; flex-direction: column; border: 0; margin: 0; padding: 0; }
+.mm-choice { display: flex; align-items: baseline; gap: 14px; text-align: left; background: none; border: 0; border-left: 2px solid transparent;
+  padding: 7px 0 7px 14px; cursor: pointer; color: var(--star2); font: 400 22px var(--serif); outline: none; }
+.mm-choice small { font: 400 16px var(--cond); color: var(--star3); }
+.mm-choice:hover, .mm-choice:focus-visible { color: var(--star); }
+.mm-choice[aria-checked="true"] { color: var(--star); border-left-color: var(--c); }
+.mm-error { margin-top: 10px; font: 400 17px var(--cond); color: var(--halpha); }
+
+/* ---- hold to confirm ---- */
+.mm-hold { position: relative; overflow: hidden; font: 500 19px var(--cond); padding: 11px 26px; border-radius: 6px; cursor: pointer; outline: none;
+  border: 1px solid var(--c, var(--halpha)); background: transparent; color: var(--star); user-select: none; touch-action: none; }
+.mm-hold .mm-fill { position: absolute; inset: 0; background: var(--c, var(--halpha)); transform-origin: 0 50%; opacity: .4; }
+.mm-hold span { position: relative; }
+.mm-hold:focus-visible, .mm-hold:hover { box-shadow: 0 0 0 2px #020206, 0 0 0 3px var(--c, var(--halpha)); }
+
+/* ---- the Curator over the sky ---- */
+.mm-eyehit { position: absolute; left: 1180px; top: 305px; width: 300px; height: 300px; border-radius: 50%; cursor: pointer; background: none; border: 0; padding: 0; }
+.mm-cursay { position: absolute; left: 1330px; top: 688px; width: 640px; transform: translateX(-50%); text-align: center; pointer-events: none;
+  font: italic 300 27px/1.4 var(--serif); color: var(--star); transition: opacity .7s; min-height: 40px; text-wrap: balance;
+  text-shadow: 0 0 18px #020206, 0 0 8px #020206, 0 0 3px #020206; }
+.mm-label { position: absolute; pointer-events: none; text-align: center; transition: opacity .6s; transform: translate(-50%, 0); }
+.mm-label-n { font: 300 28px var(--serif); }
+.mm-label-d { font: 400 15px var(--cond); color: var(--star2); margin-top: 2px; }
+.mm-label::before { content: ""; position: absolute; left: 50%; top: -70px; width: 1px; height: 58px; background: linear-gradient(180deg, transparent, rgba(238,232,218,.5)); }
+
+/* ---- corners ---- */
+.mm-who { position: absolute; left: 140px; bottom: 54px; font: 400 16px var(--cond); color: var(--star3); }
+.mm-who b { color: var(--star2); font-weight: 500; }
+.mm-ver { position: absolute; right: 64px; bottom: 54px; font: 400 16px var(--cond); color: var(--star3); text-align: right; }
+.mm-hints { position: absolute; left: 50%; bottom: 54px; transform: translateX(-50%); font: 400 15px var(--cond); color: var(--star3); white-space: nowrap; }
+
+/* The end card, over the whole menu (it lays itself out at full size). */
+.mm-overlay { position: absolute; inset: 0; z-index: 70; }
+
+/* ---- transitions ---- */
+.mm-fade { position: absolute; inset: 0; background: #020206; opacity: 0; pointer-events: none; z-index: 50; }
+.mm-fade.mm-white { background: #f4f1ff; }
+.mm-say { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; text-align: center; align-items: center; justify-content: center;
+  z-index: 60; pointer-events: none; transition: opacity .8s; font: italic 300 30px var(--serif); color: var(--star2); }
+.mm-say small { font: 400 22px var(--cond); font-style: normal; color: var(--star3); }
+.mm-loading { position: absolute; left: 140px; top: 430px; font: italic 300 24px var(--serif); color: var(--star3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-title, .mm-enter .mm-item { animation: none; }
+  .mm-band i { animation: none; transform: scaleY(1); }
+  .mm-item, .mm-screen, .mm-title, .mm-item::before { transition: none; }
+}

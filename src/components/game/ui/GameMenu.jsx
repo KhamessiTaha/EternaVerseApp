@@ -67,7 +67,7 @@ export const GameMenu = ({ isOpen, onClose, onOpenPanel, universe, universeName,
             <Button variant="primary" onClick={onClose}>Resume</Button>
             <Button onClick={() => choose('settings')}>Settings</Button>
             <Button variant="quiet" onClick={() => choose('replay-tutorial')}>Replay the tutorial</Button>
-            <Button variant="quiet" onClick={() => navigate('/dashboard')}>Leave for the dashboard</Button>
+            <Button variant="quiet" onClick={() => navigate('/menu')}>Main menu</Button>
           </div>
           <div className="font-cond text-[13px] text-star-3 tabular-nums mt-5">
             EternaVerse {APP_VERSION}{desktop ? `, desktop ${desktop}` : ''}

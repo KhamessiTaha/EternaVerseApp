@@ -8,8 +8,8 @@
 // permanent in a specific place.
 //
 // They are also the answer to "the universe dies and everything goes with it".
-// A chronicle is a RECORD of what happened; an artifact is a THING you made,
-// and it's named in every universe you play afterwards.
+// A chronicle is a RECORD of what happened; an artifact is a THING you made.
+// It ends with its universe, but the Warden remembers what you built.
 //
 // Mirrored by the backend's utils/artifacts.js, which is authoritative on
 // cost and placement. This copy drives display and the affordability preview.

@@ -1,4 +1,4 @@
-import { useParams, useLocation } from "react-router-dom";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import PhaserGame from "../components/PhaserGame";
 import { dlog } from "../devLog";
@@ -38,6 +38,7 @@ const echoFields = (data) => ({
 
 const GameplayPage = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
   const fromBigBang = location.state?.fromBigBang;
@@ -351,8 +352,8 @@ const GameplayPage = () => {
           <div className="text-halpha text-[18px] font-cond mb-6">{error}</div>
           <div className="flex justify-center gap-3">
             <Button onClick={() => window.location.reload()}>Try again</Button>
-            <Button variant="secondary" onClick={() => window.location.href = '/dashboard'}>
-              Return to the dashboard
+            <Button variant="secondary" onClick={() => navigate('/menu')}>
+              Return to the main menu
             </Button>
           </div>
         </div>
@@ -399,7 +400,7 @@ const GameplayPage = () => {
     return (
       <UniverseEndPanel
         universe={universe}
-        onReturn={() => { window.location.href = '/dashboard'; }}
+        onReturn={() => navigate('/menu')}
       />
     );
   }

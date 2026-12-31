@@ -40,18 +40,18 @@ export const getUniverse = async (universeId) => {
   }
 };
 
-// Get all universes
-export const getUserUniverses = async () => {
-  try {
-    const res = await axios.get(API_URL, getAuthHeaders());
-    return res.data.universes || [];
-  } catch (error) {
-    console.error(
-      "Error fetching universes:",
-      error.response?.data || error.message
-    );
-    throw error;
-  }
+// The main menu's one call: the account's universe (a light summary, or null)
+// and the universes the Warden remembers.
+export const getCurrentUniverse = async () => {
+  const res = await axios.get(`${API_URL}/current`, getAuthHeaders());
+  return { universe: res.data.universe ?? null, fallen: res.data.fallen || [] };
+};
+
+// Let the universe go: it ends now. Returns the ended universe for its end
+// card. Safe to retry.
+export const giveUpUniverse = async (universeId) => {
+  const res = await axios.post(`${API_URL}/${universeId}/give-up`, {}, getAuthHeaders());
+  return res.data.universe;
 };
 
 // Delete universe by ID

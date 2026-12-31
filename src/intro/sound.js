@@ -4,7 +4,7 @@
 // glass notes as the light fans out, a shimmer, one bell per line as it
 // ignites (E4, A4, C#5, E5), an A major pad under the name, a breath of air
 // as the lines converge, and one low bell at the last light that rings on
-// into the dashboard. Times follow the intro's timeline, from the call.
+// into the main menu. Times follow the intro's timeline, from the call.
 import { T, EMISSION } from "./timeline.js";
 
 function impulse(ac, seconds, decay) {

@@ -1,7 +1,7 @@
 // src/components/ui/HangarPanel.jsx
 //
 // Account-wide ship loadout: pick a hull (unlocked via achievements) and an
-// accent color. Reusable from the Dashboard and in-game (PhaserGame, key
+// accent color. Reusable from the main menu and in-game (PhaserGame, key
 // H) - in-game, selecting a hull swaps the live sprite texture immediately
 // via onApply so the change is visible without leaving the universe.
 import { useEffect, useState } from 'react';

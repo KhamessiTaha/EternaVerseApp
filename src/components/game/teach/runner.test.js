@@ -118,3 +118,18 @@ test("all lit at creation never plays whole", () => {
   const st = createTeach(HIDDEN_IDS);
   assert.deepEqual(stepTeach(st, { now: 1e9, blocked: false, promptOpen: false, signals: [] }), []);
 });
+
+test("a line taught in an earlier universe lights silently when used again", () => {
+  const st = createTeach([], { taught: ["matter"] });
+  const actions = stepTeach(st, { now: 0, blocked: false, promptOpen: false, signals: [{ id: "matter", kind: "ready", from: "ship", line: "x" }] });
+  assert.deepEqual(actions, [{ type: "light", id: "matter" }]);
+  assert.equal(isLit(st, "matter"), true);
+  const pre = createTeach([], { taught: ["matter"] });
+  assert.deepEqual(stepTeach(pre, { now: 0, blocked: false, promptOpen: false, signals: [{ id: "matter", kind: "pending", from: "ship", line: "x" }] }),
+    [{ type: "light", id: "matter" }]);
+});
+
+test("whole is not said again in a later universe", () => {
+  assert.equal(createTeach([], { taught: HIDDEN_IDS }).wholeDone, true);
+  assert.equal(createTeach([], { taught: HIDDEN_IDS.slice(1) }).wholeDone, false);
+});

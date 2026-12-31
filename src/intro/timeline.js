@@ -18,7 +18,7 @@ export const T = {
   converge: [8.6, 9.45],   // the four lines close in on the centre
   last: [9.45, 10.2],      // they meet in one point of light, which goes out
   end: 10.2,
-  fade: 0.35,              // to black, then the dashboard
+  fade: 0.35,              // to black, then the main menu
 };
 
 // Rounded: 10.2 + 0.35 is 10.549999… in floating point.

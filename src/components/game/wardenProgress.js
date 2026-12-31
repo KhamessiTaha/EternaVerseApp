@@ -11,6 +11,7 @@ import * as directives from "./content/directives.js";
 import { MEMORIES } from "./content/memories.js";
 import { AUTHORED_SELVES } from "./content/revelations.js";
 import { INSIGHTS } from "./content/insights.js";
+import { scopedKey, currentUniverseId, setCurrentUniverse } from "./universeScope.js";
 
 // The Self belongs to the ACCOUNT, not the browser.
 //
@@ -88,16 +89,17 @@ const defaults = () => ({
   // did - and once you can read a spiral you can still read one in the next
   // cosmos. See world/classifyModel.js.
   classify: {},
-  // The Long Directive (content/directives.js): completed beat ids, in the
-  // order they were finished. Account-wide, because it is the WARDEN's arc -
-  // you shouldn't have to rediscover iron in every cosmos you're handed.
-  directives: [],
+  // The Long Directive is NOT here: it is this universe's arc and begins again
+  // with every universe (see "The Long Directive" below).
 });
 
 const hydrate = (s) => {
   const merged = { ...defaults(), ...s, affinity: { ...model.emptyAffinity(), ...(s.affinity || {}) } };
   // Migrate a pre-cycle save (no bandPointer): don't re-owe already-read memories.
   if (typeof s.bandPointer !== "number") merged.bandPointer = merged.memoriesRecovered.length;
+  // Before one world the Long Directive lived here, account-wide; it is per
+  // universe now, so an old copy (local, or echoed back by the server) is dropped.
+  delete merged.directives;
   return merged;
 };
 
@@ -204,9 +206,30 @@ export function resetClassifyRecord() {
 
 // --- The Long Directive ----------------------------------------------------
 
-/** Completed beat ids, account-wide. */
+// One world at a time: the arc belongs to the universe being played, so its
+// record lives under ev:directives:<universeId> (universeScope.js), on this
+// device, and is erased with the universe (menu/universeRecords.js). Beats
+// are derived from the universe, so another device re-earns them on sync.
+const DIRECTIVES_BASE = "ev:directives";
+
+function loadDirectives() {
+  if (!currentUniverseId()) return [];
+  try {
+    const list = JSON.parse(localStorage.getItem(scopedKey(DIRECTIVES_BASE)) || "[]");
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDirectives(list) {
+  if (!currentUniverseId()) return;
+  try { localStorage.setItem(scopedKey(DIRECTIVES_BASE), JSON.stringify(list)); } catch { /* ignore */ }
+}
+
+/** Completed beat ids in the current universe. */
 export function getDirectivesDone() {
-  return load().directives || [];
+  return loadDirectives();
 }
 
 /**
@@ -215,14 +238,16 @@ export function getDirectivesDone() {
  * Called on universe sync. Beats are DERIVED - each is a pure predicate over
  * the universe and The Self - so nothing has to be plumbed into reward paths,
  * and a beat can complete out of order without stalling the chain. Completion
- * is sticky: once earned it stays, even after the universe that earned it dies.
+ * is sticky for the life of this universe, and ends with it.
  *
  * Returns the beats newly finished by THIS sync, so the caller can announce
  * them once instead of every tick.
  */
 export function syncDirectives(universe) {
+  if (universe?._id) setCurrentUniverse(universe._id);
+  if (!currentUniverseId()) return [];
   const state = load();
-  const before = new Set(state.directives || []);
+  const before = new Set(loadDirectives());
 
   const satisfied = directives.satisfiedBy({
     universe,
@@ -234,16 +259,13 @@ export function syncDirectives(universe) {
 
   // Preserve authored order in storage so the panel reads as a chain.
   const merged = new Set([...before, ...earned]);
-  state.directives = directives.DIRECTIVE_IDS.filter((id) => merged.has(id));
-  save(state);
+  saveDirectives(directives.DIRECTIVE_IDS.filter((id) => merged.has(id)));
   return earned;
 }
 
 /** Reset the arc (dev/testing). */
 export function resetDirectives() {
-  const state = load();
-  state.directives = [];
-  save(state);
+  saveDirectives([]);
 }
 
 /** Certify every family at once (dev/testing). */

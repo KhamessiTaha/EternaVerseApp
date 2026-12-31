@@ -23,7 +23,7 @@ const Login = () => {
     try {
       const res = await axios.post(`${API_BASE}/auth/login`, { email, password });
       login(res.data, res.data.token);
-      navigate("/dashboard");
+      navigate("/menu");
     } catch (err) {
       setError(err.response?.data?.message || "Could not log in. Check your email and password, then try again.");
     } finally {

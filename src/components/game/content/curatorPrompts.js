@@ -59,7 +59,7 @@ export const CURATOR_PROMPTS = [
     mood: "curious",
     options: [
       { label: "A people", rapport: 0.12, mood: "fond",
-        reply: "A people. Of course. Carry them into the next one and you're no longer a warden — you're a myth they'll tell." },
+        reply: "A people. Of course. Lift them past the end of this one and you're no longer a warden — you're a myth they'll tell." },
       { label: "The data", rapport: 0.0, mood: "dry",
         reply: "The data. Cold, and useful, and exactly what I'd have said fourteen universes ago. It didn't help." },
       { label: "Nothing", rapport: 0.06, mood: "grief",

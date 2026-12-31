@@ -21,9 +21,8 @@ const NavHeader = () => {
   }, [navigate]);
 
   const navItems = [
-    // Desktop: "/" is the dashboard, so a Home tab would be a duplicate.
+    // Desktop: "/" leads to the main menu, so a Home tab would be a duplicate.
     ...(offline ? [] : [{ path: "/", label: "Home", showAlways: true }]),
-    { path: "/dashboard", label: "Dashboard", showWhenLoggedIn: true },
   ];
 
   const isActive = (path) => (path === "/" ? location.pathname === "/" : location.pathname.startsWith(path));
@@ -32,6 +31,9 @@ const NavHeader = () => {
     logout();
     navigate("/");
   };
+
+  // The main menu is the whole screen: it has its own account line and version.
+  if (location.pathname === "/menu") return null;
 
   const visibleItems = navItems.filter((item) => (item.showAlways || user) && (!item.showWhenLoggedIn || user));
 
