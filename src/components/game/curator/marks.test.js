@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { projectMark, nearestNotable } from "./marks.js";
+import { projectMark, nearestNotable, pickPlace } from "./marks.js";
 
 const view = { x: 100, y: 200, width: 800, height: 450 }; // zoom 2
 const rect = { left: 10, top: 20, width: 1600, height: 900 };
@@ -31,4 +31,15 @@ test("the nearest notable within reach wins", () => {
   assert.equal(nearestNotable(p, [far, near]), near);
   assert.equal(nearestNotable(p, [{ x: 121, y: 0 }, { x: 0, y: 200 }]), null);
   assert.equal(nearestNotable(p, []), null);
+});
+
+test("a place is the nearest Wonder on screen, else your people's world, else none", () => {
+  const ship = { on: true, x: 500, y: 500 };
+  const near = { on: true, x: 540, y: 500 }, far = { on: true, x: 900, y: 500 };
+  const offW = { on: false, ang: 0, dist: 10 };
+  const people = { on: true, x: 100, y: 100 };
+  assert.equal(pickPlace({ wonders: [far, offW, near], people, ship }), near);
+  assert.equal(pickPlace({ wonders: [offW], people, ship }), people);
+  assert.equal(pickPlace({ wonders: [], people: { on: false, ang: 1, dist: 3 }, ship }), null);
+  assert.equal(pickPlace({}), null);
 });

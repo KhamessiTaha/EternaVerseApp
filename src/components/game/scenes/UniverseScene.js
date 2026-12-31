@@ -263,8 +263,7 @@ export const UniverseSceneFactory = (props) => {
       });
       // Its own questions, every four to six minutes - never mid-fight, mid
       // situation or mid surge (narrator.js waits and tries again).
-      startPromptCadence(() => !!this.situationDirector?.active || !!this.surgeSystem?.getSurge()
-        || this.time.now - (this._lastHitAt ?? -1e9) < 10000);
+      startPromptCadence(() => this.isCuratorBusy());
 
       // Phaser fires 'shutdown' as an EVENT - a method merely named
       // shutdown() is never auto-called, so without this line none of the
@@ -564,6 +563,15 @@ export const UniverseSceneFactory = (props) => {
       // Opening the map pauses the game, so this is for the rare unpaused
       // case (a minigame); setFullMapOpen sends the data the moment it opens.
       if (this.fullMapOpen) this.renderFullMap();
+    }
+
+    /**
+     * A situation, a surge, or a hit in the last 10 s: the Curator's questions
+     * wait, and so do teaching moments (HUD.getData's curatorBusy).
+     */
+    isCuratorBusy() {
+      return !!this.situationDirector?.active || !!this.surgeSystem?.getSurge()
+        || this.time.now - (this._lastHitAt ?? -1e9) < 10000;
     }
 
     /** Called from React when the full map opens or closes. */

@@ -12,7 +12,7 @@ import { MOODS, resolveMood } from "./moods.js";
 
 const PAUSES = { p: 500, pp: 950 };
 const ACTS = new Set(["roll", "startle", "laugh", "flinch", "dizzy", "sweep", "tears", "squeeze"]);
-const POINTS = new Set(["people", "civ", "situation", "comet", "event", "ship", "hover"]);
+const POINTS = new Set(["people", "civ", "situation", "comet", "event", "ship", "hover", "place"]);
 const ALIASES = new Set(["warm", "grim"]);
 const TOKEN = /\{(\w+)(?::(\w+))?\}/g;
 

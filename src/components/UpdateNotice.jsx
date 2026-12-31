@@ -60,7 +60,9 @@ export const UpdateNotice = () => {
   if (!update || dismissed === update.version) return null;
 
   return (
-    <div role="status" className="fixed top-20 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-4 font-cond text-[15px] bg-ground border-l-2 border-sodium pl-4 pr-3 py-2.5">
+    // In the header band's empty middle: below it is the game's top-centre
+    // HUD column (the spectrum of what you know), which it must never cover.
+    <div role="status" className="fixed top-2.5 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-4 font-cond text-[15px] bg-ground border-l-2 border-sodium pl-4 pr-3 py-2.5">
       <span className="text-star">
         <span className="text-sodium">EternaVerse {versionLabel(update.version)}</span>
         {update.kind === 'desktop' ? ' is out for desktop' : ' is out'}

@@ -30,3 +30,16 @@ export function nearestNotable(pointer, notables, maxPx = 120) {
   }
   return best;
 }
+
+/**
+ * A notable place to beam at: the found Wonder on screen nearest the ship,
+ * else your people's world if it's on screen, else null.
+ */
+export function pickPlace({ wonders, people, ship } = {}) {
+  const on = (wonders || []).filter((w) => w?.on);
+  if (on.length) {
+    if (!ship?.on) return on[0];
+    return on.reduce((a, b) => (Math.hypot(b.x - ship.x, b.y - ship.y) < Math.hypot(a.x - ship.x, a.y - ship.y) ? b : a));
+  }
+  return people?.on ? people : null;
+}

@@ -4,6 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseLine } from "./script.js";
 
+test("the Curator can point at a place", () => {
+  assert.deepEqual(parseLine("{point:place}Here.").lead.points, ["place"]);
+});
+
 test("plain text is one character per step", () => {
   const r = parseLine("Hi.");
   assert.equal(r.plain, "Hi.");

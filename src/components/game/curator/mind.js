@@ -211,6 +211,7 @@ const REACTIONS = {
   siege:     { mood: "warning", holdMs: 5000, point: "people", lineChance: 0 },
   lost:      { mood: "grief", holdMs: 8000, line: (w) => (w?.answers?.["people-or-numbers"] === 0 ? REACT_LINES.lostRemember : undefined), lineChance: 1, force: true },
   dusk:      { mood: "wistful", holdMs: 6000, line: (w) => remembered(w, "afraid-of-dark") ?? REACT_LINES.dusk, lineChance: 1, force: true },
+  learned:   { mood: "delighted", holdMs: 3500, lineChance: 0 },
   reset:     { mood: "surprised", act: "startle", holdMs: 1500, line: (w) => remembered(w, "remember-me"), lineChance: 1 },
 };
 export const REACTION_KINDS = Object.keys(REACTIONS);

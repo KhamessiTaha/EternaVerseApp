@@ -129,7 +129,15 @@ function BrightSky() {
   );
 }
 
-const Hud = ({ hudData }) => {
+// The spectrum as a returning warden sees it just after Matter became known.
+const teachFixture = (card) => ({
+  lit: new Set(['map', 'peoples', 'codex', 'chronicle', 'hangar', 'objectives', 'matter']),
+  pending: new Set(['crafting']), igniting: null, card, thread: null, fresh: new Set(['matter']),
+  pulse: null, whole: false, reduced: false, count: 7,
+  registerSlot: noop, registerBand: noop, onLineClick: noop, onThreadDone: noop, panelOpened: noop,
+});
+
+const Hud = ({ hudData, teach }) => {
   useCuratorLine();
   return (
     <div className="absolute inset-0">
@@ -142,13 +150,15 @@ const Hud = ({ hudData }) => {
         genesisActive={false}
         onGenesisComplete={noop}
         onMapToggle={noop}
+        teach={teach}
       />
     </div>
   );
 };
 
 const VIEWS = {
-  hud: () => <Hud hudData={fx.hudData} />,
+  hud: () => <Hud hudData={fx.hudData} teach={teachFixture(null)} />,
+  'hud-learned': () => <Hud hudData={fx.hudData} teach={teachFixture({ id: 'matter', out: false })} />,
   'hud-busy': () => <Hud hudData={fx.busyHudData} />,
   // A seasoned player's menu: most systems opened, two still new (as in the mockup).
   pause: () => {

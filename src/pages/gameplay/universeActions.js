@@ -10,6 +10,7 @@ import { materialById } from "../../components/game/world/materials";
 import { artifactById } from "../../components/game/content/artifacts";
 import { playSfx } from "../../components/game/audio";
 import { narrate, narrateOnce, pick, CURATOR } from "../../components/game/narrator";
+import { emitTeach } from "../../components/game/teach/teachEvents";
 
 export function universeActions({ id, setUniverse, toast, announceAchievements }) {
   // Purchase a ship upgrade. No optimistic update: the server owns cost and
@@ -168,6 +169,7 @@ export function universeActions({ id, setUniverse, toast, announceAchievements }
       setUniverse((prev) => (prev ? { ...prev, materials: data.materials } : prev));
       toast(`+${data.amount} ${mat?.label || data.id}`, 'success', 5000);
       narrateOnce(`material-first:${data.id}`, `${mat?.tell || ''}`, 'awe');
+      emitTeach('harvest', { source });
     } else if (data.empty) {
       toast(data.reason, 'info', 7000);
     }

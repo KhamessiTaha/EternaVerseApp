@@ -8,6 +8,7 @@ import { narrate, narrateOnce } from "../../components/game/narrator";
 import { recordAscension, recordAxis } from "../../components/game/wardenProgress";
 import { MASTERY_ASCENSION, neglectDelta } from "../../components/game/self/selfModel";
 import { ANAMNESIS_LINE } from "../../components/game/content/revelations";
+import { emitTeach } from "../../components/game/teach/teachEvents";
 
 export function useSelf({ universe }) {
   // The Chosen Species climax: when the people you shepherded reach Type III,
@@ -57,6 +58,7 @@ export function useSelf({ universe }) {
       const warden = recordAscension();
       applySelfResult(recordAxis('mastery', MASTERY_ASCENSION));
       setLegacy({ ...fresh, legacyNumber: records.length, warden });
+      emitTeach('self', { why: 'ascension' });
     }
   }, [universe]);
 

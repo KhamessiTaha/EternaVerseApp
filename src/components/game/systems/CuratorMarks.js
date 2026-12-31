@@ -6,7 +6,8 @@
 // the comet, and whatever the pointer is near, and its beam can reach them.
 // It never points across scales: your people's mark is the next structure to
 // dive into, or nothing if you have to rise first (WaypointSystem.locateCiv).
-import { projectMark, nearestNotable } from "../curator/marks.js";
+import { projectMark, nearestNotable, pickPlace } from "../curator/marks.js";
+import { isWonderClass } from "../world/wonders.js";
 import { civDesignation } from "../utils";
 
 export class CuratorMarks {
@@ -72,7 +73,23 @@ export class CuratorMarks {
     const evMark = eventM ? at(eventM) : null;
     const event = evMark ? { ...evMark, kind: eventM.kind } : null;
 
-    return { ship, people, civ, situation, comet, event, hover: this._hover(s, at, rect, { beacons, comet, event }) };
+    // A notable place for a beacon: a found Wonder on screen, else your people's world.
+    const wonders = s.world?.scale === "galactic" ? this._wonders(s).map((w) => at(w)).filter(Boolean) : [];
+    const place = pickPlace({ wonders, people, ship });
+
+    return { ship, people, civ, situation, comet, event, place, hover: this._hover(s, at, rect, { beacons, comet, event }) };
+  }
+
+  // Found Wonders' world positions (the full map lists them the same way).
+  _wonders(s) {
+    const discoveries = s.universe?.discoveries || [];
+    if (this._wonderLen !== discoveries.length) {
+      this._wonderLen = discoveries.length;
+      this._wonderPts = discoveries
+        .filter((d) => (d.category === "wonder" || isWonderClass(d.objectClass)) && d.location)
+        .map((d) => ({ x: d.location.x ?? 0, y: d.location.y ?? 0 }));
+    }
+    return this._wonderPts;
   }
 
   // Whatever the pointer is near, for "What's that?".

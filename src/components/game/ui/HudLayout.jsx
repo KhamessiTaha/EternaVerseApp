@@ -24,9 +24,12 @@ import { LifeCometOverlay } from './LifeCometOverlay';
 import { DailySurveyCard } from './DailySurveyCard';
 import { NarratorOverlay } from './NarratorOverlay';
 import { GenesisDirective } from './GenesisDirective';
+import { SystemsSpectrum } from './SystemsSpectrum';
+import { TeachCard } from './TeachCard';
+import { TeachThread } from './TeachThread';
 
 export const HudLayout = ({
-  universe, hudData, minimapData, stats, daily, genesisActive, onGenesisComplete, onMapToggle, onOpenLog,
+  universe, hudData, minimapData, stats, daily, genesisActive, onGenesisComplete, onMapToggle, onOpenLog, teach,
 }) => (
   <div className="hud-text contents">
     {/* Currency, primary instrument, and the main-goal tracker - top left.
@@ -57,7 +60,7 @@ export const HudLayout = ({
         <Console universe={universe} stats={stats} />
       </div>
       <div className="pointer-events-auto shrink-0 mt-auto">
-        <ControlsHint />
+        <ControlsHint teach={teach} />
       </div>
     </div>
 
@@ -77,9 +80,14 @@ export const HudLayout = ({
         and both outrank the scanning streak. */}
     <div className="hud-shade" style={{ left: '50%', top: -90, width: 760, height: 400, transform: 'translateX(-50%)' }} />
     <div className="pointer-events-none absolute top-7 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-3">
+      {/* What you know (teaching the hidden systems), and the card for a
+          system that just became known. Optional: /dev/ui-sheet may omit it. */}
+      {teach && <SystemsSpectrum teach={teach} />}
+      {teach && <TeachCard teach={teach} />}
       <SituationBanner situation={hudData?.situation} />
       <SurgeAlarmOverlay surge={hudData?.surge} />
       <SurveyStreakOverlay survey={hudData?.survey} />
     </div>
+    {teach?.thread && <TeachThread thread={teach.thread} onDone={teach.onThreadDone} />}
   </div>
 );

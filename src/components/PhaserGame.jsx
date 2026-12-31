@@ -39,6 +39,8 @@ import { useGenesis } from "./game/ui/useGenesis";
 import { CivilizationLocatorPanel } from "./game/ui/CivilizationLocatorPanel";
 import { narrate, narrateOnce, pick, CURATOR, setNarratorPaused, openAskMenu, setCuratorChatter } from "./game/narrator";
 import { resetTutorial } from "./game/tutorialGate";
+import { resetTaught } from "./game/teach/knownStore";
+import { useTeaching } from "./game/ui/useTeaching";
 import { resetBests } from "./game/bestScores";
 import { resetClassifyRecord, certifyAllClassify, syncDirectives, resetDirectives } from "./game/wardenProgress";
 import { directiveById } from "./game/content/directives";
@@ -182,6 +184,46 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   // their first lead, so the hunt picks up where the induction stops.
   // RumourSystem holds the usual Wonder-found lead back during the arc.
   const genesis = useGenesis();
+
+  // Open a panel by its MENU_GROUPS id (ui/pauseCopy.js): the pause menu and
+  // the spectrum's lit lines share this.
+  const openPanel = (id) => {
+    const open = {
+      missions: setIsMissionsOpen,
+      codex: setIsCodexOpen,
+      self: setIsSelfOpen,
+      materials: setIsMaterialsOpen,
+      outfitting: setIsOutfittingOpen,
+      hangar: setIsHangarOpen,
+      chronicle: setIsChronicleOpen,
+      achievements: setIsAchievementsOpen,
+      map: setIsFullMapOpen,
+      locator: setIsLocatorOpen,
+      transmissions: setIsCuratorLogOpen,
+      settings: setIsSettingsOpen,
+      'replay-tutorial': () => {
+        resetTutorial();
+        resetTaught();
+        showHint('Tutorial re-enabled. Start a new universe to replay the guided opening.', 'info', 7000);
+      },
+    }[id];
+    open?.(true);
+  };
+
+  // Teaching the hidden systems: the spectrum of what you know, and the
+  // Curator's moment when a dark line becomes known (ui/useTeaching.js).
+  const teach = useTeaching({ universe, hudData, genesisActive: genesis.active, onOpenPanel: openPanel });
+  const { panelOpened } = teach;
+  useEffect(() => {
+    const open = {
+      map: isFullMapOpen, codex: isCodexOpen, chronicle: isChronicleOpen, locator: isLocatorOpen,
+      materials: isMaterialsOpen, outfitting: isOutfittingOpen, hangar: isHangarOpen,
+      missions: isMissionsOpen, self: isSelfOpen,
+    };
+    for (const [id, isOpen] of Object.entries(open)) if (isOpen) panelOpened(id);
+  }, [panelOpened, isFullMapOpen, isCodexOpen, isChronicleOpen, isLocatorOpen, isMaterialsOpen, isOutfittingOpen,
+    isHangarOpen, isMissionsOpen, isSelfOpen]);
+
   const handleGenesisComplete = () => {
     setTimeout(() => sceneRef.current?.grantRumour?.('genesis'), 2500);
   };
@@ -511,6 +553,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
         onGenesisComplete={handleGenesisComplete}
         onMapToggle={handleMapToggle}
         onOpenLog={() => setIsCuratorLogOpen(true)}
+        teach={teach}
       />
 
       {/* Full Map Overlay */}
@@ -672,27 +715,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
         onClose={() => setIsMenuOpen(false)}
         universe={universe}
         genesisActive={genesis.active}
-        onOpenPanel={(id) => {
-          const open = {
-            missions: setIsMissionsOpen,
-            codex: setIsCodexOpen,
-            self: setIsSelfOpen,
-            materials: setIsMaterialsOpen,
-            outfitting: setIsOutfittingOpen,
-            hangar: setIsHangarOpen,
-            chronicle: setIsChronicleOpen,
-            achievements: setIsAchievementsOpen,
-            map: setIsFullMapOpen,
-            locator: setIsLocatorOpen,
-            transmissions: setIsCuratorLogOpen,
-            settings: setIsSettingsOpen,
-            'replay-tutorial': () => {
-              resetTutorial();
-              showHint('Tutorial re-enabled. Start a new universe to replay the guided opening.', 'info', 7000);
-            },
-          }[id];
-          open?.(true);
-        }}
+        onOpenPanel={openPanel}
       />
       <CivilizationLocatorPanel
         isOpen={isLocatorOpen}

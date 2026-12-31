@@ -4,6 +4,7 @@ import { formatTrend } from './statusHelpers';
 import { StatLine, StatusPill, SectionTitle, Key, SpectrumMeter, Segments } from './primitives';
 import { getSettings, onSettingsChange } from '../settings';
 import { visibleControls } from '../firstSession';
+import { hintRows } from '../teach/hintRows.js';
 import { useGenesis } from './useGenesis';
 import { stabilityWord } from './theme';
 import { eraLine, ageParts, travelLine, countWords } from './hudCopy';
@@ -184,7 +185,7 @@ const MOVE_LAYOUTS = {
 // Only the WORLD interaction keys live here - every panel hotkey is taught
 // by the ESC menu (each entry shows its key), so duplicating them in the
 // corner was clutter.
-export const ControlsHint = () => {
+export const ControlsHint = ({ teach } = {}) => {
   const [input, setInput] = useState(() => {
     const s = getSettings();
     return { layout: s.keyboardLayout, flightModel: s.flightModel };
@@ -202,6 +203,14 @@ export const ControlsHint = () => {
   const genesis = useGenesis();
   const [showAll, setShowAll] = useState(false);
   const learned = visibleControls(genesis);
+  // With the spectrum (teaching the hidden systems), I, U and J join once
+  // their systems are known, marked with a dot until that panel is opened.
+  const taught = teach ? hintRows(teach) : null;
+  const taughtRow = (id, key, fallback) => {
+    if (!taught) return fallback ? [id, key, fallback, null] : null;
+    const r = taught[id];
+    return r ? [id, key, r.label, r.dot] : null;
+  };
   const rows = [
     ['move', moveKeys, 'Move'],
     ['resolve', 'F', 'Resolve an anomaly'],
@@ -210,20 +219,31 @@ export const ControlsHint = () => {
     ['scan', 'V', 'Scan an object'],
     ['sweep', 'E', 'Deep sweep'],
     ['contact', 'G', 'First contact'],
-    ['materials', 'I', 'Materials'],
-    ['crafting', 'U', 'Crafting'],
+    taughtRow('materials', 'I', 'Materials'),
+    taughtRow('crafting', 'U', 'Crafting'),
+    taughtRow('self', 'J', null),
     ['ability', 'Space', 'Ability'],
     ['boost', 'Shift', 'Boost'],
     ['curator', 'T', 'Talk to the Curator'],
     ['menu', 'Esc', 'Menu'],
-  ];
-  const shown = learned && !showAll ? rows.filter(([id]) => learned.has(id)) : rows;
+  ].filter(Boolean);
+  // A freshly taught key always shows, even mid-induction.
+  const shown = learned && !showAll ? rows.filter(([id, , , dot]) => learned.has(id) || dot) : rows;
   const hidden = rows.length - shown.length;
 
   return (
     <div className="font-cond text-[14px] text-star-2 text-right leading-[1.9] pointer-events-auto select-none">
-      {shown.map(([id, key, label]) => (
-        <div key={id}>{label}<Key>{key}</Key></div>
+      {shown.map(([id, key, label, dot]) => (
+        <div key={id} className={dot ? 'text-star' : undefined}>
+          {dot && (
+            <span
+              className="inline-block w-[7px] h-[7px] rounded-full mr-2 align-[1px]"
+              style={{ background: dot, boxShadow: `0 0 8px ${dot}` }}
+              aria-hidden="true"
+            />
+          )}
+          {label}<Key>{key}</Key>
+        </div>
       ))}
       {learned && (hidden > 0 || showAll) && (
         <button

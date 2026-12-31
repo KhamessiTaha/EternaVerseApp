@@ -242,7 +242,7 @@ export class CosmicEventSystem {
     }
 
     e.label.setText(
-      `Dying star\n${remaining}s left${e.captured ? ", data taken" : ", approach to scan"}`
+      `Dying star\n${remaining}s left${e.captured ? ", matter taken" : ", fly close to harvest"}`
     );
 
     if (!e.captured && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 280) {

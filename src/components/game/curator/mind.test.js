@@ -172,3 +172,11 @@ test("every prompt's options use real moods", () => {
     for (const o of p.options) assert.equal(resolveMood(o.mood), o.mood, `${p.id}: ${o.label}`);
   }
 });
+
+test("learning a hidden system delights it, silently", () => {
+  const r = reaction("learned");
+  assert.equal(r.mood, "delighted");
+  assert.equal(r.holdMs, 3500);
+  assert.equal(r.line, undefined);
+  assert.equal(r.act, undefined);
+});

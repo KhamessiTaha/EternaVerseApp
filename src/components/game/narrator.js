@@ -201,8 +201,13 @@ function pump() {
  * text may carry stage directions ({mood}, {p}, {act:...}, {point:...}, see
  * curator/script.js); listeners get the plain `text` and the raw `script`.
  */
-export function narrate(text, mood) {
+export function narrate(text, mood, { muse = false } = {}) {
   if (queue.length >= 3) queue.shift();
+  queue.push(makeLine(text, mood, muse));
+  pump();
+}
+
+function makeLine(text, mood, muse = false) {
   const parsed = parseLine(text);
   // Explicit mood wins, then the line's own first mood; otherwise infer, and
   // let rapport tint the baseline.
@@ -210,8 +215,31 @@ export function narrate(text, mood) {
   // Generous pace: the typewriter needs time to finish, then a read buffer.
   // ~6.5s floor plus per-character time, capped at 15s, plus the line's beats.
   const holdMs = Math.min(15000, 6500 + parsed.plain.length * 60) + parsed.pauseMs;
-  queue.push({ id: ++seq, text: parsed.plain, script: String(text), mood: m, at: Date.now(), holdMs });
+  // `muse` marks idle chatter: a teaching moment may cut it short.
+  return { id: ++seq, text: parsed.plain, script: String(text), mood: m, at: Date.now(), holdMs, muse };
+}
+
+/**
+ * Is the Curator saying (or about to say, or asking) something that matters?
+ * Musings don't count: a teaching moment talks over those.
+ */
+export function curatorChannelHeld() {
+  return !!currentPrompt || (!!current && !current.muse) || queue.some((q) => !q.muse);
+}
+
+/**
+ * A teaching moment's line. It waits for the Curator's own questions and the
+ * ask menu (returns false, says nothing), cuts a musing short, and ignores
+ * Talkative/Quiet: each moment happens once and is teaching, not chatter.
+ * `now` (the player asked, by clicking a dark line) cuts any line short.
+ */
+export function narrateTeaching(text, { now = false } = {}) {
+  if (currentPrompt) return false;
+  queue = queue.filter((q) => !q.muse);
+  if (current && (now || current.muse)) interrupt({ keepQueue: true });
+  queue.unshift(makeLine(text));
   pump();
+  return true;
 }
 
 /** Drop whatever is on screen or waiting (and any open question, silently). */
@@ -223,14 +251,14 @@ function interrupt({ keepQueue = false } = {}) {
 }
 
 /** Say this now: whatever was being said, or asked, gives way. */
-export function narrateNow(text, mood) {
+export function narrateNow(text, mood, opts) {
   if (currentPrompt) {
     clearPausable(promptTimer); promptTimer = null;
     currentPrompt = null;
     emitPrompt();
   }
   interrupt();
-  narrate(text, mood);
+  narrate(text, mood, opts);
 }
 
 /**
@@ -488,7 +516,12 @@ let tipBag = [];
  */
 export function muse({ now = false } = {}) {
   if (!now && chatter === "quiet") return;
-  const say = now ? narrateNow : narrate;
+  const say = (line) => (now ? narrateNow : narrate)(line, undefined, { muse: true });
+  // Asked, and something is still dark: half the time, a dark line's riddle.
+  if (now && darkLineHint && Math.random() < 0.5) {
+    const hint = darkLineHint();
+    if (hint) { narrateNow(hint); return; }
+  }
   if (now && Math.random() < 0.3) {
     if (askCurator(pickUnaskedPrompt(hasAskedPrompt))) return;
   }
@@ -501,6 +534,10 @@ export function muse({ now = false } = {}) {
   if (museBag.length === 0) museBag = [...MUSINGS].sort(() => Math.random() - 0.5);
   say(museBag.pop());
 }
+
+let darkLineHint = null; // () => script | null, set by the spectrum while any line is dark
+/** What "Tell me something" may answer with instead: a dark line's riddle. */
+export const setDarkLineHint = (fn) => { darkLineHint = fn || null; };
 
 // ---------------------------------------------------------------- the voice
 // Multi-line pools; call sites use pick(). Once-keys still vary per session.

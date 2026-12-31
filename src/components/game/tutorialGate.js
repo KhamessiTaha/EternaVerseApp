@@ -7,15 +7,18 @@
 // holding. A "Replay Tutorial" menu action resets it.
 const base = "eterna:tutorial";
 
-function userKey() {
+/** `base` keyed to the signed-in user, or `base:local` when there is none. */
+export function userScopedKey(key, storage = globalThis.localStorage) {
   try {
-    const u = JSON.parse(localStorage.getItem("user") || "null");
+    const u = JSON.parse(storage?.getItem("user") || "null");
     const id = u?.userId || u?._id || u?.id;
-    return id ? `${base}:${id}` : `${base}:local`;
+    return id ? `${key}:${id}` : `${key}:local`;
   } catch {
-    return `${base}:local`;
+    return `${key}:local`;
   }
 }
+
+const userKey = () => userScopedKey(base);
 
 export function isTutorialDone() {
   try {

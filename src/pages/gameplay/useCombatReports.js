@@ -8,6 +8,7 @@ import { playSfx } from "../../components/game/audio";
 import { narrate } from "../../components/game/narrator";
 import { recordAxis } from "../../components/game/wardenProgress";
 import { MASTERY_SIEGE_BROKEN, NEGLECT_AGGRESSION, MAX_STRIKE_KILLS } from "../../components/game/self/selfModel";
+import { emitTeach } from "../../components/game/teach/teachEvents";
 
 export function useCombatReports({ id, setUniverse, toast, applySelfResult }) {
   // Destroyed civilization vessels. A firefight kills ships in bursts, so
@@ -36,9 +37,11 @@ export function useCombatReports({ id, setUniverse, toast, applySelfResult }) {
             toast(data.message, 'good', 8000);
             playSfx('minigameWin');
             applySelfResult(recordAxis('mastery', MASTERY_SIEGE_BROKEN));
+            emitTeach('self', { why: 'siege' });
           } else {
             const counted = Math.min(entry.kills, MAX_STRIKE_KILLS);
             applySelfResult(recordAxis('neglect', NEGLECT_AGGRESSION * counted));
+            emitTeach('self', { why: 'aggression' });
           }
         }
       } catch (err) {

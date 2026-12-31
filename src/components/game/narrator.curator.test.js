@@ -6,7 +6,7 @@ import {
   deriveMood, narrate, narrateNow, onNarration, onPrompt, askCurator, answerCurator, hasAskedPrompt,
   openAskMenu, setCuratorLogOpener, curatorReact, onCuratorReaction, getCuratorAnswer, exportRapport,
   importRapport, setCuratorFlag, hasCuratorFlag, startPromptCadence, stopPromptCadence, setCuratorChatter,
-  muse, setNarratorPaused,
+  muse, setNarratorPaused, narrateTeaching, setDarkLineHint, curatorChannelHeld, declineCurator,
 } from "./narrator.js";
 import { CURATOR_PROMPTS } from "./content/curatorPrompts.js";
 import { getSettings } from "./settings.js";
@@ -227,4 +227,76 @@ test("quiet stops musing and the cadence's questions", (t) => {
 
 test("the Curator is talkative by default", () => {
   assert.equal(getSettings().curatorChatter, "talkative");
+});
+
+test("a teaching line waits for an open question and never wipes it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { seen, stop } = watch();
+  const q = { id: "eye-teach-q", text: "Well?", mood: "curious", options: [{ label: "A" }, { label: "B" }] };
+  assert.equal(askCurator(q), true);
+  assert.equal(curatorChannelHeld(), true);
+  assert.equal(narrateTeaching("{fond}Learn."), false);
+  assert.equal(seen.prompt?.id, "eye-teach-q");
+  declineCurator();
+  stop(); drain(t);
+});
+
+test("a teaching line interrupts a musing", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { seen, stop } = watch();
+  muse();
+  assert.ok(seen.line);
+  assert.equal(curatorChannelHeld(), false);
+  assert.equal(narrateTeaching("{fond}Learn this."), true);
+  assert.equal(seen.line?.text, "Learn this.");
+  stop(); drain(t);
+});
+
+test("an ordinary line holds the channel until it is done", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { stop } = watch();
+  narrate("Your people ascended.");
+  assert.equal(curatorChannelHeld(), true);
+  t.mock.timers.tick(20000);
+  assert.equal(curatorChannelHeld(), false);
+  stop(); drain(t);
+});
+
+test("quiet never silences a teaching line", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { seen, stop } = watch();
+  setCuratorChatter("quiet");
+  assert.equal(narrateTeaching("{fond}Still taught."), true);
+  assert.equal(seen.line?.text, "Still taught.");
+  stop(); drain(t);
+});
+
+test("'Tell me something' gives a dark line's riddle half the time", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { seen, stop } = watch();
+  setDarkLineHint(() => "{sly}Hint.");
+  t.mock.method(Math, "random", () => 0.1);
+  muse({ now: true });
+  assert.equal(seen.line?.text, "Hint.");
+  t.mock.timers.tick(30000);
+  t.mock.method(Math, "random", () => 0.9);
+  muse({ now: true });
+  assert.notEqual(seen.line?.text, "Hint.");
+  setDarkLineHint(() => null);
+  t.mock.method(Math, "random", () => 0.1);
+  t.mock.timers.tick(30000);
+  assert.doesNotThrow(() => muse({ now: true }));
+  setDarkLineHint(null);
+  t.mock.restoreAll();
+  declineCurator();
+  stop(); drain(t);
+});
+
+test("asked about a dark line, the Curator answers at once, over an ordinary line", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { seen, stop } = watch();
+  narrate("Your people ascended.");
+  assert.equal(narrateTeaching("{sly}That dark line?", { now: true }), true);
+  assert.equal(seen.line?.text, "That dark line?");
+  stop(); drain(t);
 });
