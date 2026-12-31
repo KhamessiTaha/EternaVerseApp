@@ -42,6 +42,12 @@ jobs:
         id: plan
         run: node .github/scripts/release.cjs plan
 
+      # A lockfile written through a private registry mirror can't be
+      # installed here (E401). Say so plainly instead of failing inside npm.
+      - name: Check the lockfile uses the public npm registry
+        if: steps.plan.outputs.release == 'true'
+        run: node scripts/check-lockfile.js
+
       - name: Install
         if: steps.plan.outputs.release == 'true'
         run: npm ci
