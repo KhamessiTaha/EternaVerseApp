@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { getSettings, updateSettings, resetSettings } from '../settings.js';
 import { playSfx } from '../audio.js';
 import { creditGroups } from '../graphics/remix/sourceLibrary.js';
+import { desktopInfo } from '../../../version';
 import { Sheet, SheetSection } from './Sheet';
 import { Button } from './primitives';
 
@@ -167,6 +168,11 @@ export const SettingsPanel = ({ isOpen, onClose }) => {
         <Row label="Camera shake" hint="Boost rumble and impact feedback">
           <Choice value={settings.cameraShake} onSelect={(v) => change({ cameraShake: v })} options={ON_OFF} />
         </Row>
+        {desktopInfo()?.offline && (
+          <Row label="Play the intro at launch" hint="The title sequence when the game opens">
+            <Choice value={settings.launchIntro} onSelect={(v) => change({ launchIntro: v })} options={ON_OFF} />
+          </Row>
+        )}
         <Row label="Radar size" hint="The minimap, top right of the screen">
           <Choice
             value={settings.minimapSize}

@@ -22,6 +22,7 @@ const GameplayPage = lazy(() => import("./pages/GameplayPage"));
 // Dev-only contact sheet for the object bakes; never part of a production build.
 const BakeSheet = import.meta.env.DEV ? lazy(() => import("./pages/dev/BakeSheet")) : null;
 const UiSheet = import.meta.env.DEV ? lazy(() => import("./pages/dev/UiSheet")) : null;
+const IntroSheet = import.meta.env.DEV ? lazy(() => import("./pages/dev/IntroSheet")) : null;
 
 const EngineLoader = () => (
   <div className="flex items-center justify-center h-full min-h-[60vh]">
@@ -93,6 +94,7 @@ function App() {
             />
             {BakeSheet && <Route path="/dev/bake-sheet" element={<BakeSheet />} />}
             {UiSheet && <Route path="/dev/ui-sheet" element={<UiSheet />} />}
+            {IntroSheet && <Route path="/dev/intro" element={<IntroSheet />} />}
           </Routes>
           </Suspense>
         </main>

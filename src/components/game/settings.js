@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   musicVolume: 0.6,         // 0 - 1, the adaptive score (music.js)
   minimapSize: "medium",    // "small" | "medium" | "large" - radar diameter, see MINIMAP_SIZES
   postFx: true,             // bloom + vignette post-processing (WebGL only)
+  launchIntro: true,        // desktop: play the title sequence at launch
 };
 
 // Radar diameter in pixels per minimapSize setting - shared by MinimapPanel
