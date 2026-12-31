@@ -12,14 +12,14 @@ import { useEffect, useState } from 'react';
 
 const COLLAPSE_KEY = 'ev:daily-collapsed';
 const TIER_LABEL = ['Easy', 'Medium', 'Hard'];
-const TIER_COLOR = ['#4fd1a5', '#4ec9e0', '#dfa73f'];
+const TIER_COLOR = ['#72DBBB', '#8AAEFF', '#F5BA4E']; // oiii, hbeta, sodium
 
 const readCollapsed = () => {
   try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; }
 };
 
 /** "5h 12m" / "12m" until the UTC reset. */
-const timeLeft =(resetsAt, now = Date.now()) => {
+const timeLeft = (resetsAt, now = Date.now()) => {
   const ms = Math.max(0, new Date(resetsAt).getTime() - now);
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
@@ -34,13 +34,12 @@ const useMinuteTick = () => {
   }, []);
 };
 
-const Flame = ({ streak }) => (
+const Streak = ({ streak }) => (
   <span
-    className="font-mono text-[11px] tabular-nums"
-    style={{ color: streak > 0 ? '#ff9d4a' : '#565a72' }}
+    className={`text-[14px] tabular-nums ${streak > 0 ? 'text-sodium' : 'text-star-3'}`}
     title={streak > 0 ? `${streak}-day streak` : 'No streak - finish today to start one'}
   >
-    🔥{streak}
+    {streak > 0 ? `${streak}-day streak` : 'no streak'}
   </span>
 );
 
@@ -59,24 +58,21 @@ export const DailySurveyCard = ({ daily }) => {
   };
 
   return (
-    <div className="w-[260px] bg-void-raised/80 backdrop-blur-sm border border-line font-mono select-none">
-      <button
-        onClick={toggle}
-        className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-void-raised/60 transition-colors"
-      >
-        <span className="text-[9px] uppercase tracking-[0.2em] text-accent">
-          Daily Survey <span className="text-ink-faint">· {doneCount}/3</span>
+    <div className="w-[300px] pointer-events-auto select-none">
+      <button type="button" onClick={toggle} className="w-full flex items-baseline justify-between text-left">
+        <span className="font-serif text-[18px] text-star">
+          Daily survey <span className="font-cond text-[14px] text-star-2 ml-1">{doneCount} of 3</span>
         </span>
-        <span className="flex items-center gap-2">
-          <Flame streak={daily.streak} />
-          <span className="text-[9px] text-ink-faint">{collapsed ? '▸' : '▾'}</span>
+        <span className="flex items-baseline gap-2">
+          <Streak streak={daily.streak} />
+          <span className="text-[13px] text-star-3">{collapsed ? 'show' : 'hide'}</span>
         </span>
       </button>
 
       {!collapsed && (
-        <div className="px-3 pb-2.5">
+        <div className="mt-1.5">
           {daily.completed ? (
-            <p className="text-[11px] text-good leading-snug py-1">
+            <p className="text-[15px] text-oiii leading-snug py-1">
               Survey complete. Next one in {timeLeft(daily.resetsAt)}.
             </p>
           ) : (
@@ -89,22 +85,22 @@ export const DailySurveyCard = ({ daily }) => {
                   title="Click for a hint"
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className={`text-[11px] leading-snug ${t.done ? 'text-ink-faint line-through' : 'text-ink'}`}>
-                      {t.done ? '✓ ' : ''}{t.title}
+                    <span className={`text-[15px] leading-snug ${t.done ? 'text-star-3 line-through' : 'text-star'}`}>
+                      {t.title}
                     </span>
-                    <span className="text-[10px] tabular-nums shrink-0" style={{ color: TIER_COLOR[t.tier] }}>
-                      {t.target > 1 ? `${t.progress}/${t.target}` : t.done ? '1/1' : '0/1'}
+                    <span className="text-[14px] tabular-nums shrink-0" style={{ color: TIER_COLOR[t.tier] }}>
+                      {t.target > 1 ? `${t.progress} of ${t.target}` : t.done ? 'done' : '0 of 1'}
                     </span>
                   </div>
-                  <div className="mt-1 h-[2px] bg-line/70 rounded-full overflow-hidden">
+                  <div className="mt-1 h-[2px] bg-star/15 rounded-[1px] overflow-hidden">
                     <div
-                      className="h-full rounded-full transition-[width] duration-500"
+                      className="h-full transition-[width] duration-500"
                       style={{ width: `${(t.progress / t.target) * 100}%`, backgroundColor: TIER_COLOR[t.tier] }}
                     />
                   </div>
                   {open === i && (
-                    <p className="mt-1 text-[10px] text-ink-dim leading-snug">
-                      <span style={{ color: TIER_COLOR[t.tier] }}>{TIER_LABEL[t.tier]} · +{t.reward} RP. </span>
+                    <p className="mt-1 font-serif text-[15px] text-star-2 leading-snug">
+                      <span style={{ color: TIER_COLOR[t.tier] }}>{TIER_LABEL[t.tier]}, +{t.reward} research. </span>
                       {t.hint}
                     </p>
                   )}
@@ -112,9 +108,9 @@ export const DailySurveyCard = ({ daily }) => {
               ))}
             </div>
           )}
-          <div className="mt-2.5 pt-2 border-t border-line flex justify-between text-[9px] uppercase tracking-wider text-ink-faint">
-            <span>{daily.completed ? `Best streak ${daily.bestStreak}` : `All 3: +${daily.bonus} RP`}</span>
-            <span>Resets {timeLeft(daily.resetsAt)}</span>
+          <div className="mt-2 flex justify-between text-[14px] text-star-3">
+            <span>{daily.completed ? `Best streak ${daily.bestStreak}` : `All three: +${daily.bonus} research`}</span>
+            <span>Resets in {timeLeft(daily.resetsAt)}</span>
           </div>
         </div>
       )}
@@ -142,25 +138,23 @@ export const DailyCompleteBanner = ({ celebration, delayMs = 0 }) => {
   const { streak, bonus, bestStreak } = celebration;
 
   return (
-    <div key={celebration.key} className="pointer-events-none absolute inset-x-0 top-[26%] z-30 flex justify-center">
+    <div key={celebration.key} className="pointer-events-none absolute inset-x-0 top-[26%] z-[60] flex justify-center">
       <style>{`
-        @keyframes daily-in { 0% { opacity: 0; transform: scale(.9) } 60% { transform: scale(1.03) } 100% { opacity: 1; transform: none } }
+        @keyframes daily-in { 0% { opacity: 0; transform: scale(.96) } 100% { opacity: 1; transform: none } }
         @keyframes daily-out { 0%, 85% { opacity: 1 } 100% { opacity: 0 } }
       `}</style>
       <div
-        className="text-center font-mono px-10 py-5 bg-void/75 backdrop-blur-sm border border-[#ff9d4a]/50"
-        style={{ animation: 'daily-in .5s ease-out, daily-out 6s linear forwards', boxShadow: '0 0 50px #ff9d4a33' }}
+        className="hud-text text-center px-10 py-5"
+        style={{ animation: 'daily-in .4s ease-out, daily-out 6s linear forwards' }}
       >
-        <div className="text-[10px] uppercase tracking-[0.35em] text-accent">Daily survey complete</div>
-        <div className="mt-2 text-[40px] leading-none tabular-nums" style={{ color: '#ff9d4a', textShadow: '0 0 20px #ff9d4a' }}>
-          🔥 {streak}
+        <div className="font-serif italic text-[18px] text-star-2">The daily survey is complete</div>
+        <div className="mt-2 font-serif font-light text-[58px] leading-none tabular-nums text-sodium">{streak}</div>
+        <div className="mt-1 text-[16px] text-star">
+          {streak === 1 ? 'A streak has started' : `${streak}-day streak`}
+          {streak > 1 && streak >= bestStreak && <span className="text-sodium">, your best ever</span>}
         </div>
-        <div className="mt-1 text-[11px] uppercase tracking-[0.25em] text-ink">
-          {streak === 1 ? 'Streak started' : `${streak}-day streak`}
-          {streak > 1 && streak >= bestStreak && <span className="text-accent"> · best ever</span>}
-        </div>
-        <div className="mt-3 text-[12px] text-accent tabular-nums">+{bonus} RP bonus</div>
-        <div className="mt-1 text-[10px] text-ink-faint">Come back tomorrow to keep it alive.</div>
+        <div className="mt-3 text-[16px] text-sodium tabular-nums">+{bonus} research</div>
+        <div className="mt-1 font-serif text-[15px] text-star-2">Come back tomorrow to keep it alive.</div>
       </div>
     </div>
   );

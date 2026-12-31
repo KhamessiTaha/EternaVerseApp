@@ -1,4 +1,8 @@
 // src/components/game/ui/CodexPanel.jsx
+//
+// Everything you've identified, the twelve Wonders and the principles behind
+// the game's physics. A sheet with three text tabs; the catalogue and the
+// principles are a list beside a reading, each scrolling on its own.
 import { useMemo, useState } from 'react';
 import { KNOWN_CLASS_COUNT, getClassInfo } from '../world/researchValues.js';
 import { getScaleClassInfo } from '../world/worldScales.js';
@@ -9,13 +13,16 @@ import { WONDER_COUNT, isWonderClass, wonderKind } from '../world/wonders.js';
 import { setProgress, GRAND_SET } from '../world/wonderSets.js';
 import { RUMOUR_MAX } from '../world/rumours.js';
 import { echoKind, echoLore } from '../world/echoes.js';
+import { Sheet } from './Sheet';
+import { Key } from './primitives';
 
+// Rarity is a word in its colour, not a pill.
 const RARITY_COLOR = {
-  common: 'text-ink-dim border-line',
-  uncommon: 'text-good border-good/40',
-  rare: 'text-accent border-accent/40',
-  exceptional: 'text-warn border-warn/40',
-  legendary: 'text-accent border-accent bg-accent/10',
+  common: 'text-star-2',
+  uncommon: 'text-oiii',
+  rare: 'text-hbeta',
+  exceptional: 'text-sodium',
+  legendary: 'text-sodium font-medium',
 };
 
 const isWonder = (d) => d.category === 'wonder' || isWonderClass(d.objectClass);
@@ -36,13 +43,35 @@ const GROUPS = [
 // Module-level so it isn't redefined every render (which remounts the tab bar).
 const TabButton = ({ active, onClick, children }) => (
   <button
+    type="button"
     onClick={onClick}
-    className={`font-mono text-[11px] tracking-wider uppercase px-3 py-1.5 border-b-2 transition-colors ${
-      active ? 'border-accent text-ink' : 'border-transparent text-ink-faint hover:text-ink-dim'
+    className={`font-cond text-[16px] pb-1.5 border-b-2 transition-colors ${
+      active ? 'border-star text-star' : 'border-transparent text-star-2 hover:text-star'
     }`}
   >
     {children}
   </button>
+);
+
+// A list entry: the selected one carries a starlight edge, nothing else does.
+const ListButton = ({ active, onClick, title, sub }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`w-full text-left pl-3 pr-2 py-2 border-l-2 transition-colors ${
+      active ? 'border-star bg-star/[0.05]' : 'border-transparent hover:bg-star/[0.03]'
+    }`}
+  >
+    <div className={`text-[15px] ${active ? 'text-star' : 'text-star-2'}`}>{title}</div>
+    {sub && <div className="text-[13px] text-star-3">{sub}</div>}
+  </button>
+);
+
+const Reading = ({ label, value }) => (
+  <div>
+    <div className="text-[14px] text-star-2">{label}</div>
+    <div className="text-[16px] font-medium tabular-nums text-star">{value}</div>
+  </div>
 );
 
 const HABITAT_HINT = { cluster: 'Lives in clusters', filament: 'Lives along filaments', void: 'Lives in voids' };
@@ -59,41 +88,43 @@ const WondersTab = ({ found, leads }) => {
   const progress = setProgress(found);
   const total = progress.reduce((s, p) => s + p.got.length, 0);
   return (
-    <div className="flex-1 overflow-y-auto p-6 font-mono">
-      <div className="flex items-baseline justify-between max-w-4xl mb-5">
-        <p className="text-ink-dim text-[12px] leading-relaxed max-w-xl">
-          Twelve kinds of Wonder, in four sets. Each set lives mostly in one part of the cosmic web —
-          finish one and the server pays a bonus. Find all twelve for <span className="text-accent">{GRAND_SET.label}</span>.
+    <div>
+      <div className="flex items-baseline justify-between gap-6">
+        <p className="font-serif text-[16px] leading-relaxed text-star-2 max-w-[440px]">
+          Twelve kinds of Wonder, in four sets. Each set lives mostly in one part of the cosmic web; finish one
+          and the server pays a bonus. Find all twelve for <span className="text-sodium">{GRAND_SET.label}</span>.
         </p>
-        <div className="text-right shrink-0 ml-6">
-          <div className="text-[9px] text-ink-faint uppercase tracking-wider">{GRAND_SET.label}</div>
-          <div className="text-accent text-sm tabular-nums">{total} / {WONDER_COUNT} · +{GRAND_SET.bonus} RP</div>
+        <div className="text-right shrink-0">
+          <div className="font-serif font-light text-[30px] leading-none tabular-nums text-sodium">
+            {total}<span className="text-[18px] text-star-2"> of {WONDER_COUNT}</span>
+          </div>
+          <div className="text-[14px] text-star-2 mt-1">{GRAND_SET.bonus} research when complete</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 max-w-4xl">
+      <div className="grid grid-cols-2 gap-x-8 mt-4">
         {progress.map((s) => (
-          <div key={s.id} className={`border p-4 ${s.complete ? 'border-accent bg-accent/5' : 'border-line bg-void-raised/40'}`}>
-            <div className="flex items-baseline justify-between">
-              <div className="font-sans text-ink text-[15px]">{s.label}</div>
-              <div className={`text-[10px] tabular-nums tracking-wider ${s.complete ? 'text-accent' : 'text-ink-faint'}`}>
-                {s.complete ? `✓ +${s.bonus} RP paid` : `${s.got.length}/3 · +${s.bonus} RP`}
-              </div>
+          <section key={s.id} className="py-4 border-t border-star/10">
+            <div className="flex items-baseline justify-between gap-3">
+              <h4 className={`font-serif text-[21px] leading-tight ${s.complete ? 'text-sodium' : 'text-star'}`}>{s.label}</h4>
+              <span className={`text-[14px] tabular-nums shrink-0 ${s.complete ? 'text-sodium' : 'text-star-2'}`}>
+                {s.complete ? `complete, ${s.bonus} paid` : `${s.got.length} of 3, ${s.bonus} research`}
+              </span>
             </div>
-            <p className="mt-1 text-[11px] text-ink-faint font-sans leading-snug">{s.blurb}</p>
-            <div className="mt-3 space-y-2">
+            <p className="mt-1 font-serif italic text-[15px] leading-snug text-star-2">{s.blurb}</p>
+            <div className="mt-3 space-y-2.5">
               {s.members.map((m) => {
                 const k = wonderKind(m);
                 const have = s.got.includes(m);
                 return (
                   <div key={m} className="flex gap-2.5">
-                    <span className={`text-[12px] leading-5 ${have ? 'text-accent' : 'text-ink-faint'}`}>{have ? '★' : '☆'}</span>
+                    <span className={`text-[14px] leading-6 ${have ? 'text-sodium' : 'text-star-3'}`}>{have ? '★' : '☆'}</span>
                     <div className="min-w-0">
-                      <div className={`text-[12px] ${have ? 'text-ink' : 'text-ink-dim'}`}>{have ? k?.label : 'Unknown signal'}</div>
+                      <div className={`text-[15px] ${have ? 'text-star' : 'text-star-2'}`}>{have ? k?.label : 'Unknown signal'}</div>
                       {!have && (
-                        <div className="text-[10px] text-ink-faint leading-snug">
-                          <span className="italic">&ldquo;{k?.signature}&rdquo;</span>
-                          <span className="not-italic"> · {HABITAT_HINT[habitatOf(m)] ?? ''}</span>
+                        <div className="text-[14px] text-star-3 leading-snug">
+                          <span className="font-serif italic">&ldquo;{k?.signature}&rdquo;</span>
+                          {HABITAT_HINT[habitatOf(m)] && <span>. {HABITAT_HINT[habitatOf(m)]}.</span>}
                         </div>
                       )}
                     </div>
@@ -101,35 +132,39 @@ const WondersTab = ({ found, leads }) => {
                 );
               })}
             </div>
-          </div>
+          </section>
         ))}
       </div>
 
-      <div className="mt-8 max-w-4xl">
-        <div className="text-[9px] uppercase tracking-[0.2em] text-accent mb-2">Leads · {leads.length} / {RUMOUR_MAX}</div>
+      <section className="mt-6">
+        <h4 className="font-serif text-[24px] leading-tight text-star">
+          Leads<span className="ml-3 text-[15px] text-star-2 tabular-nums">{leads.length} of {RUMOUR_MAX}</span>
+        </h4>
         {leads.length === 0 ? (
-          <p className="text-[11px] text-ink-faint leading-relaxed">
-            No leads right now. The Curator passes one on when you find a Wonder, seal a critical tear or finish the Daily Survey.
+          <p className="mt-2 font-serif text-[15px] leading-relaxed text-star-2">
+            No leads right now. The Curator passes one on when you find a Wonder, seal a critical tear or finish the
+            Daily Survey.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div className="mt-2">
             {leads.map((l) => (
-              <div key={l.id} className="border border-line bg-void-raised/40 px-3 py-2 flex items-baseline gap-4">
-                <span className="text-accent text-[12px]">?</span>
+              <div key={l.id} className="py-3 border-t border-star/[0.07] first:border-t-0 flex items-baseline gap-4">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] text-ink-dim italic">&ldquo;{l.signature}&rdquo;</div>
-                  <div className="text-[10px] text-ink-faint">
-                    {l.habitat}{l.setLabel ? ` · for ${l.setLabel}` : ''}
+                  <div className="font-serif italic text-[15px] text-curator">&ldquo;{l.signature}&rdquo;</div>
+                  <div className="text-[14px] text-star-2">
+                    {l.habitat}{l.setLabel ? `, for ${l.setLabel}` : ''}
                   </div>
                 </div>
-                <div className="text-[11px] tabular-nums text-ink shrink-0">
-                  {l.bearing ? (l.bearing.inside ? 'You are here — sweep' : `${l.bearing.compass} · ${l.bearing.sectors} sectors`) : 'Galactic scale only'}
+                <div className="text-[15px] tabular-nums text-star shrink-0">
+                  {l.bearing
+                    ? (l.bearing.inside ? <>You are here. Sweep<Key>E</Key></> : `${l.bearing.compass}, ${l.bearing.sectors} sectors`)
+                    : 'Galactic scale only'}
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };
@@ -176,133 +211,80 @@ export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
   };
 
   const containment = selected && !isEcho(selected) && getCodexContainment(selected.objectClass);
+  const research = (universe?.research?.points ?? 0).toLocaleString('en-US');
+  const lede = tab === 'principles'
+    ? `${CODEX_PRINCIPLES.length} principles behind this universe's physics. ${research} research.`
+    : `${classesCataloged} of ${KNOWN_CLASS_COUNT} classes catalogued, ${wonderKindsFound} of ${WONDER_COUNT} Wonders found. ${research} research.`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] h-[85vh] max-w-6xl bg-void border border-line overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div className="flex items-center gap-6">
-            <div>
-              <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Codex</h2>
-              <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">
-                {tab === 'catalog' ? 'Deep Field Catalog' : tab === 'wonders' ? 'Wonder Sets & Leads' : 'Principles of the Universe'}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 self-end">
-              <TabButton active={tab === 'catalog'} onClick={() => setTab('catalog')}>Field Catalog</TabButton>
-              <TabButton active={tab === 'wonders'} onClick={() => setTab('wonders')}>Wonders</TabButton>
-              <TabButton active={tab === 'principles'} onClick={() => setTab('principles')}>Principles</TabButton>
-            </div>
-          </div>
-          <div className="flex items-center gap-6 font-mono">
-            <div className="text-right">
-              <div className="text-[9px] text-ink-faint uppercase tracking-wider">Research</div>
-              <div className="text-accent text-sm tabular-nums">{universe?.research?.points ?? 0} RP</div>
-            </div>
-            {tab !== 'principles' ? (
-              <>
-                <div className="text-right">
-                  <div className="text-[9px] text-ink-faint uppercase tracking-wider">Classes</div>
-                  <div className="text-ink text-sm tabular-nums">{classesCataloged} / {KNOWN_CLASS_COUNT}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[9px] text-ink-faint uppercase tracking-wider">Wonders</div>
-                  <div className="text-accent text-sm tabular-nums">{wonderKindsFound} / {WONDER_COUNT}</div>
-                </div>
-              </>
-            ) : (
-              <div className="text-right">
-                <div className="text-[9px] text-ink-faint uppercase tracking-wider">Principles</div>
-                <div className="text-ink text-sm tabular-nums">{CODEX_PRINCIPLES.length}</div>
-              </div>
-            )}
-            <button
-              onClick={onClose}
-              className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-            >
-              CLOSE [C]
-            </button>
-          </div>
+    <Sheet isOpen onClose={onClose} title="Codex" closeKey="C" lede={lede}>
+      <div className="h-full flex flex-col">
+        <div className="flex gap-6 border-b border-star/10 shrink-0">
+          <TabButton active={tab === 'catalog'} onClick={() => setTab('catalog')}>Field catalogue</TabButton>
+          <TabButton active={tab === 'wonders'} onClick={() => setTab('wonders')}>Wonders</TabButton>
+          <TabButton active={tab === 'principles'} onClick={() => setTab('principles')}>Principles</TabButton>
         </div>
 
         {tab === 'catalog' && (
-          <div className="flex-1 flex min-h-0">
-            <div className="w-[340px] border-r border-line overflow-y-auto">
+          <div className="flex-1 min-h-0 flex gap-6 pt-4">
+            <div className="w-[38%] min-w-[200px] overflow-y-auto pr-1 -ml-3">
               {discoveries.length === 0 && (
-                <p className="text-ink-faint font-mono text-xs p-5">
-                  No entries yet. Approach a galaxy, nebula or anomaly and press V to scan it.
+                <p className="pl-3 font-serif text-[15px] leading-relaxed text-star-2">
+                  No entries yet. Approach a galaxy, nebula or anomaly and press<Key>V</Key>to scan it.
                 </p>
               )}
               {discoveries.length > 0 && wonderKindsFound === 0 && (
-                <p className="text-ink-faint font-mono text-[11px] px-4 pt-4 leading-relaxed">
-                  <span className="text-accent">Wonders · 0 / {WONDER_COUNT}</span><br />
-                  Twelve kinds of rare object hide in intergalactic space. Press E to Deep Sweep
-                  for their signals.
+                <p className="pl-3 pb-2 font-serif text-[15px] leading-relaxed text-star-2">
+                  <span className="text-sodium">No Wonders yet, 0 of {WONDER_COUNT}.</span> Twelve kinds of rare
+                  object hide in intergalactic space. Press<Key>E</Key>to sweep for their signals.
                 </p>
               )}
               {GROUPS.map((group) => {
                 const entries = discoveries.filter(group.match);
                 if (entries.length === 0) return null;
                 return (
-                  <div key={group.id}>
-                    <div className="px-4 pt-4 pb-1.5 text-[9px] font-mono uppercase tracking-[0.2em] text-accent">
-                      {group.label} · {entries.length}
+                  <div key={group.id} className="mb-2">
+                    <div className="pl-3 pt-2 pb-1 font-serif text-[18px] text-star">
+                      {group.label}<span className="ml-2 text-[14px] text-star-2 tabular-nums">{entries.length}</span>
                     </div>
                     {entries.map((d) => (
-                      <button
+                      <ListButton
                         key={d.id}
+                        active={selected?.id === d.id}
                         onClick={() => setSelectedId(d.id)}
-                        className={`w-full text-left px-4 py-2 font-mono border-l-2 transition-colors ${
-                          selected?.id === d.id
-                            ? 'border-accent bg-void-raised text-ink'
-                            : 'border-transparent text-ink-dim hover:text-ink hover:bg-void-raised/50'
-                        }`}
-                      >
-                        <div className="text-[12px]">{d.name}</div>
-                        <div className="text-[10px] text-ink-faint">{labelFor(d)}</div>
-                      </button>
+                        title={d.name}
+                        sub={labelFor(d)}
+                      />
                     ))}
                   </div>
                 );
               })}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 font-mono">
+            <div className="flex-1 min-w-0 overflow-y-auto">
               {selected && (
                 <>
-                  <div className="flex items-center gap-3 mb-1">
-                    <h3 className="font-sans text-2xl text-ink font-semibold">{selected.name}</h3>
-                    <span className={`text-[9px] uppercase tracking-wider px-2 py-0.5 border ${RARITY_COLOR[selected.rarity] || RARITY_COLOR.common}`}>
-                      {selected.rarity}
-                    </span>
-                  </div>
-                  <div className="text-ink-faint text-[11px] uppercase tracking-wider mb-6">
+                  <h3 className="font-serif text-[30px] leading-tight text-star">{selected.name}</h3>
+                  <div className="text-[15px] text-star-2 mt-1">
                     {labelFor(selected)}
+                    {selected.rarity && <span className={`ml-2 ${RARITY_COLOR[selected.rarity] || RARITY_COLOR.common}`}>{selected.rarity}</span>}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-px bg-line border border-line mb-6 max-w-md">
-                    {[
-                      ['Coordinates', `${Math.round(selected.location?.x ?? 0)}, ${Math.round(selected.location?.y ?? 0)}`],
-                      ['Research', `+${selected.researchValue ?? selected.research ?? 0} RP`],
-                      ['Cataloged', selected.discoveredAt ? new Date(selected.discoveredAt).toLocaleDateString() : '—'],
-                    ].map(([label, value]) => (
-                      <div key={label} className="bg-void-raised p-3">
-                        <div className="text-[9px] text-ink-faint uppercase tracking-wider mb-1">{label}</div>
-                        <div className="text-[12px] text-ink tabular-nums">{value}</div>
-                      </div>
-                    ))}
+                  <div className="flex gap-8 mt-4 mb-5">
+                    <Reading label="Coordinates" value={`${Math.round(selected.location?.x ?? 0)}, ${Math.round(selected.location?.y ?? 0)}`} />
+                    <Reading label="Research" value={`${selected.researchValue ?? selected.research ?? 0}`} />
+                    <Reading
+                      label="Catalogued"
+                      value={selected.discoveredAt ? new Date(selected.discoveredAt).toLocaleDateString() : 'unknown'}
+                    />
                   </div>
 
-                  <p className="text-ink-dim text-[13px] leading-relaxed max-w-xl">
-                    {entryFor(selected)}
-                  </p>
+                  <p className="font-serif text-[16px] leading-relaxed text-star max-w-[520px]">{entryFor(selected)}</p>
 
                   {containment && (
-                    <div className="mt-5 max-w-xl border-l-2 border-accent/50 pl-4">
-                      <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-accent mb-1.5">
-                        Containment · the physics you use
-                      </div>
-                      <p className="text-ink-dim text-[13px] leading-relaxed">{containment}</p>
+                    <div className="mt-5 max-w-[520px] border-l-2 border-hbeta/60 pl-4">
+                      <div className="text-[14px] text-hbeta mb-1">Containment, the physics you use</div>
+                      <p className="font-serif text-[16px] leading-relaxed text-star-2">{containment}</p>
                     </div>
                   )}
                 </>
@@ -311,39 +293,38 @@ export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
           </div>
         )}
 
-        {tab === 'wonders' && <WondersTab found={wondersFound} leads={getLeads?.() ?? []} />}
+        {tab === 'wonders' && (
+          <div className="flex-1 min-h-0 overflow-y-auto pt-4">
+            <WondersTab found={wondersFound} leads={getLeads?.() ?? []} />
+          </div>
+        )}
 
         {tab === 'principles' && (
-          <div className="flex-1 flex min-h-0">
-            <div className="w-[340px] border-r border-line overflow-y-auto">
+          <div className="flex-1 min-h-0 flex gap-6 pt-4">
+            <div className="w-[38%] min-w-[200px] overflow-y-auto pr-1 -ml-3">
               {CODEX_PRINCIPLES.map((p) => (
-                <button
+                <ListButton
                   key={p.id}
+                  active={principle.id === p.id}
                   onClick={() => setPrincipleId(p.id)}
-                  className={`w-full text-left px-4 py-2.5 font-mono border-l-2 transition-colors ${
-                    principle.id === p.id
-                      ? 'border-accent bg-void-raised text-ink'
-                      : 'border-transparent text-ink-dim hover:text-ink hover:bg-void-raised/50'
-                  }`}
-                >
-                  <div className="text-[12px]">{p.title}</div>
-                  <div className="text-[10px] text-ink-faint uppercase tracking-wider">{p.tag}</div>
-                </button>
+                  title={p.title}
+                  sub={p.tag}
+                />
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 font-mono">
-              <div className="text-ink-faint text-[11px] uppercase tracking-wider mb-1">{principle.tag}</div>
-              <h3 className="font-sans text-2xl text-ink font-semibold mb-5">{principle.title}</h3>
-              <p className="text-ink-dim text-[13px] leading-relaxed max-w-xl">{principle.body}</p>
-              <div className="mt-6 max-w-xl border-t border-line pt-3">
-                <div className="text-[9px] font-mono uppercase tracking-[0.2em] text-ink-faint mb-1">In this universe</div>
-                <div className="text-[12px] text-ink-dim">{principle.appliesTo}</div>
+            <div className="flex-1 min-w-0 overflow-y-auto">
+              <div className="text-[15px] text-star-2">{principle.tag}</div>
+              <h3 className="font-serif text-[30px] leading-tight text-star mb-4">{principle.title}</h3>
+              <p className="font-serif text-[16px] leading-relaxed text-star max-w-[520px]">{principle.body}</p>
+              <div className="mt-6 max-w-[520px] border-t border-star/10 pt-3">
+                <div className="text-[14px] text-star-2 mb-1">In this universe</div>
+                <div className="font-serif text-[16px] text-star-2">{principle.appliesTo}</div>
               </div>
             </div>
           </div>
         )}
       </div>
-    </div>
+    </Sheet>
   );
 };

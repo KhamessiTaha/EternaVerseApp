@@ -14,6 +14,7 @@
 import Phaser from "phaser";
 import { ARTIFACTS } from "../content/artifacts.js";
 
+import { FONTS, PALETTE } from '../ui/theme.js';
 const pathEq = (a = [], b = []) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -78,16 +79,16 @@ export class ArtifactSystem {
     }
     c.add(g);
 
-    const label = this.scene.add.text(0, 18, def.label.toUpperCase(), {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: "9px",
-      color: "#9497ad",
+    const label = this.scene.add.text(0, 18, def.label, {
+      fontFamily: FONTS.cond, fontSize: "13px",
+      color: PALETTE.star2,
     }).setOrigin(0.5, 0).setAlpha(0.75);
     c.add(label);
 
     if (a.note) {
       const note = this.scene.add.text(0, 30, `"${a.note}"`, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: "9px",
-        color: "#5a5f73", fontStyle: "italic",
+        fontFamily: FONTS.serif, fontSize: "15px",
+        color: PALETTE.star2, fontStyle: "italic",
         align: "center", wordWrap: { width: 190 },
       }).setOrigin(0.5, 0);
       c.add(note);

@@ -1,82 +1,93 @@
 // src/components/game/ui/GameMenu.jsx
 //
-// The ESC hub: one place that reaches every panel (each still has its own
-// hotkey for direct access) plus Settings and exit. Selecting an entry
-// closes the menu and opens the target.
+// The ESC page: every system, grouped by what it's for, each with one plain
+// line saying what it does (ui/pauseCopy.js). Each panel keeps its own hotkey;
+// choosing an entry closes the menu and opens the target. A small "new" marks
+// a system this player has never opened (ui/openedStore.js) - except during
+// the Genesis Directive, when the induction is already pointing the way.
 import { useNavigate } from 'react-router-dom';
-import { Key } from './primitives';
-import { APP_VERSION, desktopInfo, versionLabel } from '../../../version';
+import { Key, Button } from './primitives';
+import { APP_VERSION, desktopInfo } from '../../../version';
+import { MENU_GROUPS, universeSentence } from './pauseCopy';
+import { hasOpened } from './openedStore';
 
-const ENTRIES = [
-  { id: 'missions', label: 'Objectives', hotkey: 'O' },
-  { id: 'codex', label: 'Codex', hotkey: 'C' },
-  { id: 'self', label: 'The Self', hotkey: 'J' },
-  // Materials was missing from this list entirely, which made the whole
-  // harvest -> craft -> build loop invisible: ESC is where players look for
-  // what exists, and a panel that isn't here doesn't exist to them.
-  { id: 'materials', label: 'Materials & Building', hotkey: 'I' },
-  // "Outfitting" alone never said "this is where you craft with what you
-  // harvested", so players with a full inventory never opened it.
-  { id: 'outfitting', label: 'Crafting & Outfitting', hotkey: 'U' },
-  { id: 'hangar', label: 'Hangar', hotkey: 'H' },
-  { id: 'chronicle', label: 'Chronicle', hotkey: 'L' },
-  { id: 'transmissions', label: 'Transmissions', hotkey: 'T' },
-  { id: 'locator', label: 'Locate Civilizations', hotkey: 'B' },
-  { id: 'achievements', label: 'Achievements', hotkey: 'P' },
-  { id: 'map', label: 'Full Map', hotkey: 'M' },
-  { id: 'replay-tutorial', label: 'Replay Tutorial', hotkey: null },
-  { id: 'settings', label: 'Settings', hotkey: null },
-];
+const stop = (e) => e.stopPropagation();
 
-export const GameMenu = ({ isOpen, onClose, onOpenPanel, universeName }) => {
+const Entry = ({ entry, isNew, onChoose }) => (
+  <button
+    type="button"
+    onClick={onChoose}
+    className="group block w-full text-left -ml-4 pl-3.5 pr-1 pt-[11px] pb-3 border-l-2 border-transparent hover:border-star focus-visible:border-star hover:bg-gradient-to-r hover:from-star/[0.07] hover:to-transparent focus-visible:outline-none transition-colors"
+  >
+    <span className="flex items-center justify-between gap-2.5">
+      <span className="font-cond font-medium text-[18px] text-star">
+        {entry.label}
+        {isNew && <span className="ml-2 text-[13px] text-sodium">new</span>}
+      </span>
+      <Key>{entry.hotkey}</Key>
+    </span>
+    <span className="block font-serif text-[15px] leading-snug text-star-2 mt-[3px]">{entry.description}</span>
+  </button>
+);
+
+export const GameMenu = ({ isOpen, onClose, onOpenPanel, universe, universeName, genesisActive = false }) => {
   const navigate = useNavigate();
 
   if (!isOpen) return null;
 
+  const civs = universe?.civilizations || [];
+  const alive = civs.filter((c) => !c.extinct);
+  const sentence = universe?.currentState
+    ? universeSentence({
+      ageYears: universe.currentState.age,
+      alive: alive.length,
+      chosenAlive: alive.some((c) => c.id === universe.chosenCivId),
+    })
+    : null;
+  const choose = (id) => { onClose(); onOpenPanel(id); };
+  const desktop = desktopInfo()?.appVersion;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="w-[90vw] max-w-xs bg-void border border-line overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="border-b border-line px-5 py-4">
-          <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Paused</h2>
-          <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase truncate">
-            {universeName || 'Unknown universe'}
-          </p>
+    <div
+      className="fixed inset-0 z-50 bg-[rgba(3,4,8,0.8)] backdrop-blur-[6px] overflow-y-auto"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Paused"
+    >
+      <div className="min-h-full grid grid-cols-[minmax(300px,420px)_1fr] gap-[clamp(32px,4vw,70px)] px-[clamp(40px,5vw,80px)] pt-[clamp(40px,7vh,72px)] pb-14">
+        <div className="flex flex-col" onClick={stop}>
+          <div className="font-cond text-[16px] text-star-2">Paused</div>
+          <h2 className="font-serif font-light text-[clamp(58px,5vw,76px)] leading-[0.95] text-star mt-2.5 break-words">
+            {universe?.name || universeName || 'Unknown universe'}
+          </h2>
+          {sentence && <p className="font-serif text-[21px] leading-normal text-star-2 mt-5 max-w-[360px]">{sentence}</p>}
+
+          <div className="mt-auto pt-10 flex flex-col items-start gap-2.5">
+            <Button variant="primary" onClick={onClose}>Resume</Button>
+            <Button onClick={() => choose('settings')}>Settings</Button>
+            <Button variant="quiet" onClick={() => choose('replay-tutorial')}>Replay the tutorial</Button>
+            <Button variant="quiet" onClick={() => navigate('/dashboard')}>Leave for the dashboard</Button>
+          </div>
+          <div className="font-cond text-[13px] text-star-3 tabular-nums mt-5">
+            EternaVerse {APP_VERSION}{desktop ? `, desktop ${desktop}` : ''}
+          </div>
         </div>
 
-        <div className="flex flex-col p-3 gap-1">
-          <button
-            onClick={onClose}
-            className="flex items-center justify-between font-mono text-[12px] tracking-wider px-3 py-2 border border-accent text-accent hover:bg-accent hover:text-void text-left transition-colors"
-          >
-            <span>RESUME</span>
-            <span className="text-[9px] opacity-70">ESC</span>
-          </button>
-
-          {ENTRIES.map((e) => (
-            <button
-              key={e.id}
-              onClick={() => { onClose(); onOpenPanel(e.id); }}
-              className="flex items-center justify-between font-mono text-[12px] tracking-wider px-3 py-2 border border-line text-ink-dim hover:text-ink hover:border-line-bright text-left transition-colors"
-            >
-              <span>{e.label.toUpperCase()}</span>
-              {e.hotkey && <Key>{e.hotkey}</Key>}
-            </button>
+        <div className="grid grid-cols-3 gap-[clamp(24px,3vw,46px)] pt-10 content-start" onClick={stop}>
+          {MENU_GROUPS.map((group) => (
+            <section key={group.title}>
+              <h3 className="font-serif text-[24px] text-star mb-4">{group.title}</h3>
+              {group.entries.map((entry) => (
+                <Entry
+                  key={entry.id}
+                  entry={entry}
+                  isNew={!genesisActive && !hasOpened(entry.id)}
+                  onChoose={() => choose(entry.id)}
+                />
+              ))}
+            </section>
           ))}
-
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="flex items-center justify-between font-mono text-[12px] tracking-wider px-3 py-2 border border-line text-ink-faint hover:text-critical hover:border-critical/50 text-left transition-colors mt-2"
-          >
-            <span>EXIT TO DASHBOARD</span>
-          </button>
-        </div>
-
-        <div className="border-t border-line px-5 py-2 font-mono text-[9px] tracking-wider uppercase text-ink-faint tabular-nums">
-          EternaVerse {versionLabel(APP_VERSION)}
-          {desktopInfo()?.appVersion && <> · Desktop {versionLabel(desktopInfo().appVersion)}</>}
         </div>
       </div>
     </div>

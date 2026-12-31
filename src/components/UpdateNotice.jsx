@@ -60,9 +60,9 @@ export const UpdateNotice = () => {
   if (!update || dismissed === update.version) return null;
 
   return (
-    <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-4 font-mono text-[11px] tracking-wider bg-void-raised/95 backdrop-blur-sm border border-accent/50 px-4 py-2.5 shadow-[0_0_30px_#dfa73f22]">
-      <span className="text-ink">
-        <span className="text-accent">EternaVerse {versionLabel(update.version)}</span>
+    <div role="status" className="fixed top-20 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-4 font-cond text-[15px] bg-ground border-l-2 border-sodium pl-4 pr-3 py-2.5">
+      <span className="text-star">
+        <span className="text-sodium">EternaVerse {versionLabel(update.version)}</span>
         {update.kind === 'desktop' ? ' is out for desktop' : ' is out'}
       </span>
       {update.kind === 'desktop' ? (
@@ -70,21 +70,21 @@ export const UpdateNotice = () => {
           href={update.url}
           target="_blank"
           rel="noreferrer"
-          className="text-void bg-accent hover:bg-ink px-2.5 py-1 transition-colors"
+          className="rounded font-medium text-space bg-star hover:bg-star/90 px-3 py-1 transition-colors"
         >
-          DOWNLOAD
+          Download
         </a>
       ) : (
         <button
           onClick={() => window.location.reload()}
-          className="text-void bg-accent hover:bg-ink px-2.5 py-1 transition-colors"
+          className="rounded font-medium text-space bg-star hover:bg-star/90 px-3 py-1 transition-colors"
         >
-          RELOAD
+          Reload
         </button>
       )}
       <button
         onClick={() => setDismissed(update.version)}
-        className="text-ink-faint hover:text-ink"
+        className="text-star-3 hover:text-star"
         aria-label="Dismiss"
       >
         ✕

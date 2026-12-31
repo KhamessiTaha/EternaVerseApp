@@ -19,7 +19,7 @@ const CuratorEye = ({ e, speaking }) => {
   const c = e.color;
   const trans = 'transform .55s ease, opacity .55s ease, stroke .7s ease, fill .7s ease';
   return (
-    <svg viewBox="0 0 100 100" width="62" height="62" className="shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 100 100" width="52" height="52" className="shrink-0" aria-hidden="true">
       <defs>
         <clipPath id="cur-lens"><circle cx="50" cy="50" r="38" /></clipPath>
       </defs>
@@ -78,7 +78,7 @@ const CuratorEye = ({ e, speaking }) => {
 
         {/* Blink - a quick full close, paced by the emotion */}
         <rect x="2" y="2" width="96" height="96" rx="8" fill={BG}
-          className="cur-blink" style={{ transformBox: 'fill-box', transformOrigin: 'center', animationDuration: `${e.blink}s` }} />
+          className="cur-blink" style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: 'scaleY(0)', animationDuration: `${e.blink}s` }} />
       </g>
     </svg>
   );
@@ -156,7 +156,7 @@ export const NarratorOverlay = () => {
 
   return (
     <div
-      className="pointer-events-none w-[min(92vw,640px)] px-4"
+      className="pointer-events-none w-[min(92vw,600px)]"
       style={{ animation: 'toast-in 0.4s ease-out' }}
     >
       <style>{`
@@ -179,34 +179,38 @@ export const NarratorOverlay = () => {
         .cur-caret { animation: cur-caret 0.9s steps(1) infinite; margin-left: 1px; }
       `}</style>
 
-      <div
-        className="flex items-center gap-4 rounded-lg border bg-void/80 backdrop-blur-md px-4 py-3"
-        style={{ borderColor: `${e.color}55`, boxShadow: `0 0 24px ${e.color}22, inset 0 0 20px rgba(7,9,18,0.6)`, transition: 'border-color .6s, box-shadow .6s' }}
-      >
-        <div style={{ filter: `drop-shadow(0 0 6px ${e.color}88)`, transition: 'filter .6s' }}>
+      {/* Spectral lines: no box. The Eye and its voice sit on space; the
+          HUD's text shadow and the column's soft shade keep it readable. */}
+      <div className="flex items-start gap-4">
+        <div className="shrink-0 -mt-1" style={{ filter: `drop-shadow(0 0 6px ${e.color}88)`, transition: 'filter .6s' }}>
           <CuratorEye e={e} speaking={typing} />
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="font-mono text-[9px] uppercase tracking-[0.3em] mb-1" style={{ color: `${e.color}cc`, transition: 'color .6s' }}>
-            {active.isPrompt ? `${e.label} · asks` : e.label}
+        <div className="min-w-0 flex-1 text-left">
+          <div className="text-[14px] mb-0.5" style={{ color: e.color, transition: 'color .6s' }}>
+            {active.isPrompt ? `${e.label.replace(' · ', ', ')}, asking` : e.label.replace(' · ', ', ')}
           </div>
-          <p className="font-sans text-[15px] leading-relaxed text-ink/95 italic">
+          <p className="font-serif italic font-light text-[21px] leading-snug text-star">
             {shown}
-            {typing && <span className="cur-caret" style={{ color: e.color }}>▌</span>}
+            {typing && <span className="cur-caret not-italic" style={{ color: e.color }}>▌</span>}
           </p>
 
           {/* A question's answers, once it's finished asking. Keyboard [1]/[2]
               or click - either way it shifts how the Curator regards you. */}
           {active.isPrompt && optionsReady && (
-            <div className="mt-2.5 flex flex-col gap-1.5" style={{ animation: 'toast-in 0.3s ease-out' }}>
+            <div className="mt-2.5 flex flex-col items-start gap-1" style={{ animation: 'toast-in 0.3s ease-out' }}>
               {prompt.options.map((opt, i) => (
                 <button
                   key={i}
+                  type="button"
                   onClick={() => { playSfx('uiClick'); answerCurator(i); }}
-                  className="pointer-events-auto flex items-center gap-2.5 text-left font-mono text-[12px] px-2.5 py-1.5 border transition-colors hover:bg-void-raised"
-                  style={{ borderColor: `${e.color}44`, color: '#c9cbe0' }}
+                  className="pointer-events-auto flex items-center gap-2.5 text-left text-[16px] text-star-2 hover:text-star transition-colors py-0.5"
                 >
-                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border text-[9px]" style={{ borderColor: `${e.color}88`, color: e.color }}>{i + 1}</span>
+                  <span
+                    className="inline-block min-w-[22px] px-1.5 text-center font-medium text-[13px] leading-[18px] border border-b-2 rounded [text-shadow:none]"
+                    style={{ borderColor: `${e.color}99`, color: e.color }}
+                  >
+                    {i + 1}
+                  </span>
                   {opt.label}
                 </button>
               ))}

@@ -13,10 +13,11 @@
 // teaches the shape-to-name mapping without anyone reading the Codex.
 import { CLASSIFY_BUCKETS } from "../world/classifyModel.js";
 
-const CYAN = 0x4ec9e0;
-const GOLD = 0xdfa73f; // hard specimens - the ones asked even of a certified warden
-const GOOD = 0x4fd1a5;
-const INK = 0xc9ccdb;
+import { FONTS, HEX, PALETTE } from './theme.js';
+const CYAN = HEX.hbeta; // information: the question being asked
+const GOLD = HEX.sodium; // hard specimens - the ones asked even of a certified warden
+const GOOD = HEX.oiii;
+const INK = HEX.star;
 const SLOT_W = 62;
 const OFFSET_Y = 58; // below the object, clear of the scan ring (r=42)
 
@@ -144,8 +145,8 @@ export class ClassifyPrompt {
       drawIcon(icon, bucket.id, GOOD, 1);
       c.add(icon);
 
-      const label = this.scene.add.text(-w / 2 + 36, 0, `${bucket.label} · called`, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: "10px", color: "#4fd1a5",
+      const label = this.scene.add.text(-w / 2 + 36, 0, `${bucket.label}, called`, {
+        fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.oiii,
       }).setOrigin(0, 0.5);
       c.add(label);
 
@@ -156,7 +157,7 @@ export class ClassifyPrompt {
     // Offering: four slots, one keypress each.
     const w = SLOT_W * CLASSIFY_BUCKETS.length + 16;
     const edge = this.hard ? GOLD : CYAN;
-    g.fillStyle(0x0c0f1c, 0.78);
+    g.fillStyle(0x0c0d12, 0.78);
     g.fillRoundedRect(-w / 2, -22, w, 44, 4);
     g.lineStyle(this.hard ? 1.6 : 1, edge, this.hard ? 0.75 : 0.35);
     g.strokeRoundedRect(-w / 2, -22, w, 44, 4);
@@ -165,8 +166,8 @@ export class ClassifyPrompt {
     // it reads as the game forgetting what they proved. This says: this one is
     // genuinely hard, and it is worth more.
     if (this.hard) {
-      const banner = this.scene.add.text(0, -32, "RARE SPECIMEN · worth the look", {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: "9px", color: "#dfa73f",
+      const banner = this.scene.add.text(0, -32, "A rare specimen, worth the look", {
+        fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.sodium,
       }).setOrigin(0.5);
       c.add(banner);
     }
@@ -187,12 +188,12 @@ export class ClassifyPrompt {
       c.add(icon);
 
       const key = this.scene.add.text(x - 22, -14, b.key, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: "10px", color: "#4ec9e0",
+        fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.hbeta,
       }).setOrigin(0.5);
       c.add(key);
 
       const label = this.scene.add.text(x, 12, b.label, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: "8px", color: "#9497ad",
+        fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.star2,
       }).setOrigin(0.5);
       c.add(label);
 
@@ -211,8 +212,8 @@ export class ClassifyPrompt {
       c.add(hit);
     });
 
-    const hint = this.scene.add.text(0, 30, "classify · click or press a number", {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: "8px", color: "#5a5f73",
+    const hint = this.scene.add.text(0, 30, "Classify it: click, or press a number", {
+      fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.star3,
     }).setOrigin(0.5);
     c.add(hint);
 
@@ -229,11 +230,11 @@ export function showClassifyResult(scene, x, y, { className, label, result }) {
   const c = scene.add.container(x, y + OFFSET_Y).setDepth(51);
 
   const lines = [];
-  lines.push({ text: `${className} · ${label}`, size: 11, color: "#c9ccdb" });
+  lines.push({ text: `${className}, ${label}`, size: 15, color: PALETTE.star });
   if (result.called) {
     lines.push(correct
-      ? { text: "✓ CALLED IT", size: 12, color: "#4fd1a5" }
-      : { text: `called ${result.guessLabel}`, size: 10, color: "#9497ad" });
+      ? { text: "✓ Called it", size: 15, color: PALETTE.oiii }
+      : { text: `You called it ${result.guessLabel}`, size: 14, color: PALETTE.star2 });
   }
   // Progress toward going quiet in this family. It belongs HERE and not on the
   // prompt: the prompt sits under a galaxy whose family is the question, so
@@ -241,16 +242,16 @@ export function showClassifyResult(scene, x, y, { className, label, result }) {
   // costs nothing - and without it, certification arrives as a total surprise,
   // because nothing else ever tells you the prompt can stop.
   if (result.certifyText) {
-    lines.push({ text: result.certifyText, size: 9, color: "#5a5f73" });
+    lines.push({ text: result.certifyText, size: 13, color: PALETTE.star3 });
   }
   if (result.diagnostic) {
-    lines.push({ text: result.diagnostic, size: 9, color: "#9497ad", wrap: 300 });
+    lines.push({ text: result.diagnostic, size: 13, color: PALETTE.star2, wrap: 300 });
   }
 
   let yOff = 0;
   for (const l of lines) {
     const t = scene.add.text(0, yOff, l.text, {
-      fontFamily: '"IBM Plex Mono", monospace',
+      fontFamily: FONTS.cond,
       fontSize: `${l.size}px`,
       color: l.color,
       align: "center",
@@ -261,9 +262,9 @@ export function showClassifyResult(scene, x, y, { className, label, result }) {
   }
 
   const bg = scene.add.graphics();
-  bg.fillStyle(0x0c0f1c, 0.85);
+  bg.fillStyle(0x0c0d12, 0.85);
   bg.fillRoundedRect(-160, -8, 320, yOff + 12, 4);
-  bg.lineStyle(1, correct ? GOOD : 0x3a3f52, correct ? 0.6 : 0.5);
+  bg.lineStyle(1, correct ? GOOD : 0x333230, correct ? 0.6 : 0.5);
   bg.strokeRoundedRect(-160, -8, 320, yOff + 12, 4);
   c.addAt(bg, 0);
 

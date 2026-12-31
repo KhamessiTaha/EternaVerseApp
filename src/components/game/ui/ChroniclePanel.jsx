@@ -2,38 +2,41 @@
 //
 // The Chronicle ([L]): the universe's recorded history (significantEvents,
 // which the backend has been logging all along - milestones, extinctions,
-// anomaly spawns/resolutions, discoveries, upgrades) plus the ML predictor's
-// threat forecast, fetched on open. Events arrive with the universe object;
-// only the forecast needs its own request.
+// anomaly spawns/resolutions, discoveries, upgrades), the Hall of Legacies,
+// and the ML predictor's threat forecast, fetched when its tab is opened.
+// Events arrive with the universe object; only the forecast needs a request.
 import { useEffect, useMemo, useState } from 'react';
 import { getPredictions } from '../../../api/universeApi';
 import { ANOMALY_TYPE_MAP } from '../constants';
+import { Sheet } from './Sheet';
+import { yearsPhrase } from './hudCopy';
 
+// Each kind of event is a word in its meaning colour, not a pill.
 const TYPE_STYLE = {
-  milestone: { label: 'MILESTONE', cls: 'text-accent border-accent/40' },
-  anomaly_resolved: { label: 'RESOLVED', cls: 'text-good border-good/40' },
-  civilization: { label: 'CIVILIZATION', cls: 'text-good border-good/40' },
-  extinction: { label: 'EXTINCTION', cls: 'text-critical border-critical/40' },
-  catastrophe: { label: 'CATASTROPHE', cls: 'text-critical border-critical/40' },
-  universe_end: { label: 'TERMINUS', cls: 'text-critical border-critical/40' },
-  discovery: { label: 'DISCOVERY', cls: 'text-ink-dim border-line-bright' },
-  upgrade: { label: 'OUTFITTING', cls: 'text-accent border-accent/40' },
-  contact: { label: 'CONTACT', cls: 'text-good border-good/40' },
-  mission: { label: 'OBJECTIVE', cls: 'text-accent border-accent/40' },
-  cosmic_event: { label: 'EVENT', cls: 'text-[#4ec9e0] border-[#4ec9e0]/40' },
-  war: { label: 'WAR', cls: 'text-critical border-critical/40' },
+  milestone: { label: 'Milestone', cls: 'text-sodium' },
+  anomaly_resolved: { label: 'Resolved', cls: 'text-oiii' },
+  civilization: { label: 'Civilization', cls: 'text-oiii' },
+  extinction: { label: 'Extinction', cls: 'text-halpha' },
+  catastrophe: { label: 'Catastrophe', cls: 'text-halpha' },
+  universe_end: { label: 'Terminus', cls: 'text-halpha' },
+  discovery: { label: 'Discovery', cls: 'text-star-2' },
+  upgrade: { label: 'Outfitting', cls: 'text-hbeta' },
+  contact: { label: 'Contact', cls: 'text-oiii' },
+  mission: { label: 'Objective', cls: 'text-sodium' },
+  cosmic_event: { label: 'Event', cls: 'text-hbeta' },
+  war: { label: 'War', cls: 'text-halpha' },
 };
 
 // Unstyled types are raw anomaly-spawn events (their `type` is the anomaly
 // class, e.g. "blackHoleMerger")
-const styleFor = (type) => TYPE_STYLE[type] ?? { label: 'ANOMALY', cls: 'text-warn border-warn/40' };
+const styleFor = (type) => TYPE_STYLE[type] ?? { label: 'Anomaly', cls: 'text-sodium' };
 
 const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'milestones', label: 'Milestones' },
   { id: 'anomalies', label: 'Anomalies' },
   { id: 'civilizations', label: 'Civilizations' },
-  { id: 'player', label: 'Your Actions' },
+  { id: 'player', label: 'Your actions' },
 ];
 
 const groupOf = (type) => {
@@ -47,59 +50,73 @@ const MAX_SHOWN = 400;
 
 const riskColor = (risk) =>
   risk < 0.3
-    ? { text: 'text-good', bar: 'bg-good' }
+    ? { text: 'text-oiii', bar: 'bg-oiii' }
     : risk < 0.6
-    ? { text: 'text-warn', bar: 'bg-warn' }
-    : { text: 'text-critical', bar: 'bg-critical' };
+    ? { text: 'text-sodium', bar: 'bg-sodium' }
+    : { text: 'text-halpha', bar: 'bg-halpha' };
 
 const RISK_LEVEL_COLOR = {
-  low: 'text-good border-good/40',
-  medium: 'text-accent border-accent/40',
-  high: 'text-warn border-warn/40',
-  critical: 'text-critical border-critical/40',
+  low: 'text-oiii',
+  medium: 'text-hbeta',
+  high: 'text-sodium',
+  critical: 'text-halpha',
 };
 
 const END_CONDITION_LABELS = {
-  instabilityCollapse: 'Instability Collapse',
-  heatDeath: 'Heat Death',
+  instabilityCollapse: 'Instability collapse',
+  heatDeath: 'Heat death',
   bigRip: 'Big Rip',
-  maximumEntropy: 'Maximum Entropy',
+  maximumEntropy: 'Maximum entropy',
 };
+
+const TabButton = ({ active, onClick, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`font-cond text-[16px] pb-1.5 border-b-2 transition-colors ${
+      active ? 'border-star text-star' : 'border-transparent text-star-2 hover:text-star'
+    }`}
+  >
+    {children}
+  </button>
+);
+
+const Heading = ({ children }) => <h3 className="font-serif text-[21px] text-star mb-2">{children}</h3>;
 
 const RiskBar = ({ label, risk }) => {
   const c = riskColor(risk);
   return (
-    <div className="mb-2.5">
-      <div className="flex justify-between font-mono text-[10px] mb-1">
-        <span className="text-ink-faint uppercase tracking-wider">{label}</span>
+    <div className="mb-3">
+      <div className="flex justify-between text-[14px] mb-1">
+        <span className="text-star-2">{label}</span>
         <span className={`${c.text} tabular-nums`}>{Math.round(risk * 100)}%</span>
       </div>
-      <div className="h-[3px] bg-line">
+      <div className="h-[2px] bg-star/15">
         <div className={`h-full ${c.bar}`} style={{ width: `${Math.min(100, risk * 100)}%` }} />
       </div>
     </div>
   );
 };
 
-const ThreatForecast = ({ universeId, isOpen }) => {
+const ThreatForecast = ({ universeId }) => {
   const [forecast, setForecast] = useState(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !universeId) return;
+    if (!universeId) return;
     let cancelled = false;
     setError(false);
     getPredictions(universeId)
       .then((p) => { if (!cancelled) setForecast(p); })
       .catch(() => { if (!cancelled) setError(true); });
     return () => { cancelled = true; };
-  }, [isOpen, universeId]);
+  }, [universeId]);
 
   if (error) {
-    return <p className="font-mono text-[11px] text-critical p-5">Forecast unavailable.</p>;
+    return <p className="text-[15px] text-halpha">The forecast isn&apos;t available right now. Close the Chronicle and try again later.</p>;
   }
   if (!forecast) {
-    return <p className="font-mono text-[11px] text-ink-faint p-5 animate-pulse">Computing forecast…</p>;
+    return <p className="font-serif italic text-[15px] text-star-2 animate-pulse">Computing the forecast…</p>;
   }
 
   const { predictions, overallRisk, actionPriority } = forecast;
@@ -109,57 +126,54 @@ const ThreatForecast = ({ universeId, isOpen }) => {
   const levelCls = RISK_LEVEL_COLOR[overallRisk?.level] || RISK_LEVEL_COLOR.low;
 
   return (
-    <div className="p-5 font-mono">
-      <div className="flex items-center justify-between mb-5">
-        <span className="text-[9px] uppercase tracking-[0.2em] text-ink-faint">Overall Risk</span>
-        <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 border ${levelCls}`}>
-          {overallRisk?.level ?? 'unknown'} · {Math.round((overallRisk?.score ?? 0) * 100)}%
+    <div className="max-w-[560px]">
+      <div className="flex items-baseline justify-between mb-5">
+        <span className="font-serif text-[21px] text-star">Overall risk</span>
+        <span className={`text-[16px] font-medium ${levelCls}`}>
+          {overallRisk?.level ?? 'unknown'}, {Math.round((overallRisk?.score ?? 0) * 100)}%
         </span>
       </div>
 
       {stability && (
-        <div className="mb-5">
-          <div className="text-[9px] uppercase tracking-[0.2em] text-accent mb-2">Stability Outlook</div>
-          <div className="flex items-baseline gap-2 text-[13px] tabular-nums">
-            <span className="text-ink">{(stability.current * 100).toFixed(1)}%</span>
-            <span className="text-ink-faint">→</span>
-            <span className={stability.change < 0 ? 'text-warn' : 'text-good'}>
-              {(stability.predicted * 100).toFixed(1)}%
-            </span>
-          </div>
-        </div>
+        <section className="mb-6">
+          <Heading>Stability outlook</Heading>
+          <p className="text-[15px] text-star-2 tabular-nums">
+            <span className="text-star">{(stability.current * 100).toFixed(1)}%</span> now,{' '}
+            <span className={stability.change < 0 ? 'text-sodium' : 'text-oiii'}>{(stability.predicted * 100).toFixed(1)}%</span> predicted
+          </p>
+        </section>
       )}
 
       {anomalies && (
-        <div className="mb-5">
-          <div className="text-[9px] uppercase tracking-[0.2em] text-accent mb-2">Anomaly Emergence</div>
+        <section className="mb-6">
+          <Heading>Anomaly emergence</Heading>
           <RiskBar label="Probability" risk={anomalies.probability ?? 0} />
           {(anomalies.likelyTypes || []).map((t) => (
-            <div key={t.type} className="flex justify-between text-[10px] text-ink-dim">
+            <div key={t.type} className="flex justify-between text-[14px] text-star-2 py-0.5">
               <span>{ANOMALY_TYPE_MAP[t.type]?.label ?? t.type}</span>
               <span className="tabular-nums">{Math.round(t.probability * 100)}%</span>
             </div>
           ))}
-        </div>
+        </section>
       )}
 
-      <div className="mb-5">
-        <div className="text-[9px] uppercase tracking-[0.2em] text-accent mb-2">End Conditions</div>
+      <section className="mb-6">
+        <Heading>End conditions</Heading>
         {Object.entries(endRisks).map(([key, data]) => (
           <RiskBar key={key} label={END_CONDITION_LABELS[key] ?? key} risk={data.risk ?? 0} />
         ))}
-      </div>
+      </section>
 
       {(actionPriority || []).length > 0 && (
-        <div>
-          <div className="text-[9px] uppercase tracking-[0.2em] text-accent mb-2">Recommended Actions</div>
+        <section>
+          <Heading>Recommended actions</Heading>
           {actionPriority.map((a, i) => (
-            <div key={i} className="border border-line px-3 py-2 mb-2">
-              <div className="text-[10px] text-ink">{a.reason}</div>
-              {a.mitigation && <div className="text-[10px] text-ink-faint mt-0.5">{a.mitigation}</div>}
+            <div key={i} className="py-2.5 border-t border-star/[0.07] first:border-t-0">
+              <div className="text-[15px] text-star">{a.reason}</div>
+              {a.mitigation && <div className="font-serif text-[15px] text-star-2 mt-0.5">{a.mitigation}</div>}
             </div>
           ))}
-        </div>
+        </section>
       )}
     </div>
   );
@@ -168,43 +182,35 @@ const ThreatForecast = ({ universeId, isOpen }) => {
 // The Hall of Legacies: every people the player shepherded from first fire to
 // Type III. It is the game's accumulating trophy case - proof that the Chosen
 // Species arc is repeatable, and that a universe can hold more than one saga.
-const HallOfLegacies = ({ legacies }) => {
-  if (!legacies?.length) return null;
-  const fmtAge = (y) =>
-    y >= 1e9 ? `${(y / 1e9).toFixed(1)} Gyr` : `${Math.max(1, Math.round(y / 1e6))} Myr`;
-  return (
-    <div className="border-b border-line pb-3">
-      <div className="px-5 pt-4 pb-2">
-        <div className="font-sans text-[15px] text-ink font-medium flex items-center gap-2">
-          <span className="text-[#ffe9a8]">✦</span> Hall of Legacies
-        </div>
-        <div className="text-[9px] font-mono uppercase tracking-wider text-ink-faint">
-          {legacies.length} {legacies.length === 1 ? 'people ascended' : 'peoples ascended'}
-        </div>
-      </div>
-      <div className="px-5 space-y-2">
-        {[...legacies].reverse().map((l) => (
-          <div key={l.civId} className="border border-line/70 bg-void-raised px-3 py-2 font-mono">
-            <div className="flex items-baseline justify-between">
-              <span className="text-[12px] text-[#ffe9a8]">{l.designation}</span>
-              <span className="text-[9px] text-ink-faint tabular-nums">{l.ageGyr} Gyr</span>
-            </div>
-            <div className="text-[10px] text-ink-faint mt-0.5">
-              Shepherded {fmtAge(l.shepherdedFor || 0)}
-              {(l.uplifts || l.rescues || l.pacifies) ? ' · ' : ''}
-              {l.uplifts ? `${l.uplifts} uplift${l.uplifts > 1 ? 's' : ''} ` : ''}
-              {l.rescues ? `${l.rescues} rescue${l.rescues > 1 ? 's' : ''} ` : ''}
-              {l.pacifies ? `${l.pacifies} tempered` : ''}
-            </div>
+const HallOfLegacies = ({ legacies }) => (
+  <div className="max-w-[560px]">
+    <p className="font-serif text-[16px] text-star-2 mb-3">
+      {legacies.length} {legacies.length === 1 ? 'people' : 'peoples'} shepherded from first fire to Type III.
+    </p>
+    {[...legacies].reverse().map((l) => {
+      const deeds = [
+        l.uplifts ? `${l.uplifts} uplift${l.uplifts > 1 ? 's' : ''}` : null,
+        l.rescues ? `${l.rescues} rescue${l.rescues > 1 ? 's' : ''}` : null,
+        l.pacifies ? `${l.pacifies} tempered` : null,
+      ].filter(Boolean);
+      return (
+        <div key={l.civId} className="py-3 border-t border-star/[0.07] first:border-t-0">
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="font-serif text-[18px] text-sodium">{l.designation}</span>
+            <span className="text-[14px] text-star-2 tabular-nums">at {l.ageGyr} billion years</span>
           </div>
-        ))}
-      </div>
-    </div>
-  );
-};
+          <div className="text-[14px] text-star-2 mt-0.5">
+            Shepherded for {yearsPhrase(Math.max(1e6, l.shepherdedFor || 0))}{deeds.length ? `, ${deeds.join(', ')}` : ''}
+          </div>
+        </div>
+      );
+    })}
+  </div>
+);
 
 export const ChroniclePanel = ({ isOpen, onClose, universe }) => {
   const [filter, setFilter] = useState('all');
+  const [tab, setTab] = useState('history');
 
   const events = useMemo(
     () => [...(universe?.significantEvents || [])].reverse(), // newest first
@@ -221,93 +227,84 @@ export const ChroniclePanel = ({ isOpen, onClose, universe }) => {
   const milestonesAchieved = universe?.milestones
     ? Object.values(universe.milestones).filter(Boolean).length
     : 0;
+  const legacies = universe?.legacies || [];
+  const shownTab = tab === 'legacies' && legacies.length === 0 ? 'history' : tab;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] h-[85vh] max-w-6xl bg-void border border-line overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div>
-            <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Chronicle</h2>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">
-              History of {universe?.name || 'this universe'}
-            </p>
-          </div>
-          <div className="flex items-center gap-6 font-mono">
-            <div className="text-right">
-              <div className="text-[9px] text-ink-faint uppercase tracking-wider">Events</div>
-              <div className="text-ink text-sm tabular-nums">{events.length}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-[9px] text-ink-faint uppercase tracking-wider">Milestones</div>
-              <div className="text-accent text-sm tabular-nums">{milestonesAchieved}</div>
-            </div>
-            <button
-              onClick={onClose}
-              className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-            >
-              CLOSE [L]
-            </button>
-          </div>
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title="Chronicle"
+      closeKey="L"
+      lede={`What happened in ${universe?.name || 'this universe'}, in the order it happened. ${events.length} ${events.length === 1 ? 'event' : 'events'} recorded, ${milestonesAchieved} ${milestonesAchieved === 1 ? 'milestone' : 'milestones'} reached.`}
+    >
+      <div className="h-full flex flex-col">
+        <div className="flex gap-6 border-b border-star/10 shrink-0">
+          <TabButton active={shownTab === 'history'} onClick={() => setTab('history')}>History</TabButton>
+          {legacies.length > 0 && (
+            <TabButton active={shownTab === 'legacies'} onClick={() => setTab('legacies')}>Hall of Legacies</TabButton>
+          )}
+          <TabButton active={shownTab === 'forecast'} onClick={() => setTab('forecast')}>Threat forecast</TabButton>
         </div>
 
-        <div className="flex-1 flex min-h-0">
-          {/* Timeline */}
-          <div className="flex-1 min-w-0 flex flex-col">
-            <div className="flex gap-1.5 px-5 py-3 border-b border-line">
+        {shownTab === 'history' && (
+          <div className="flex-1 min-h-0 flex flex-col pt-3">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 shrink-0 pb-2">
               {FILTERS.map((f) => (
                 <button
                   key={f.id}
+                  type="button"
                   onClick={() => setFilter(f.id)}
-                  className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 border transition-colors ${
-                    filter === f.id
-                      ? 'border-accent text-accent'
-                      : 'border-line text-ink-faint hover:text-ink hover:border-line-bright'
-                  }`}
+                  className={`text-[14px] transition-colors ${filter === f.id ? 'text-star underline underline-offset-4 decoration-star/60' : 'text-star-2 hover:text-star'}`}
                 >
                   {f.label}
                 </button>
               ))}
             </div>
+            <div className="text-[13px] text-star-3 pb-1 shrink-0 grid grid-cols-[72px_100px_1fr] gap-3">
+              <span className="text-right">Billion years</span>
+            </div>
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto">
               {filtered.length === 0 && (
-                <p className="font-mono text-xs text-ink-faint p-5">
-                  Nothing recorded yet. The universe is young - give it time.
+                <p className="font-serif text-[15px] text-star-2 py-2">
+                  Nothing recorded yet. The universe is young; give it time.
                 </p>
               )}
               {filtered.slice(0, MAX_SHOWN).map((event, i) => {
                 const style = styleFor(event.type);
                 return (
-                  <div key={i} className="flex items-baseline gap-3 px-5 py-2 border-b border-line/50 font-mono">
-                    <span className="text-[10px] text-ink-faint tabular-nums w-20 shrink-0 text-right">
-                      {event.ageGyr ?? ((event.age || 0) / 1e9).toFixed(3)} Gyr
+                  <div key={i} className="grid grid-cols-[72px_100px_1fr] gap-3 items-baseline py-2 border-t border-star/[0.07] first:border-t-0">
+                    <span className="text-[14px] text-star-2 tabular-nums text-right">
+                      {event.ageGyr ?? ((event.age || 0) / 1e9).toFixed(3)}
                     </span>
-                    <span className={`text-[9px] uppercase tracking-wider px-1.5 py-0.5 border shrink-0 ${style.cls}`}>
-                      {style.label}
-                    </span>
-                    <span className="text-[12px] text-ink-dim min-w-0">{event.description}</span>
+                    <span className={`text-[14px] ${style.cls}`}>{style.label}</span>
+                    <span className="text-[15px] text-star min-w-0">{event.description}</span>
                   </div>
                 );
               })}
               {filtered.length > MAX_SHOWN && (
-                <p className="font-mono text-[10px] text-ink-faint px-5 py-3">
+                <p className="text-[14px] text-star-3 py-3">
                   Showing the {MAX_SHOWN} most recent of {filtered.length} events.
                 </p>
               )}
             </div>
           </div>
+        )}
 
-          {/* Meta column: the Hall of Legacies, then the threat forecast */}
-          <div className="w-[320px] shrink-0 border-l border-line overflow-y-auto">
-            <HallOfLegacies legacies={universe?.legacies} />
-            <div className="px-5 pt-4 pb-1">
-              <div className="font-sans text-[15px] text-ink font-medium">Threat Forecast</div>
-              <div className="text-[9px] font-mono uppercase tracking-wider text-ink-faint">Predictive model</div>
-            </div>
-            <ThreatForecast universeId={universe?._id} isOpen={isOpen} />
+        {shownTab === 'legacies' && (
+          <div className="flex-1 min-h-0 overflow-y-auto pt-4">
+            <HallOfLegacies legacies={legacies} />
           </div>
-        </div>
+        )}
+
+        {shownTab === 'forecast' && (
+          <div className="flex-1 min-h-0 overflow-y-auto pt-4">
+            <p className="font-serif italic text-[15px] text-star-2 mb-4">From the predictive model, for the next stretch of this universe.</p>
+            <ThreatForecast universeId={universe?._id} />
+          </div>
+        )}
       </div>
-    </div>
+    </Sheet>
   );
 };

@@ -28,9 +28,9 @@ export const getCosmicPhaseLabel = (phase) => {
 };
 
 export const formatTrend = (trend) => {
-  if (!trend || Math.abs(trend) < 0.01) return '→ stable';
-  if (trend > 0.05) return '↑ improving rapidly';
-  if (trend > 0.01) return '↑ improving';
-  if (trend > -0.05) return '↓ declining';
-  return '↓ declining rapidly';
+  if (!trend || Math.abs(trend) < 0.01) return 'stable';
+  if (trend > 0.05) return 'improving fast';
+  if (trend > 0.01) return 'improving';
+  if (trend > -0.05) return 'declining';
+  return 'declining fast';
 };

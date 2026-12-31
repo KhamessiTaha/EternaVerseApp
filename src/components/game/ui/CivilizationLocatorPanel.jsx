@@ -10,14 +10,16 @@ import { useMemo, useState } from 'react';
 import { civDesignation, civAttitude } from '../utils';
 import { civScale, civInDistress } from '../world/civPlacement.js';
 import { civUnderSiege } from '../combat/fleetModel.js';
+import { Sheet } from './Sheet';
+import { Button, Key } from './primitives';
 
 // Filters mirror the buckets a player thinks in. "Under siege" comes first
 // because it is the only one with a clock on it - those worlds can die while
 // you read the list.
 const FILTERS = [
   { id: 'all', label: 'All', match: () => true },
-  { id: 'siege', label: '⚔ Under siege', match: (c, ctx) => !!ctx.siegeOf(c) },
-  { id: 'distress', label: '⚠ Distress', match: (c) => civInDistress(c) },
+  { id: 'siege', label: 'Under siege', match: (c, ctx) => !!ctx.siegeOf(c) },
+  { id: 'distress', label: 'In distress', match: (c) => civInDistress(c) },
   { id: 'friendly', label: 'Friendly', match: (c) => ['worship', 'friendly'].includes(civAttitude(c)) },
   { id: 'neutral', label: 'Neutral', match: (c) => civAttitude(c) === 'neutral' },
   { id: 'wary', label: 'Wary', match: (c) => civAttitude(c) === 'wary' },
@@ -25,18 +27,18 @@ const FILTERS = [
 ];
 
 const SCALE_LABEL = {
-  Type0: 'Type 0 · Planetary',
-  Type1: 'Type I · Stellar',
-  Type2: 'Type II · Stellar',
-  Type3: 'Type III · Galactic',
+  Type0: 'Type 0, planetary',
+  Type1: 'Type I, stellar',
+  Type2: 'Type II, stellar',
+  Type3: 'Type III, galactic',
 };
 
 const ATTITUDE_STYLE = {
-  worship: { label: 'WORSHIP', cls: 'text-accent border-accent/40' },
-  friendly: { label: 'FRIENDLY', cls: 'text-good border-good/40' },
-  neutral: { label: 'NEUTRAL', cls: 'text-ink-dim border-line' },
-  wary: { label: 'WARY', cls: 'text-warn border-warn/40' },
-  hostile: { label: 'HOSTILE', cls: 'text-critical border-critical/40' },
+  worship: { label: 'Worships you', cls: 'text-curator' },
+  friendly: { label: 'Friendly', cls: 'text-oiii' },
+  neutral: { label: 'Neutral', cls: 'text-star-2' },
+  wary: { label: 'Wary', cls: 'text-sodium' },
+  hostile: { label: 'Hostile', cls: 'text-halpha' },
 };
 
 const depthOf = (type) => ({ galactic: 0, stellar: 1, planetary: 2 }[civScale(type)] ?? 0);
@@ -71,115 +73,88 @@ export const CivilizationLocatorPanel = ({ isOpen, onClose, universe, activeCivI
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] max-w-lg max-h-[82vh] bg-void border border-line overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div>
-            <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Civilization Locator</h2>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">
-              {civs.length} of {allCivs.length} {allCivs.length === 1 ? 'civilization' : 'civilizations'}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-          >
-            CLOSE [B]
-          </button>
-        </div>
-
-        {/* Attitude filters */}
-        <div className="flex flex-wrap gap-1.5 px-5 py-2.5 border-b border-line">
-          {FILTERS.map((f) => {
-            const n = allCivs.filter((c) => f.match(c, ctx)).length;
-            return (
-              <button
-                key={f.id}
-                onClick={() => setFilter(f.id)}
-                className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 border transition-colors ${
-                  filter === f.id ? 'border-accent text-accent' : 'border-line text-ink-faint hover:text-ink hover:border-line-bright'
-                }`}
-              >
-                {f.label} {n > 0 ? `· ${n}` : ''}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex-1 overflow-y-auto">
-          {civs.length === 0 && (
-            <p className="font-mono text-xs text-ink-faint p-5">
-              {allCivs.length === 0
-                ? 'No living civilizations yet. Life takes billions of years to arise — let the universe age, or seed some in the Dev panel.'
-                : 'None match this filter.'}
-            </p>
-          )}
-          {civs.map((civ) => {
-            const active = civ.id === activeCivId;
-            const att = ATTITUDE_STYLE[civAttitude(civ)] ?? ATTITUDE_STYLE.neutral;
-            const attackerId = ctx.siegeOf(civ);
-            const distress = civInDistress(civ);
-            return (
-              <div
-                key={civ.id}
-                className={`flex items-center gap-3 px-5 py-3 border-b border-line/50 ${active ? 'bg-void-raised' : ''}`}
-              >
-                <div className="min-w-0 flex-1 font-mono">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] text-ink">{civDesignation(civ.id)}</span>
-                    {attackerId && (
-                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 border text-critical border-critical animate-pulse">
-                        ⚔ UNDER SIEGE
-                      </span>
-                    )}
-                    {!attackerId && distress && (
-                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 border text-critical border-critical/50 animate-pulse">
-                        ⚠ DISTRESS
-                      </span>
-                    )}
-                    <span className={`text-[9px] uppercase tracking-wider px-1.5 py-0.5 border ${att.cls}`}>
-                      {att.label}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-ink-faint mt-0.5">
-                    {SCALE_LABEL[civ.type] ?? civ.type}
-                    {attackerId && (
-                      <span className="text-critical">
-                        {' · '}under attack by {civDesignation(attackerId)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {active ? (
-                  <button
-                    onClick={onStop}
-                    className="shrink-0 font-mono text-[11px] tracking-wider uppercase text-accent border border-accent px-3 py-1.5"
-                  >
-                    Guiding ✓
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => onGuide(civ.id)}
-                    className={`shrink-0 font-mono text-[11px] tracking-wider uppercase px-3 py-1.5 border transition-colors ${
-                      attackerId
-                        ? 'text-critical border-critical hover:bg-critical/10'
-                        : 'text-ink-dim hover:text-ink border-line-bright hover:border-accent'
-                    }`}
-                  >
-                    {attackerId ? 'Intervene →' : 'Guide me →'}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="border-t border-line px-5 py-2.5 font-mono text-[10px] text-ink-faint leading-relaxed">
-          A green arrow will point you to your target — one descent at a time. Press
-          <span className="text-ink-dim"> ENTER</span> to descend into a marked structure,
-          <span className="text-ink-dim"> BACKSPACE</span> to back out.
-        </div>
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title="Peoples"
+      closeKey="B"
+      lede={
+        allCivs.length === 0
+          ? 'No living civilizations yet.'
+          : `${allCivs.length} living ${allCivs.length === 1 ? 'civilization' : 'civilizations'}. Pick one and an arrow will lead you to it.`
+      }
+      footer={
+        <p className="text-[14px] text-star-3 leading-relaxed">
+          The arrow leads one descent at a time. <Key>Enter</Key> descends into a marked structure,{' '}
+          <Key>Backspace</Key> backs out.
+        </p>
+      }
+    >
+      {/* Filters: plain text, the count beside each, the chosen one underlined */}
+      <div className="flex flex-wrap gap-x-5 gap-y-2 mb-4">
+        {FILTERS.map((f) => {
+          const n = allCivs.filter((c) => f.match(c, ctx)).length;
+          const on = filter === f.id;
+          const danger = f.id === 'siege' && n > 0;
+          return (
+            <button
+              key={f.id}
+              onClick={() => setFilter(f.id)}
+              className={`font-cond text-[15px] pb-0.5 border-b-2 transition-colors ${
+                on ? 'border-star text-star' : danger ? 'border-transparent text-halpha' : 'border-transparent text-star-3 hover:text-star-2'
+              }`}
+            >
+              {f.label}
+              {n > 0 && <span className="ml-1.5 tabular-nums text-star-3">{n}</span>}
+            </button>
+          );
+        })}
       </div>
-    </div>
+
+      {civs.length === 0 && (
+        <p className="font-serif text-[16px] text-star-2 leading-relaxed">
+          {allCivs.length === 0
+            ? 'Life takes billions of years to arise. Let the universe age, or throw a life comet at a planet to start one sooner.'
+            : 'None match this filter.'}
+        </p>
+      )}
+
+      {civs.map((civ) => {
+        const active = civ.id === activeCivId;
+        const att = ATTITUDE_STYLE[civAttitude(civ)] ?? ATTITUDE_STYLE.neutral;
+        const attackerId = ctx.siegeOf(civ);
+        const distress = civInDistress(civ);
+        return (
+          <div
+            key={civ.id}
+            className={`flex items-center gap-4 py-3 border-t border-star/[0.07] first-of-type:border-t-0 ${
+              attackerId ? 'border-l-2 border-l-halpha pl-3' : active ? 'border-l-2 border-l-hbeta pl-3' : ''
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <span className="font-serif text-[19px] text-star">{civDesignation(civ.id)}</span>
+                <span className={`text-[14px] ${att.cls}`}>{att.label}</span>
+              </div>
+              <div className="text-[14px] text-star-3 mt-0.5">
+                {SCALE_LABEL[civ.type] ?? civ.type}
+                {attackerId && <span className="text-halpha">, under siege by {civDesignation(attackerId)}</span>}
+                {!attackerId && distress && <span className="text-sodium">, in distress</span>}
+              </div>
+            </div>
+            {active ? (
+              <div className="shrink-0 flex items-baseline gap-3">
+                <span className="text-[14px] text-hbeta">Guiding</span>
+                <Button variant="quiet" onClick={onStop}>Stop</Button>
+              </div>
+            ) : (
+              <Button variant={attackerId ? 'primary' : 'secondary'} onClick={() => onGuide(civ.id)} className="shrink-0">
+                {attackerId ? 'Intervene' : 'Guide me'}
+              </Button>
+            )}
+          </div>
+        );
+      })}
+    </Sheet>
   );
 };

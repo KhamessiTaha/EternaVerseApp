@@ -21,10 +21,11 @@ const BigBangPage = lazy(() => import("./pages/BigBangPage"));
 const GameplayPage = lazy(() => import("./pages/GameplayPage"));
 // Dev-only contact sheet for the object bakes; never part of a production build.
 const BakeSheet = import.meta.env.DEV ? lazy(() => import("./pages/dev/BakeSheet")) : null;
+const UiSheet = import.meta.env.DEV ? lazy(() => import("./pages/dev/UiSheet")) : null;
 
 const EngineLoader = () => (
   <div className="flex items-center justify-center h-full min-h-[60vh]">
-    <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-faint animate-pulse">
+    <p className="font-serif italic text-[18px] text-star-2 animate-pulse">
       Preparing the universe…
     </p>
   </div>
@@ -39,7 +40,7 @@ function App() {
   return (
     <ToastProvider>
     <Router>
-      <div className="flex flex-col min-h-screen bg-void">
+      <div className="flex flex-col min-h-screen bg-space">
         {/* Global Navbar - Fixed height, doesn't flex */}
         <NavHeader />
 
@@ -91,6 +92,7 @@ function App() {
               }
             />
             {BakeSheet && <Route path="/dev/bake-sheet" element={<BakeSheet />} />}
+            {UiSheet && <Route path="/dev/ui-sheet" element={<UiSheet />} />}
           </Routes>
           </Suspense>
         </main>

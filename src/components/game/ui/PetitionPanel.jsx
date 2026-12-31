@@ -3,24 +3,26 @@
 // A civilization's petition to the player - pushed by the backend
 // (utils/petitionSystem.js) when a civ you've met needs an answer. The civ is
 // the actor here; you choose, and the server applies the outcome. Options that
-// cost RP name the price; the server re-validates it.
+// cost research name the price; the server re-validates it.
 import { useState } from 'react';
 import { SECTORS_PER_STEP, petitionStepsLeft } from '../world/travelConfig';
+import { Sheet } from './Sheet';
+import { Button } from './primitives';
 
 const PERSONALITY = {
-  militant: { label: 'MILITANT', cls: 'text-critical border-critical/40' },
-  devout: { label: 'DEVOUT', cls: 'text-[#f5cf7a] border-[#f5cf7a]/40' },
-  scholarly: { label: 'SCHOLARLY', cls: 'text-accent border-accent/40' },
-  mercantile: { label: 'MERCANTILE', cls: 'text-good border-good/40' },
-  insular: { label: 'INSULAR', cls: 'text-ink-dim border-line-bright' },
+  militant: { label: 'militant', cls: 'text-halpha' },
+  devout: { label: 'devout', cls: 'text-sodium' },
+  scholarly: { label: 'scholarly', cls: 'text-hbeta' },
+  mercantile: { label: 'mercantile', cls: 'text-oiii' },
+  insular: { label: 'insular', cls: 'text-star-2' },
 };
 
 const KIND_LABEL = {
-  crisis: 'DISTRESS CALL',
-  aid: 'PLEA FOR AID',
-  threat: 'ULTIMATUM',
-  tribute: 'OFFERING',
-  knowledge: 'EXCHANGE',
+  crisis: 'A distress call',
+  aid: 'A plea for aid',
+  threat: 'An ultimatum',
+  tribute: 'An offering',
+  knowledge: 'An exchange',
 };
 
 export const PetitionPanel = ({ petition, onRespond, onClose, simStep }) => {
@@ -37,66 +39,51 @@ export const PetitionPanel = ({ petition, onRespond, onClose, simStep }) => {
     setErr(null);
     const data = await onRespond(petition.civId, petition.id, optionId);
     setBusy(false);
-    if (!data?.ok) setErr(data?.error || 'Transmission failed - try again');
+    if (!data?.ok) setErr(data?.error || 'The transmission failed. Choose again.');
     // On success the parent updates the universe, which clears this petition.
   };
 
+  // Travel is the clock: the deadline is in steps, and steps are flight.
+  const stepsLeft = simStep !== undefined ? petitionStepsLeft(petition, simStep) : null;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] max-w-lg bg-void border border-accent/40 overflow-hidden flex flex-col">
-        <div className="border-b border-line px-5 py-4">
-          <p className="text-accent text-[10px] font-mono tracking-[0.25em] uppercase mb-1 animate-pulse">
-            Incoming Transmission
-          </p>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="font-sans text-ink font-medium text-xl tracking-wide">{petition.civName}</h2>
-            <span className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 border ${persona.cls}`}>
-              {persona.label}
-            </span>
-            <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 border border-line-bright text-ink-faint">
-              {KIND_LABEL[petition.kind] || 'PETITION'}
-            </span>
-          </div>
-        </div>
-
-        <div className="px-6 py-6">
-          <p className="text-ink-dim text-[14px] leading-relaxed font-sans italic">
-            &ldquo;{petition.text}&rdquo;
-          </p>
-          {/* Travel is the clock: the deadline is in steps, and steps are flight. */}
-          {simStep !== undefined && (() => {
-            const n = petitionStepsLeft(petition, simStep);
-            return (
-              <p className="mt-3 font-mono text-[11px] tracking-wide text-ink-faint">
-                Answer within {n} steps (≈ {n * SECTORS_PER_STEP} sectors of flight)
-              </p>
-            );
-          })()}
-        </div>
-
-        <div className="px-5 pb-5 flex flex-col gap-2">
-          {(petition.options || []).map((opt) => (
-            <button
-              key={opt.id}
-              onClick={() => choose(opt.id)}
-              disabled={busy}
-              className="font-mono text-[12px] tracking-wide px-4 py-2.5 border border-line text-ink-dim hover:text-ink hover:border-accent text-left transition-colors disabled:opacity-40"
-            >
-              {opt.label}
-            </button>
-          ))}
-
-          {err && <div className="font-mono text-[11px] text-critical mt-1">{err}</div>}
-
-          <button
-            onClick={onClose}
-            disabled={busy}
-            className="mt-2 font-mono text-[10px] tracking-wider uppercase text-ink-faint hover:text-ink-dim self-end disabled:opacity-40"
-          >
-            Decide later
-          </button>
-        </div>
+    <Sheet
+      isOpen
+      onClose={busy ? () => {} : onClose}
+      title={petition.civName}
+      footer={
+        <Button variant="quiet" onClick={onClose} disabled={busy}>Decide later</Button>
+      }
+    >
+      <div className="-mt-1 text-[16px] text-star-2">
+        <span className="text-sodium">Incoming transmission.</span> {KIND_LABEL[petition.kind] || 'A petition'}, from a{' '}
+        <span className={persona.cls}>{persona.label}</span> people.
       </div>
-    </div>
+
+      <blockquote className="mt-5 font-serif italic font-light text-[21px] leading-relaxed text-star max-w-[560px]">
+        &ldquo;{petition.text}&rdquo;
+      </blockquote>
+      {stepsLeft !== null && (
+        <p className="mt-3 text-[15px] text-star-2">
+          Answer within {stepsLeft} {stepsLeft === 1 ? 'step' : 'steps'}, about {stepsLeft * SECTORS_PER_STEP} sectors of flight.
+        </p>
+      )}
+
+      <div className="mt-6">
+        {(petition.options || []).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => choose(opt.id)}
+            disabled={busy}
+            className="block w-full text-left -ml-3 pl-2.5 py-3 border-l-2 border-transparent border-t border-t-star/[0.07] first:border-t-0 enabled:hover:border-l-star enabled:hover:bg-star/[0.05] text-[17px] font-medium text-star disabled:text-star-3 transition-colors"
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      {err && <p className="mt-3 text-[15px] text-halpha">{err}</p>}
+    </Sheet>
   );
 };

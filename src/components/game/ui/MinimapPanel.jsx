@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHUNK_SIZE } from '../constants';
 import { getSettings, onSettingsChange, MINIMAP_SIZES } from '../settings.js';
+import { PALETTE } from './theme';
+import { Key } from './primitives';
 
-const VOID_RAISED = '#0c0f1c';
-const LINE = '#1e2540';
-const ACCENT = '#dfa73f';
-const WARN = '#e0824a';
-const GOOD = '#4fd1a5';
-const INK_FAINT = '#565a72';
+// The radar in the Spectral lines palette: starlight on near-black, tears in
+// halpha, life in oiii, the ship itself in plain starlight.
+const SCOPE = 'rgba(5,6,11,0.82)';
+const HAIR = '#333230';
 
-// Kardashev type -> beacon color (mirrors CivilizationSystem.CIV_TYPE_COLORS)
+// Kardashev type -> beacon colour, by meaning: a young people in starlight,
+// a living world oiii, a star-harvester sodium, a galactic power hbeta.
 const CIV_COLORS = {
-  Type0: '#9497ad',
-  Type1: '#4fd1a5',
-  Type2: '#dfa73f',
-  Type3: '#8b7bd8',
+  Type0: PALETTE.star2,
+  Type1: PALETTE.oiii,
+  Type2: PALETTE.sodium,
+  Type3: PALETTE.hbeta,
 };
 
 export const MinimapPanel = ({ minimapData, onMapToggle }) => {
@@ -41,7 +42,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
     ctx.arc(radius, radius, radius - 1, 0, Math.PI * 2);
     ctx.clip();
 
-    ctx.fillStyle = VOID_RAISED;
+    ctx.fillStyle = SCOPE;
     ctx.fillRect(0, 0, size, size);
 
     const scale = size / (CHUNK_SIZE * 3);
@@ -56,13 +57,13 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
         const y = centerY + chunkOffsetY * scale;
         const w = CHUNK_SIZE * scale;
 
-        ctx.strokeStyle = LINE;
+        ctx.strokeStyle = HAIR;
         ctx.lineWidth = 1;
         ctx.strokeRect(x, y, w, w);
 
         if (chunk.stars) {
           ctx.globalAlpha = 0.5;
-          ctx.fillStyle = '#e9e7f2';
+          ctx.fillStyle = PALETTE.star;
           chunk.stars.forEach((star) => {
             const starX = x + (star.x % CHUNK_SIZE) * scale;
             const starY = y + (star.y % CHUNK_SIZE) * scale;
@@ -79,13 +80,13 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
         const ay = centerY + (anomaly.y - player.y) * scale;
         if (ax < 0 || ax > size || ay < 0 || ay > size) return;
 
-        ctx.fillStyle = anomaly.isBackend ? WARN : INK_FAINT;
+        ctx.fillStyle = anomaly.isBackend ? PALETTE.halpha : PALETTE.star3;
         ctx.beginPath();
         ctx.arc(ax, ay, 2.5, 0, Math.PI * 2);
         ctx.fill();
 
         if (anomaly.isBackend) {
-          ctx.strokeStyle = WARN;
+          ctx.strokeStyle = PALETTE.halpha;
           ctx.lineWidth = 1;
           ctx.globalAlpha = 0.5;
           ctx.beginPath();
@@ -117,7 +118,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
     // Live cosmic events: pulsing 4-point star, kind-colored. Drawn at the
     // radar edge (clamped) when out of range so it acts as a direction hint.
     if (events) {
-      const EVENT_COLORS = { supernova: '#e0824a', comet: '#4ec9e0', derelict: '#9497ad', lifeComet: '#7fffd4' };
+      const EVENT_COLORS = { supernova: PALETTE.sodium, comet: PALETTE.hbeta, derelict: PALETTE.star2, lifeComet: PALETTE.oiii };
       const pulse = 1 + Math.sin(Date.now() / 180) * 0.35;
       events.forEach((ev) => {
         let ex = (ev.x - player.x) * scale;
@@ -128,7 +129,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
         const px = centerX + ex, py = centerY + ey;
         const r = 4 * pulse;
 
-        ctx.fillStyle = EVENT_COLORS[ev.kind] || ACCENT;
+        ctx.fillStyle = EVENT_COLORS[ev.kind] || PALETTE.sodium;
         ctx.beginPath();
         ctx.moveTo(px, py - r);
         ctx.lineTo(px + r * 0.35, py - r * 0.35);
@@ -144,7 +145,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
     }
 
     // Radial sweep grid lines
-    ctx.strokeStyle = LINE;
+    ctx.strokeStyle = HAIR;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(centerX, radius * 0.15);
@@ -157,7 +158,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
       ctx.save();
       ctx.translate(centerX, centerY);
       ctx.rotate(player.rotation || 0);
-      ctx.fillStyle = GOOD;
+      ctx.fillStyle = PALETTE.star;
       ctx.beginPath();
       ctx.moveTo(0, -5);
       ctx.lineTo(-3.5, 3.5);
@@ -169,7 +170,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
 
     ctx.restore();
 
-    ctx.strokeStyle = '#2c3560';
+    ctx.strokeStyle = HAIR;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(radius, radius, radius - 1, 0, Math.PI * 2);
@@ -184,18 +185,20 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
     <div className="pointer-events-auto flex flex-col items-center">
       <div className="relative">
         <canvas ref={canvasRef} width={size} height={size} className="rounded-full" />
+      </div>
+      <div className="mt-2 flex items-center gap-3 font-cond text-[14px]">
         {activeBackend > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-warn text-void text-[9px] font-mono font-semibold flex items-center justify-center">
-            {activeBackend}
+          <span className="text-halpha tabular-nums" title="Critical tears in the fabric, marked red on the radar">
+            {activeBackend} {activeBackend === 1 ? 'tear' : 'tears'}
           </span>
         )}
+        <button
+          onClick={onMapToggle}
+          className="flex items-center text-star-2 hover:text-star transition-colors"
+        >
+          Full map<Key>M</Key>
+        </button>
       </div>
-      <button
-        onClick={onMapToggle}
-        className="mt-2 text-[9px] tracking-wider uppercase text-ink-faint hover:text-accent transition-colors font-mono"
-      >
-        Scope · [M] Full Map
-      </button>
     </div>
   );
 };

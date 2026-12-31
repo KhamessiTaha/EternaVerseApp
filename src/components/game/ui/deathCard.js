@@ -14,19 +14,24 @@
 // Drawn at 1200x630 - the Open Graph ratio - so it previews correctly when
 // pasted into Discord, X, or a message.
 import { sceneFor } from '../content/universeEnds';
+import { PALETTE, FONTS } from './theme';
 
 const W = 1200;
 const H = 630;
 
-const INK = '#c9ccdb';
-const FAINT = '#5a5f73';
-const DIM = '#9497ad';
-const ACCENT = '#dfa73f';
-const GOOD = '#4fd1a5';
-const CRIT = '#e0524a';
+// Spectral lines: the same palette and the same two faces as the game, so a
+// card in a feed looks like the place it came from.
+const INK = PALETTE.star;
+const DIM = PALETTE.star2;
+const FAINT = PALETTE.star3;
+const SODIUM = PALETTE.sodium;
+const LIFE = PALETTE.oiii;
+const DANGER = PALETTE.halpha;
+const SPACE = '#05060B'; // the game's space token
+const HAIR = '#333230'; // hair-bright
 
-const mono = (size, weight = '') =>
-  `${weight} ${size}px "IBM Plex Mono", ui-monospace, monospace`.trim();
+const cond = (size, weight = '') => `${weight} ${size}px ${FONTS.cond}`.trim();
+const serif = (size, weight = '', style = '') => `${style} ${weight} ${size}px ${FONTS.serif}`.trim();
 
 const big = (n) => {
   if (!n) return '0';
@@ -64,10 +69,10 @@ function drawStars(ctx, seedStr) {
 
 function stat(ctx, x, y, label, value, color = INK) {
   ctx.fillStyle = FAINT;
-  ctx.font = mono(13);
-  ctx.fillText(label.toUpperCase(), x, y);
+  ctx.font = cond(16);
+  ctx.fillText(label, x, y);
   ctx.fillStyle = color;
-  ctx.font = mono(26, '600');
+  ctx.font = serif(34, '300');
   ctx.fillText(value, x, y + 32);
 }
 
@@ -97,7 +102,7 @@ export function renderDeathCard(universe) {
 
   // Ground + a wash of the death's own colour, so a heat death and a big rip
   // are different objects at a glance in a feed.
-  ctx.fillStyle = '#08090f';
+  ctx.fillStyle = SPACE;
   ctx.fillRect(0, 0, W, H);
   drawStars(ctx, code + name);
 
@@ -107,26 +112,26 @@ export function renderDeathCard(universe) {
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.strokeStyle = '#20232f';
+  ctx.strokeStyle = HAIR;
   ctx.lineWidth = 2;
   ctx.strokeRect(24, 24, W - 48, H - 48);
 
   // Header
-  ctx.fillStyle = CRIT;
-  ctx.font = mono(15, '600');
-  ctx.fillText('UNIVERSE ENDED', 64, 92);
+  ctx.fillStyle = DANGER;
+  ctx.font = cond(18, '500');
+  ctx.fillText('This universe has ended', 64, 92);
 
   ctx.fillStyle = INK;
-  ctx.font = `300 58px "Inter", system-ui, sans-serif`;
+  ctx.font = serif(62, '300');
   ctx.fillText(scene.title, 64, 154);
 
   ctx.fillStyle = DIM;
-  ctx.font = mono(17);
+  ctx.font = cond(19);
   ctx.fillText(name, 64, 190);
 
   // The line that carries the feeling, wrapped by hand.
-  ctx.fillStyle = FAINT;
-  ctx.font = `italic 17px "Inter", system-ui, sans-serif`;
+  ctx.fillStyle = DIM;
+  ctx.font = serif(19, '300', 'italic');
   const words = (scene.line || '').split(' ');
   let line = '';
   let ly = 232;
@@ -144,37 +149,36 @@ export function renderDeathCard(universe) {
   // What it was
   stat(ctx, 64, 372, 'Final age', `${ageGyr} Gyr`);
   stat(ctx, 300, 372, 'Peoples met', String(met));
-  stat(ctx, 520, 372, 'Saved', String(saved), saved ? GOOD : INK);
-  stat(ctx, 700, 372, 'Lost', String(lost), lost ? CRIT : INK);
+  stat(ctx, 520, 372, 'Saved', String(saved), saved ? LIFE : INK);
+  stat(ctx, 700, 372, 'Lost', String(lost), lost ? DANGER : INK);
   stat(ctx, 880, 372, 'Galaxies', big(c.galaxies ?? cs.galaxyCount));
 
   // What outlived it - the headline, by name, if there is one.
   if (ascended.length > 0) {
-    ctx.fillStyle = ACCENT;
-    ctx.font = mono(13, '600');
-    ctx.fillText('OUTLIVED IT', 64, 466);
+    ctx.fillStyle = LIFE;
+    ctx.font = cond(16, '500');
+    ctx.fillText(ascended.length === 1 ? 'A people outlived it' : 'Peoples outlived it', 64, 466);
     ctx.fillStyle = INK;
-    ctx.font = `400 24px "Inter", system-ui, sans-serif`;
-    const names = ascended.map((a) => a.designation || a.civId).slice(0, 2).join(' · ');
+    ctx.font = serif(28);
+    const names = ascended.map((a) => a.designation || a.civId).slice(0, 2).join(' and ');
     ctx.fillText(names, 64, 500);
   }
 
   // The invitation.
   const boxW = 300;
   const boxX = W - 64 - boxW;
-  ctx.strokeStyle = ACCENT;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(boxX, 430, boxW, 96);
-  ctx.fillStyle = FAINT;
-  ctx.font = mono(12);
-  ctx.fillText('PLAY THIS UNIVERSE', boxX + 20, 460);
-  ctx.fillStyle = ACCENT;
-  ctx.font = mono(38, '600');
+  ctx.fillStyle = SODIUM;
+  ctx.fillRect(boxX, 430, 2, 96);
+  ctx.fillStyle = DIM;
+  ctx.font = cond(16);
+  ctx.fillText('Play this universe', boxX + 20, 458);
+  ctx.fillStyle = SODIUM;
+  ctx.font = cond(42, '500');
   ctx.fillText(code, boxX + 20, 502);
 
   ctx.fillStyle = FAINT;
-  ctx.font = mono(13);
-  ctx.fillText('ETERNAVERSE', 64, H - 52);
+  ctx.font = serif(18);
+  ctx.fillText('EternaVerse', 64, H - 52);
 
   return canvas.toDataURL('image/png');
 }

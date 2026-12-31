@@ -18,7 +18,8 @@
  */
 import Phaser from 'phaser';
 import MiniGameScene, { MG_COLORS } from './MiniGameScene.js';
-
+
+import { FONTS, PALETTE } from '../ui/theme.js';
 const THEME_COLOR = 0x8b7bd8; // gravitational violet
 
 export class GravityWellScene extends MiniGameScene {
@@ -84,14 +85,14 @@ export class GravityWellScene extends MiniGameScene {
     this.centerY = cy;
 
     this.createHeader(
-      'GRAVITY WELL CONTAINMENT',
+      'Gravity well containment',
       THEME_COLOR,
-      `Severity ${this.anomaly?.severity || '?'} · Circularize into the green ring`
+      `Severity ${this.anomaly?.severity || '?'}. Circularize into the green ring`
     );
 
     // Control legend - orbit-relative, matches the live status guidance
     this.add.text(cx, 116, '↑ prograde   ↓ retrograde   ← radial in   → radial out', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '11px', color: '#dfa73f',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.sodium,
     }).setOrigin(0.5);
 
     // Containment wall (escape boundary) and accretion radius (collapse boundary)
@@ -112,12 +113,12 @@ export class GravityWellScene extends MiniGameScene {
     this.probeGraphics = this.add.circle(cx, cy, 7, MG_COLORS.good);
 
     // Readouts
-    this.breachText = this.add.text(cx, 142, `BREACHES 0 / ${this.maxBreaches}`, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#e0524a',
+    this.breachText = this.add.text(cx, 142, `Breaches 0 of ${this.maxBreaches}`, {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.halpha,
     }).setOrigin(0.5);
 
     this.statusText = this.add.text(cx, cy + this.Rout + 34, '', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#9497ad',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star2,
     }).setOrigin(0.5);
 
     const barWidth = 240;
@@ -125,8 +126,8 @@ export class GravityWellScene extends MiniGameScene {
     this.add.rectangle(cx, barY, barWidth, 6, MG_COLORS.line).setOrigin(0.5);
     this.progressFill = this.add.rectangle(cx - barWidth / 2, barY, 0, 6, THEME_COLOR).setOrigin(0, 0.5);
     this.progressBarWidth = barWidth;
-    this.add.text(cx, barY + 16, 'STABLE ORBIT TIME', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '10px', color: '#565a72',
+    this.add.text(cx, barY + 16, 'Stable orbit time', {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
     }).setOrigin(0.5);
 
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT');
@@ -219,10 +220,10 @@ export class GravityWellScene extends MiniGameScene {
     if (this._breachCooldown > 0) return; // grace so one graze isn't three breaches
     this._breachCooldown = 0.8;
     this.breaches++;
-    this.breachText.setText(`BREACHES ${this.breaches} / ${this.maxBreaches}`);
+    this.breachText.setText(`Breaches ${this.breaches} of ${this.maxBreaches}`);
     this.shake(160, 0.008);
     this.showFeedback(
-      kind === 'ACCRETION' ? 'ACCRETION!' : 'ESCAPE!',
+      kind === 'ACCRETION' ? 'Accretion!' : 'Escape!',
       MG_COLORS.critical,
       this.centerX, this.centerY - this.Rout - 24
     );
@@ -266,10 +267,10 @@ export class GravityWellScene extends MiniGameScene {
     const quality = Phaser.Math.Clamp(1 - dev / band, 0, 1);
     let status;
     let color;
-    if (quality > 0.7) { status = 'STABLE ORBIT'; color = MG_COLORS.good; }
-    else if (r < this.R0) { status = 'ORBIT DECAYING — thrust prograde'; color = MG_COLORS.warn; }
-    else { status = 'ORBIT ESCAPING — thrust retrograde'; color = MG_COLORS.warn; }
-    this.statusText.setText(`ALT ${Math.round(r)}  ·  V ${Math.round(speed)}  ·  ${status}`);
+    if (quality > 0.7) { status = 'stable orbit'; color = MG_COLORS.good; }
+    else if (r < this.R0) { status = 'orbit decaying, thrust prograde'; color = MG_COLORS.warn; }
+    else { status = 'orbit escaping, thrust retrograde'; color = MG_COLORS.warn; }
+    this.statusText.setText(`Altitude ${Math.round(r)}, speed ${Math.round(speed)}, ${status}`);
     this.statusText.setColor(`#${color.toString(16).padStart(6, '0')}`);
     this.probeGraphics.setFillStyle(quality > 0.7 ? MG_COLORS.good : MG_COLORS.warn);
   }

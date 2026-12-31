@@ -239,7 +239,7 @@ export function declineCurator() {
   clearPausable(promptTimer);
   currentPrompt = null;
   emitPrompt();
-  narrate("No answer, then. I'll file the silence â€” it says as much as words, usually.", "dry");
+  narrate("No answer, then. I'll file the silence — it says as much as words, usually.", "dry");
 }
 
 export const pick = (lines) =>
@@ -320,13 +320,13 @@ export const CURATOR = {
   // be failed. This is the authored minute-one moment, so a new warden never
   // stares into empty void wondering what to do.
   firstLight: {
-    intro: "There you are â€” and the universe with you. Young, hot, and already tearing at the seams. See that fracture, just off your prow? Fly to it and press [F] to mend it. Go on. I'll watch. Watching is rather my whole thing.",
+    intro: "There you are — and the universe with you. Young, hot, and already tearing at the seams. See that fracture, just off your prow? Fly to it and press [F] to mend it. Go on. I'll watch. Watching is rather my whole thing.",
     forgive: [
-      "Not quite â€” but the young cosmos forgives a first attempt. Consider it mended. We'll call that skill and never speak of it again.",
+      "Not quite — but the young cosmos forgives a first attempt. Consider it mended. We'll call that skill and never speak of it again.",
       "Messy. Effective, though. The fracture is closed, which is what history will record. History is me.",
     ],
     resolve: [
-      "There. Your first repair, in a universe that will beg for ten billion more. The rest is yours now â€” go find what's out there. Scan a galaxy with [V] when one catches your eye.",
+      "There. Your first repair, in a universe that will beg for ten billion more. The rest is yours now — go find what's out there. Scan a galaxy with [V] when one catches your eye.",
       "Mended. Feel that? That was the universe deciding you're worth keeping around. Don't let it down. Off you go.",
     ],
   },
@@ -458,7 +458,7 @@ export const CURATOR = {
   // just ambient noise with a countdown attached.
   situation: {
     cascade: [
-      "Warden â€” the fabric is going. Not a tear, a CASCADE: they're opening faster than they're closing and each one makes the next likelier. You have a few minutes before this stops being something you can contain and starts being something you survive. Move.",
+      "Warden — the fabric is going. Not a tear, a CASCADE: they're opening faster than they're closing and each one makes the next likelier. You have a few minutes before this stops being something you can contain and starts being something you survive. Move.",
       "Cascade failure. I want to be clear about what that means: the tears are now causing each other. Seal them fast enough and it stops. Don't, and it won't.",
     ],
     distress: [
@@ -586,7 +586,7 @@ export const CURATOR = {
     // a time, so a lecture here is a lecture the player watches instead of the
     // thing it's warning them about.
     firstSiege: [
-      "Warden â€” stop. A people who cross between stars have decided a younger world shouldn't exist, and they've brought the ships to settle it. Locator [B], the one in red, Intervene. Kill the heavy ones first; the fast ones are only there to keep you busy.",
+      "Warden — stop. A people who cross between stars have decided a younger world shouldn't exist, and they've brought the ships to settle it. Locator [B], the one in red, Intervene. Kill the heavy ones first; the fast ones are only there to keep you busy.",
     ],
     // The distress call. A siege the player never finds is content that never
     // happened, so this line's only job is to make them open the Locator.
@@ -670,7 +670,7 @@ export const CURATOR = {
       .join(", ");
     const where = works[0]?.universeName;
 
-    return `You have left things behind, warden. ${list}${where ? `, one of them in ${where}` : ""} â€” standing in universes that no longer exist. Nobody will ever see them. They are still there, which I have come to think is the entire point.`;
+    return `You have left things behind, warden. ${list}${where ? `, one of them in ${where}` : ""} — standing in universes that no longer exist. Nobody will ever see them. They are still there, which I have come to think is the entire point.`;
   },
   // Legacy echoes (world/echoes.js, systems/EchoSystem.js): what your past
   // universes left in this one, as places you can actually go. When a universe
@@ -721,12 +721,12 @@ export const CURATOR = {
     // The kilonova. The only source of the heavy elements, in this game and in
     // reality - so these lines carry the one fact that makes it worth the trip.
     merger: (dir) => pick([
-      `Two neutron stars to the ${dir}, warden, and they are falling into each other. Whatever you are doing is less important than this. Everything heavier than iron was made in a moment like the one about to happen â€” there is no other kitchen. GO.`,
+      `Two neutron stars to the ${dir}, warden, and they are falling into each other. Whatever you are doing is less important than this. Everything heavier than iron was made in a moment like the one about to happen — there is no other kitchen. GO.`,
       `Inspiral, ${dir} of you. Two dead stars spiralling into a collision that will forge more gold in two seconds than every star that ever lived. You have about forty seconds to be there for it.`,
     ]),
     mergerCaptured: [
-      "You took matter out of a kilonova. Gold, platinum, things heavier than a star can build â€” the r-process, in your hold. Very few things have ever done what you just did, and most of them were stars.",
-      "Harvested. Do you understand what that is? Not mined, not manufactured â€” witnessed into your possession at the exact instant the universe invented it.",
+      "You took matter out of a kilonova. Gold, platinum, things heavier than a star can build — the r-process, in your hold. Very few things have ever done what you just did, and most of them were stars.",
+      "Harvested. Do you understand what that is? Not mined, not manufactured — witnessed into your possession at the exact instant the universe invented it.",
     ],
     mergerMissed: [
       "They merged without you. The heavy elements are out there now, scattered into gas you will never separate them from. The universe makes these rarely, warden. It does not schedule them around you.",

@@ -261,13 +261,13 @@ export const UniverseEndCinematic = ({ universe, onComplete }) => {
               ease: handingOff ? "easeIn" : "easeOut",
             }}
           >
-            <div className="font-mono text-[10px] uppercase tracking-[0.42em] text-critical/80 mb-4">
+            <div className="font-cond text-[16px] text-halpha mb-4">
               {universe?.name || "Universe"}
             </div>
-            <h1 className="font-sans text-4xl md:text-5xl text-ink font-light tracking-wide mb-5">
+            <h1 className="font-serif font-light text-[56px] leading-[1.05] text-star mb-5">
               {scene.title}
             </h1>
-            <p className="font-sans text-[15px] leading-relaxed text-ink-dim/90 italic">
+            <p className="font-serif italic font-light text-[20px] leading-relaxed text-star-2">
               {scene.line}
             </p>
           </motion.div>
@@ -275,7 +275,7 @@ export const UniverseEndCinematic = ({ universe, onComplete }) => {
       )}
 
       <motion.div
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 font-mono text-[10px] uppercase tracking-[0.3em] text-ink-faint pointer-events-none"
+        className="absolute bottom-8 left-1/2 -translate-x-1/2 font-cond text-[14px] text-star-2 pointer-events-none"
         initial={{ opacity: 0 }}
         animate={{ opacity: handingOff ? 0 : 0.55 }}
         transition={{ delay: handingOff ? 0 : 1.8, duration: handingOff ? 0.3 : 1 }}

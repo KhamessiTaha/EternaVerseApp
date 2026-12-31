@@ -33,9 +33,9 @@ export const ACHIEVEMENT_CATALOG = [
 export const ACHIEVEMENT_MAP = Object.fromEntries(ACHIEVEMENT_CATALOG.map((a) => [a.id, a]));
 
 export const TIER_STYLE = {
-  starter: { text: "text-ink-faint", border: "border-line-bright" },
+  starter: { text: "text-star-3", border: "border-hair-bright" },
   bronze: { text: "text-[#c68a4a]", border: "border-[#c68a4a]/40" },
-  silver: { text: "text-[#adb2c4]", border: "border-[#adb2c4]/40" },
-  gold: { text: "text-accent", border: "border-accent/40" },
-  platinum: { text: "text-good", border: "border-good/40" },
+  silver: { text: "text-star-2", border: "border-star-2/40" },
+  gold: { text: "text-sodium", border: "border-sodium/40" },
+  platinum: { text: "text-oiii", border: "border-oiii/40" },
 };

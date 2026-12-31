@@ -12,7 +12,8 @@
 // can never trap you - it's a tool, not a tractor beam.
 import { playSfx } from "../audio.js";
 import { narrate, narrateOnce, pick, CURATOR } from "../narrator.js";
-
+
+import { FONTS, PALETTE } from '../ui/theme.js';
 const GRAVITY_K = 46;       // pull per unit mass at point-blank (falloff below)
 const MAX_GRAVITY = 150;    // summed cap - always beatable by thrust
 const SLIP_SPEED_MIN = 190; // must be moving to earn slipstream
@@ -132,7 +133,7 @@ export class GravitySlingSystem {
       duration: 420, ease: 'Cubic.easeOut', onComplete: () => ring.destroy(),
     });
     const txt = this.scene.add.text(x, y - 40, 'SLINGSHOT', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#9fe0ff',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.hbeta,
     }).setOrigin(0.5).setDepth(61);
     this.scene.tweens.add({
       targets: txt, y: y - 66, alpha: 0, duration: 700, ease: 'Cubic.easeOut',

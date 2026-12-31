@@ -17,8 +17,9 @@
  */
 import Phaser from 'phaser';
 import MiniGameScene, { MG_COLORS } from './MiniGameScene.js';
-
-const THEME_COLOR = 0xe0824a; // stellar orange
+
+import { FONTS, HEX, PALETTE } from '../ui/theme.js';
+const THEME_COLOR = HEX.sodium; // stellar orange
 
 const N_EXP = 5;          // fusion power exponent (T^5) vs T^4 cooling
 const DET = 2.0;          // detonation temperature (supernova breach)
@@ -66,19 +67,19 @@ export class CascadeReactionScene extends MiniGameScene {
     this.cy = height / 2 + 20;
 
     this.createHeader(
-      'CASCADE REACTION',
+      'Cascade reaction',
       THEME_COLOR,
-      `Severity ${this.anomaly?.severity || '?'} · Hold every core in the green band`
+      `Severity ${this.anomaly?.severity || '?'}. Hold every core in the green band`
     );
     this.add.text(cx, 116, '← → select core     ↑ ignite (hotter)     ↓ vent (cooler)', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '11px', color: '#dfa73f',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.sodium,
     }).setOrigin(0.5);
     this.add.text(cx, 134, 'unwatched cores run away on their own', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '10px', color: '#565a72',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
     }).setOrigin(0.5);
 
-    this.breachText = this.add.text(cx, 158, `BREACHES 0 / ${this.maxBreaches}`, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#e0524a',
+    this.breachText = this.add.text(cx, 158, `Breaches 0 of ${this.maxBreaches}`, {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.halpha,
     }).setOrigin(0.5);
 
     // Core cell geometry
@@ -104,7 +105,7 @@ export class CascadeReactionScene extends MiniGameScene {
       this.add.rectangle(x, this.tempToY(QUENCH), 20, 2, MG_COLORS.critical, 0.7).setOrigin(0.5);
       // Core index
       this.add.text(x, this.trackBot + 14, `${i + 1}`, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '11px', color: '#565a72',
+        fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
       }).setOrigin(0.5);
 
       const glow = this.add.circle(x, this.starY, 26, THEME_COLOR, 0.22).setBlendMode(Phaser.BlendModes.ADD);
@@ -124,8 +125,8 @@ export class CascadeReactionScene extends MiniGameScene {
     this.add.rectangle(cx, barY, barWidth, 6, MG_COLORS.line).setOrigin(0.5);
     this.progressFill = this.add.rectangle(cx - barWidth / 2, barY, 0, 6, THEME_COLOR).setOrigin(0, 0.5);
     this.progressBarWidth = barWidth;
-    this.add.text(cx, barY + 16, 'CONTAINMENT TIME', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '10px', color: '#565a72',
+    this.add.text(cx, barY + 16, 'Containment time', {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
     }).setOrigin(0.5);
 
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT');
@@ -233,11 +234,11 @@ export class CascadeReactionScene extends MiniGameScene {
 
   registerBreach(i, detonated) {
     this.breaches++;
-    this.breachText.setText(`BREACHES ${this.breaches} / ${this.maxBreaches}`);
+    this.breachText.setText(`Breaches ${this.breaches} of ${this.maxBreaches}`);
     this.cores[i].cd = 0.8;
     this.shake(200, 0.011);
     this.showFeedback(
-      detonated ? 'DETONATION!' : 'QUENCH!',
+      detonated ? 'Detonation!' : 'Quenched!',
       MG_COLORS.critical,
       this.coreGfx[i].x, this.starY - 44
     );

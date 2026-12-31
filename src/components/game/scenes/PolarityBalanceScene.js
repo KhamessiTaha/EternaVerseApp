@@ -18,7 +18,8 @@
  */
 import Phaser from 'phaser';
 import MiniGameScene, { MG_COLORS } from './MiniGameScene.js';
-
+
+import { FONTS, PALETTE } from '../ui/theme.js';
 const THEME_COLOR = 0x4ec9e0; // electromagnetic cyan
 const NODE_R = 20;            // flux-node collection radius
 const PROBE_R = 7;
@@ -56,19 +57,19 @@ export class PolarityBalanceScene extends MiniGameScene {
     this.rBound = Math.min(208, height / 2 - 70);
 
     this.createHeader(
-      'POLARITY BALANCE',
+      'Polarity balance',
       THEME_COLOR,
-      `Severity ${this.anomaly?.severity || '?'} · Steer with the field · reach every flux node`
+      `Severity ${this.anomaly?.severity || '?'}. Steer with the field and reach every flux node`
     );
     this.add.text(this.cx, 116, '← field out (curve left)     → field in (curve right)     release = coast straight', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '11px', color: '#dfa73f',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.sodium,
     }).setOrigin(0.5);
 
-    this.collectText = this.add.text(this.cx - 120, 142, `NODES 0 / ${this.nodesTarget}`, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#4fd1a5',
+    this.collectText = this.add.text(this.cx - 120, 142, `Nodes 0 of ${this.nodesTarget}`, {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.oiii,
     }).setOrigin(0, 0.5);
-    this.breachText = this.add.text(this.cx + 120, 142, `BREACHES 0 / ${this.maxBreaches}`, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#e0524a',
+    this.breachText = this.add.text(this.cx + 120, 142, `Breaches 0 of ${this.maxBreaches}`, {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.halpha,
     }).setOrigin(1, 0.5);
 
     // Containment wall
@@ -76,7 +77,7 @@ export class PolarityBalanceScene extends MiniGameScene {
 
     // Field polarity indicator (⊙ out of page / ⊗ into page)
     this.fieldText = this.add.text(this.cx, this.cy + this.rBound + 26, '', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#565a72',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
     }).setOrigin(0.5);
 
     // Probe (world coords relative to center)
@@ -133,9 +134,9 @@ export class PolarityBalanceScene extends MiniGameScene {
     // Flux-node collection
     if (Math.hypot(this.probe.x - this.nodePos.x, this.probe.y - this.nodePos.y) < NODE_R + PROBE_R) {
       this.collected++;
-      this.collectText.setText(`NODES ${this.collected} / ${this.nodesTarget}`);
+      this.collectText.setText(`Nodes ${this.collected} of ${this.nodesTarget}`);
       // Positive feedback color triggers the 'hit' audio cue via the base class.
-      this.showFeedback('+FLUX', MG_COLORS.good, this.cx + this.nodePos.x, this.cy + this.nodePos.y - 26);
+      this.showFeedback('+flux', MG_COLORS.good, this.cx + this.nodePos.x, this.cy + this.nodePos.y - 26);
       if (this.collected >= this.nodesTarget) { this.endGame(true); return; }
       this.spawnNode();
     }
@@ -163,17 +164,17 @@ export class PolarityBalanceScene extends MiniGameScene {
     const near = r > this.rBound * 0.82;
     this.wall.setStrokeStyle(2, near ? MG_COLORS.critical : THEME_COLOR, near ? 0.9 : 0.5);
 
-    if (left && !right) this.fieldText.setText('⊙ FIELD OUT — curving left').setColor('#4ec9e0');
-    else if (right && !left) this.fieldText.setText('⊗ FIELD IN — curving right').setColor('#4ec9e0');
-    else this.fieldText.setText('— NO FIELD — coasting straight').setColor('#565a72');
+    if (left && !right) this.fieldText.setText('⊙ Field out, curving left').setColor(PALETTE.hbeta);
+    else if (right && !left) this.fieldText.setText('⊗ Field in, curving right').setColor(PALETTE.hbeta);
+    else this.fieldText.setText('No field, coasting straight').setColor(PALETTE.star3);
   }
 
   registerBreach() {
     this.breaches++;
     this._breachCd = 0.7;
-    this.breachText.setText(`BREACHES ${this.breaches} / ${this.maxBreaches}`);
+    this.breachText.setText(`Breaches ${this.breaches} of ${this.maxBreaches}`);
     this.shake(180, 0.01);
-    this.showFeedback('CONTAINMENT BREACH!', MG_COLORS.critical, this.cx, this.cy - this.rBound - 22);
+    this.showFeedback('Containment breach!', MG_COLORS.critical, this.cx, this.cy - this.rBound - 22);
     if (this.breaches >= this.maxBreaches) this.endGame(false);
   }
 

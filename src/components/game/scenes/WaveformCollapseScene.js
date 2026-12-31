@@ -19,8 +19,9 @@
  */
 import Phaser from 'phaser';
 import MiniGameScene, { MG_COLORS } from './MiniGameScene.js';
-
-const THEME_COLOR = 0x4fd1a5; // quantum teal
+
+import { FONTS, HEX, PALETTE } from '../ui/theme.js';
+const THEME_COLOR = HEX.oiii; // quantum teal
 
 const N = 5;              // position eigenstates in the lattice
 const W_MIN = 0.40;       // tightest packet (~92% peak, fastest drift)
@@ -88,19 +89,19 @@ export class WaveformCollapseScene extends MiniGameScene {
     this.startX = this.cx - ((N - 1) / 2) * this.spacing;
 
     this.createHeader(
-      'WAVEFORM COLLAPSE',
+      'Waveform collapse',
       THEME_COLOR,
-      `Severity ${this.anomaly?.severity || '?'} · Collapse the packet into the gold target state`
+      `Severity ${this.anomaly?.severity || '?'}. Collapse the packet into the gold target state`
     );
     this.add.text(this.cx, 116, '← → steer    ↑ squeeze (riskier)    ↓ widen    SPACE measure', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '11px', color: '#dfa73f',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.sodium,
     }).setOrigin(0.5);
 
-    this.collapseText = this.add.text(this.cx - 130, 142, `COLLAPSED 0 / ${this.targetCollapses}`, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#4fd1a5',
+    this.collapseText = this.add.text(this.cx - 130, 142, `Collapsed 0 of ${this.targetCollapses}`, {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.oiii,
     }).setOrigin(0, 0.5);
-    this.missText = this.add.text(this.cx + 130, 142, `DECOHERED 0 / ${this.maxMisses}`, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#e0524a',
+    this.missText = this.add.text(this.cx + 130, 142, `Decohered 0 of ${this.maxMisses}`, {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.halpha,
     }).setOrigin(1, 0.5);
 
     // Baseline + per-slot graphics
@@ -113,7 +114,7 @@ export class WaveformCollapseScene extends MiniGameScene {
     for (let i = 0; i < N; i++) {
       const x = this.startX + i * this.spacing;
       this.add.text(x, this.baselineY + 14, `|${i}⟩`, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '12px', color: '#565a72',
+        fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
       }).setOrigin(0.5);
     }
     this.targetRing = this.add.rectangle(0, this.baselineY - this.maxBarH / 2, this.spacing - 12, this.maxBarH, MG_COLORS.accent, 0)
@@ -121,7 +122,7 @@ export class WaveformCollapseScene extends MiniGameScene {
     this.positionTargetRing();
 
     this.pTargetText = this.add.text(this.cx, this.baselineY + 44, '', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#9497ad',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star2,
     }).setOrigin(0.5);
 
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT');
@@ -191,8 +192,8 @@ export class WaveformCollapseScene extends MiniGameScene {
     const pt = p[this.target];
     // Target ring brightens as its probability rises - a cue to measure now.
     this.targetRing.setStrokeStyle(2, MG_COLORS.accent, 0.3 + pt * 0.7);
-    this.pTargetText.setText(`P(target |${this.target}⟩) = ${Math.round(pt * 100)}%   ·   width ${this.width.toFixed(2)}`);
-    this.pTargetText.setColor(pt > 0.6 ? '#4fd1a5' : pt > 0.35 ? '#dfa73f' : '#9497ad');
+    this.pTargetText.setText(`P(target |${this.target}⟩) = ${Math.round(pt * 100)}%,  width ${this.width.toFixed(2)}`);
+    this.pTargetText.setColor(pt > 0.6 ? PALETTE.oiii : pt > 0.35 ? PALETTE.sodium : PALETTE.star2);
   }
 
   measure() {
@@ -213,15 +214,15 @@ export class WaveformCollapseScene extends MiniGameScene {
 
     if (collapsed === this.target) {
       this.collapses++;
-      this.collapseText.setText(`COLLAPSED ${this.collapses} / ${this.targetCollapses}`);
+      this.collapseText.setText(`Collapsed ${this.collapses} of ${this.targetCollapses}`);
       this.showFeedback(`|${collapsed}⟩  ${Math.round(pt * 100)}%`, MG_COLORS.good, x, this.baselineY - this.maxBarH - 24);
       if (this.collapses >= this.targetCollapses) { this.endGame(true); return; }
       this.target = this.pickTarget();
       this.positionTargetRing();
     } else {
       this.misses++;
-      this.missText.setText(`DECOHERED ${this.misses} / ${this.maxMisses}`);
-      this.showFeedback(`|${collapsed}⟩  DECOHERED`, MG_COLORS.critical, x, this.baselineY - this.maxBarH - 24);
+      this.missText.setText(`Decohered ${this.misses} of ${this.maxMisses}`);
+      this.showFeedback(`|${collapsed}⟩  decohered`, MG_COLORS.critical, x, this.baselineY - this.maxBarH - 24);
       this.shake(120, 0.006);
       // Measurement disturbs the system: the packet re-spreads and re-seeds.
       this.width = W_MAX;

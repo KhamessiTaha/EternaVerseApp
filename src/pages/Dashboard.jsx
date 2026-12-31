@@ -1,55 +1,46 @@
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { getUserUniverses, deleteUniverse } from "../api/universeApi";
-import {
-  AlertCircle, Plus, Loader2, Trash2, RefreshCw,
-  Clock, Globe, Star, Activity, Users, Trophy, Rocket
-} from "lucide-react";
-import { Button, Panel, Eyebrow } from "../components/ui/primitives";
+import { Button, Alert } from "../components/ui/primitives";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { useToast } from "../components/ui/ToastProvider";
 import { AchievementsPanel } from "../components/ui/AchievementsPanel";
 import { HangarPanel } from "../components/ui/HangarPanel";
+import { countWords, yearsPhrase } from "../components/game/ui/hudCopy";
 
 const DIFFICULTY_COLOR = {
-  Beginner: 'text-good border-good/30',
-  Intermediate: 'text-warn border-warn/30',
-  Advanced: 'text-critical border-critical/30',
+  Beginner: 'text-oiii',
+  Intermediate: 'text-sodium',
+  Advanced: 'text-halpha',
 };
 
 const STATUS_CONFIG = {
-  running: { dot: 'bg-good', pulse: true, text: 'Active' },
-  paused: { dot: 'bg-warn', pulse: false, text: 'Paused' },
-  ended: { dot: 'bg-ink-faint', pulse: false, text: 'Ended' },
-  default: { dot: 'bg-ink-faint', pulse: false, text: 'Unknown' },
+  running: { color: 'text-star-2', text: 'running' },
+  paused: { color: 'text-sodium', text: 'paused' },
+  ended: { color: 'text-star-3', text: 'ended' },
+  default: { color: 'text-star-3', text: 'status unknown' },
 };
 
-const STAT_CARDS = [
-  { icon: Globe, label: "Active Universes", key: 'activeUniverses' },
-  { icon: Star, label: "Total Galaxies", key: 'totalGalaxies' },
-  { icon: Users, label: "Civilizations", key: 'totalCivs' },
-  { icon: Activity, label: "Avg Stability", key: 'avgStability' },
+const READINGS = [
+  { label: "Running universes", key: 'activeUniverses' },
+  { label: "Galaxies", key: 'totalGalaxies' },
+  { label: "Civilizations", key: 'totalCivs' },
+  { label: "Average stability", key: 'avgStability' },
 ];
 
-const formatNumber = (num) => {
-  if (num >= 1e6) return `${(num / 1e6).toFixed(1)}M`;
-  if (num >= 1e3) return `${(num / 1e3).toFixed(1)}K`;
-  return num.toLocaleString();
+const stabilityColor = (stability) => {
+  if (stability > 70) return 'text-oiii';
+  if (stability > 40) return 'text-sodium';
+  return 'text-halpha';
 };
 
-const getStabilityColor = (stability) => {
-  if (stability > 70) return { text: 'text-good', bar: 'bg-good' };
-  if (stability > 40) return { text: 'text-warn', bar: 'bg-warn' };
-  return { text: 'text-critical', bar: 'bg-critical' };
-};
-
-const ErrorAlert = React.memo(({ children }) => (
-  <div className="border border-critical/40 bg-void px-4 py-3 text-sm text-critical flex items-center gap-2.5">
-    <AlertCircle className="h-4 w-4 flex-shrink-0" />
-    <div>{children}</div>
+// A reading: a quiet label over a large, light number.
+const Reading = ({ label, value, valueClass = 'text-star' }) => (
+  <div>
+    <p className="font-cond text-[15px] text-star-2">{label}</p>
+    <p className={`font-serif font-light text-[30px] leading-tight tabular-nums ${valueClass}`}>{value}</p>
   </div>
-));
-ErrorAlert.displayName = 'ErrorAlert';
+);
 
 const StatsOverview = React.memo(({ universes }) => {
   const stats = useMemo(() => {
@@ -61,150 +52,101 @@ const StatsOverview = React.memo(({ universes }) => {
       : 0;
 
     return {
-      totalGalaxies: formatNumber(totalGalaxies),
-      totalCivs,
+      totalGalaxies: countWords(totalGalaxies),
+      totalCivs: totalCivs.toLocaleString('en-US'),
       activeUniverses,
-      avgStability: `${(avgStability * 100).toFixed(1)}%`
+      avgStability: `${Math.round(avgStability * 100)}%`
     };
   }, [universes]);
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-line border border-line mb-8">
-      {STAT_CARDS.map((stat) => {
-        const Icon = stat.icon;
-        return (
-          <div key={stat.key} className="bg-void-raised p-4 flex items-center gap-3">
-            <Icon size={18} className="text-accent flex-shrink-0" strokeWidth={1.5} />
-            <div>
-              <p className="text-ink-faint text-[10px] font-mono uppercase tracking-wider">{stat.label}</p>
-              <p className="text-ink text-lg font-mono font-semibold tabular-nums">{stats[stat.key]}</p>
-            </div>
-          </div>
-        );
-      })}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-10 gap-y-6 mb-12">
+      {READINGS.map((r) => <Reading key={r.key} label={r.label} value={stats[r.key]} />)}
     </div>
   );
 });
 StatsOverview.displayName = 'StatsOverview';
 
-const StatLine = React.memo(({ icon: Icon, label, value }) => (
-  <div>
-    <div className="flex items-center gap-1.5 mb-1">
-      <Icon size={11} className="text-ink-faint" strokeWidth={1.5} />
-      <span className="text-[10px] text-ink-faint font-mono uppercase tracking-wider">{label}</span>
-    </div>
-    <p className="text-ink font-mono text-sm tabular-nums">{value}</p>
+// A small inline reading used inside a universe row.
+const RowReading = ({ label, value, valueClass = 'text-star', width }) => (
+  <div style={{ width }}>
+    <p className="font-cond text-[13px] text-star-3">{label}</p>
+    <p className={`font-cond text-[16px] tabular-nums ${valueClass}`}>{value}</p>
   </div>
-));
-StatLine.displayName = 'StatLine';
+);
 
-const UniverseCard = React.memo(({ universe, onRequestDelete, onView, isDeleting }) => {
-  const handleDelete = useCallback((e) => {
-    e.stopPropagation();
-    onRequestDelete(universe);
-  }, [universe, onRequestDelete]);
+const UniverseRow = React.memo(({ universe, onRequestDelete, onView, isDeleting }) => {
+  const handleDelete = useCallback(() => onRequestDelete(universe), [universe, onRequestDelete]);
 
-  const statusConfig = STATUS_CONFIG[universe.status?.toLowerCase()] || STATUS_CONFIG.default;
+  const status = STATUS_CONFIG[universe.status?.toLowerCase()] || STATUS_CONFIG.default;
   const stability = (universe.currentState?.stabilityIndex || 0) * 100;
-  const age = (universe.currentState?.age || 0) / 1e9;
+  const age = universe.currentState?.age || 0;
   const galaxyCount = universe.currentState?.galaxyCount || 0;
   const starCount = universe.currentState?.starCount || 0;
   const civCount = universe.currentState?.civilizationCount || 0;
-  const stabilityColor = getStabilityColor(stability);
 
   return (
-    <Panel className="p-6 hover:border-line-bright transition-colors">
-      <div className="flex justify-between items-start mb-4">
-        <div className="flex-1 min-w-0">
-          <h3 className="font-sans text-lg font-semibold text-ink mb-2 truncate">{universe.name}</h3>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={`text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 border ${
-              DIFFICULTY_COLOR[universe.difficulty] || 'text-ink-faint border-line'
-            }`}>
-              {universe.difficulty || 'N/A'}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <span className={`w-[6px] h-[6px] rounded-full ${statusConfig.dot} ${statusConfig.pulse ? 'animate-pulse' : ''}`} />
-              <span className="text-[11px] text-ink-faint font-mono">{statusConfig.text}</span>
-            </div>
-          </div>
-        </div>
+    <li className="py-5 border-t border-hair flex flex-wrap items-center gap-x-10 gap-y-4">
+      <div className="flex-1 min-w-[220px]">
+        <h3 className="font-serif text-[23px] text-star truncate">{universe.name}</h3>
+        <p className="font-cond text-[15px]">
+          <span className={DIFFICULTY_COLOR[universe.difficulty] || 'text-star-3'}>{universe.difficulty || 'No difficulty'}</span>
+          <span className={status.color}>, {status.text}</span>
+        </p>
       </div>
 
-      <div className="mb-5">
-        <div className="flex justify-between text-[11px] font-mono mb-1.5">
-          <span className="text-ink-faint uppercase tracking-wider">Stability</span>
-          <span className={stabilityColor.text}>{stability.toFixed(1)}%</span>
-        </div>
-        <div className="h-[3px] bg-line overflow-hidden">
-          <div
-            className={`h-full transition-all duration-500 ${stabilityColor.bar}`}
-            style={{ width: `${stability}%` }}
-          />
-        </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        <RowReading width={76} label="Stability" value={`${Math.round(stability)}%`} valueClass={stabilityColor(stability)} />
+        <RowReading width={132} label="Age" value={age > 0 ? yearsPhrase(age) : 'Not yet begun'} />
+        <RowReading width={104} label="Galaxies" value={countWords(galaxyCount)} />
+        <RowReading width={124} label="Stars" value={countWords(starCount)} />
+        <RowReading width={84} label="Civilizations" value={civCount.toLocaleString('en-US')} />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 mb-6">
-        <StatLine icon={Clock} label="Age" value={`${age.toFixed(2)} Gyr`} />
-        <StatLine icon={Globe} label="Galaxies" value={formatNumber(galaxyCount)} />
-        <StatLine icon={Star} label="Stars" value={starCount ? `${(starCount / 1e9).toFixed(1)}B` : '0'} />
-        <StatLine icon={Users} label="Civilizations" value={civCount} />
-      </div>
-
-      <div className="flex gap-2">
-        <Button onClick={onView} className="flex-1">
-          Enter Universe
+      <div className="flex items-center gap-4">
+        <Button onClick={onView} className="px-5 py-2">
+          Enter
         </Button>
-        <Button
-          variant="danger"
+        <button
           onClick={handleDelete}
           disabled={isDeleting}
-          className="px-3"
-          title="Delete universe"
-          aria-label="Delete universe"
+          className="font-cond text-[15px] text-star-2 hover:text-halpha transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-hbeta"
+          aria-label={`Delete ${universe.name}`}
         >
-          {isDeleting ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
-        </Button>
+          {isDeleting ? 'Deleting…' : 'Delete'}
+        </button>
       </div>
-    </Panel>
+    </li>
   );
 });
-UniverseCard.displayName = 'UniverseCard';
+UniverseRow.displayName = 'UniverseRow';
 
 const LoadingState = () => (
-  <div className="min-h-screen bg-void text-ink flex items-center justify-center">
-    <div className="flex flex-col items-center gap-4">
-      <Loader2 size={32} className="animate-spin text-accent" />
-      <span className="text-ink-dim font-mono text-sm">Loading your universes...</span>
-    </div>
+  <div className="min-h-screen bg-space flex items-center justify-center">
+    <p className="font-serif italic text-[18px] text-star-2 animate-pulse">Opening your universes…</p>
   </div>
 );
 
 const EmptyState = React.memo(({ hasFilters, onCreateClick }) => (
-  <div className="col-span-full text-center py-20 border border-dashed border-line">
-    <div className="flex flex-col items-center gap-6">
-      <Plus size={32} className="text-ink-faint" strokeWidth={1.5} />
-      <div>
-        <p className="text-ink text-lg font-sans font-semibold mb-1.5">
-          {hasFilters ? 'No universes match your filters' : 'No universes found'}
-        </p>
-        <p className="text-ink-faint text-sm">
-          {hasFilters
-            ? 'Try adjusting your filters'
-            : 'Start your cosmic journey by creating your first universe'}
-        </p>
-      </div>
-      {!hasFilters && (
-        <Button onClick={onCreateClick}>
-          Create Your First Universe
-        </Button>
-      )}
-    </div>
+  <div className="py-16 border-t border-hair">
+    <p className="font-serif text-[30px] text-star mb-2">
+      {hasFilters ? 'No universe matches these filters' : 'No universes yet'}
+    </p>
+    <p className="font-cond text-[16px] text-star-2 mb-6">
+      {hasFilters
+        ? 'Change the filters above to see the rest.'
+        : 'Start one: pick a seed and a difficulty, and watch it begin.'}
+    </p>
+    {!hasFilters && (
+      <Button onClick={onCreateClick}>
+        Start a universe
+      </Button>
+    )}
   </div>
 ));
 EmptyState.displayName = 'EmptyState';
 
-const selectClass = "bg-void border border-line px-4 py-2.5 focus:outline-none focus:border-accent transition-colors text-sm text-ink font-mono";
+const selectClass = "bg-space border border-star/20 rounded px-3 py-2 focus:outline-none focus:border-star/60 transition-colors font-cond text-[16px] text-star";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -229,7 +171,7 @@ const Dashboard = () => {
       setUniverses(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch universes:", err);
-      setError(err.response?.data?.message || "Failed to fetch universes. Please try again later.");
+      setError(err.response?.data?.message || "Could not load your universes. Refresh to try again.");
     } finally {
       setLoading(false);
     }
@@ -254,10 +196,10 @@ const Dashboard = () => {
       await deleteUniverse(target._id);
       setUniverses(prev => prev.filter((u) => u._id !== target._id));
       setError(null);
-      toast(`Universe "${target.name}" deleted`, 'success');
+      toast(`Deleted ${target.name}`, 'success');
     } catch (err) {
       console.error("Failed to delete universe:", err);
-      toast(err.response?.data?.message || "Failed to delete universe - try again", 'error');
+      toast(err.response?.data?.message || "Could not delete the universe. Try again.", 'error');
     } finally {
       setDeletingId(null);
     }
@@ -282,7 +224,7 @@ const Dashboard = () => {
       filtered = filtered.filter(u => u.status === filterStatus);
     }
 
-    return filtered.sort((a, b) => {
+    return [...filtered].sort((a, b) => {
       switch (sortBy) {
         case 'age':
           return (b.currentState?.age || 0) - (a.currentState?.age || 0);
@@ -307,50 +249,27 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-void text-ink p-6 sm:p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+    <div className="min-h-screen bg-space text-star py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6 mb-10">
           <div>
-            <Eyebrow className="mb-2">Mission Control</Eyebrow>
-            <h2 className="font-sans text-3xl sm:text-4xl font-semibold text-ink mb-1.5">
-              Your Universes
-            </h2>
-            <p className="text-ink-faint text-sm font-mono">
-              {universes.length} {universes.length === 1 ? 'universe' : 'universes'} created
+            <h1 className="font-serif text-[40px] leading-tight text-star">Your universes</h1>
+            <p className="font-cond text-[16px] text-star-3">
+              {universes.length} {universes.length === 1 ? 'universe' : 'universes'}
             </p>
           </div>
-          <div className="flex gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => setIsHangarOpen(true)}
-              title="Hangar"
-              aria-label="Hangar"
-            >
-              <Rocket size={16} />
-              <span className="hidden sm:inline">Hangar</span>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="ghost" onClick={handleRefresh} disabled={isRefreshing}>
+              {isRefreshing ? 'Refreshing…' : 'Refresh'}
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => setIsAchievementsOpen(true)}
-              title="Achievements"
-              aria-label="Achievements"
-            >
-              <Trophy size={16} />
-              <span className="hidden sm:inline">Achievements</span>
+            <Button variant="secondary" onClick={() => setIsHangarOpen(true)}>
+              Hangar
             </Button>
-            <Button
-              variant="secondary"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              title="Refresh universes"
-              aria-label="Refresh universes"
-            >
-              <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
-              <span className="hidden sm:inline">Refresh</span>
+            <Button variant="secondary" onClick={() => setIsAchievementsOpen(true)}>
+              Achievements
             </Button>
             <Button onClick={handleCreateUniverse}>
-              <Plus size={16} />
-              <span>Create Universe</span>
+              Start a universe
             </Button>
           </div>
         </div>
@@ -362,60 +281,60 @@ const Dashboard = () => {
 
         {error && (
           <div className="mb-6">
-            <ErrorAlert>{error}</ErrorAlert>
+            <Alert>{error}</Alert>
           </div>
         )}
 
         {universes.length > 0 && (
-          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+          <div className="flex flex-wrap items-center gap-3 mb-4">
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={selectClass} aria-label="Sort universes">
-              <option value="name">Sort by Name</option>
-              <option value="age">Sort by Age</option>
-              <option value="galaxies">Sort by Galaxies</option>
-              <option value="civilizations">Sort by Civilizations</option>
-              <option value="stability">Sort by Stability</option>
-              <option value="status">Sort by Status</option>
+              <option value="name">Sort by name</option>
+              <option value="age">Sort by age</option>
+              <option value="galaxies">Sort by galaxies</option>
+              <option value="civilizations">Sort by civilizations</option>
+              <option value="stability">Sort by stability</option>
+              <option value="status">Sort by status</option>
             </select>
 
             <select value={filterDifficulty} onChange={(e) => setFilterDifficulty(e.target.value)} className={selectClass} aria-label="Filter by difficulty">
-              <option value="all">All Difficulties</option>
+              <option value="all">Every difficulty</option>
               <option value="Beginner">Beginner</option>
               <option value="Intermediate">Intermediate</option>
               <option value="Advanced">Advanced</option>
             </select>
 
             <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className={selectClass} aria-label="Filter by status">
-              <option value="all">All Statuses</option>
-              <option value="running">Active</option>
+              <option value="all">Every status</option>
+              <option value="running">Running</option>
               <option value="paused">Paused</option>
               <option value="ended">Ended</option>
             </select>
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {sortedAndFilteredUniverses.length === 0 ? (
-            <EmptyState hasFilters={hasActiveFilters} onCreateClick={handleCreateUniverse} />
-          ) : (
-            sortedAndFilteredUniverses.map((universe) => (
-              <UniverseCard
+        {sortedAndFilteredUniverses.length === 0 ? (
+          <EmptyState hasFilters={hasActiveFilters} onCreateClick={handleCreateUniverse} />
+        ) : (
+          <ul className="border-b border-hair">
+            {sortedAndFilteredUniverses.map((universe) => (
+              <UniverseRow
                 key={universe._id}
                 universe={universe}
                 onRequestDelete={setPendingDelete}
                 onView={() => handleViewUniverse(universe._id)}
                 isDeleting={deletingId === universe._id}
               />
-            ))
-          )}
-        </div>
+            ))}
+          </ul>
+        )}
       </div>
 
       <ConfirmDialog
         open={!!pendingDelete}
         danger
-        title={`Delete "${pendingDelete?.name}"?`}
-        message="The universe, its history, discoveries, and civilizations will be erased. This action cannot be undone."
-        confirmLabel="Delete Universe"
+        title={`Delete ${pendingDelete?.name}?`}
+        message="Its history, discoveries and civilizations will be erased for good."
+        confirmLabel="Delete universe"
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       />

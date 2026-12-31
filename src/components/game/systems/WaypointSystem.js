@@ -16,8 +16,9 @@ import { cosmicProfile } from "../world/cosmicProfile.js";
 import { generateScaleObjects } from "../world/worldScales.js";
 import { nextHopToCiv, civLocation } from "../world/civPlacement.js";
 import { civDesignation } from "../utils";
-
-const ARROW_COLOR = 0x4fd1a5;
+
+import { FONTS, HEX, PALETTE } from '../ui/theme.js';
+const ARROW_COLOR = HEX.oiii;
 const ORBIT_R = 170;       // world units the arrow floats from the ship
 const ARRIVED_DIST = 240;  // close enough that the beacon is right here
 
@@ -31,7 +32,7 @@ export class WaypointSystem {
     this.arrow = scene.add.graphics().setDepth(60).setVisible(false);
     this.ring = scene.add.graphics().setDepth(60).setVisible(false);
     this.label = scene.add.text(0, 0, "", {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: "12px", color: "#8ff0cf",
+      fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.oiii,
       backgroundColor: "rgba(8,12,20,0.82)", padding: { x: 8, y: 4 }, align: "center",
     }).setOrigin(0.5).setScrollFactor(0).setDepth(952).setVisible(false);
   }
@@ -92,7 +93,7 @@ export class WaypointSystem {
       // No direction to point - back out to the branch that leads to the civ.
       this.arrow.setVisible(false);
       this.ring.setVisible(false);
-      this._label(`↑ ${name} · wrong branch · ascend [BACKSPACE]`);
+      this._label(`↑ ${name}, wrong branch. Backspace to rise`);
       return;
     }
 
@@ -113,18 +114,18 @@ export class WaypointSystem {
     } else {
       pos = this._structurePos(hop.structureId);
       if (!pos) { this._hide(); return; }
-      prefix = pos.name ? `${name} · via ${pos.name}` : name;
+      prefix = pos.name ? `${name}, via ${pos.name}` : name;
       hint = "descend [ENTER]";
     }
 
-    this._draw(pos, `◈ ${prefix} · ${hint}`);
+    this._draw(pos, `◈ ${prefix}, ${hint}`);
   }
 
   _draw(pos, text) {
     const player = this.scene.player;
     const cam = this.scene.cameras.main;
     const dist = Phaser.Math.Distance.Between(player.x, player.y, pos.x, pos.y);
-    const distText = dist >= 1000 ? ` · ${(dist / 1000).toFixed(1)}k` : ` · ${Math.round(dist)}`;
+    const distText = dist >= 1000 ? `, ${(dist / 1000).toFixed(1)}k` : `, ${Math.round(dist)}`;
 
     // If the target is on screen, ring it; otherwise show the arrow. The arrow
     // orbits the CAMERA CENTRE (not the ship) so camera lookahead / boost can

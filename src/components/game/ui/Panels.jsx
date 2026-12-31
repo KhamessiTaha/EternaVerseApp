@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { formatNumber, civDesignation } from '../utils';
-import { getStabilityColorKey, getCosmicPhaseLabel, formatTrend } from './statusHelpers';
-import { StatLine, Meter, StatusPill, SectionTitle, Key, icons } from './primitives';
+import { formatTrend } from './statusHelpers';
+import { StatLine, StatusPill, SectionTitle, Key, SpectrumMeter, Segments } from './primitives';
 import { getSettings, onSettingsChange } from '../settings';
 import { visibleControls } from '../firstSession';
 import { useGenesis } from './useGenesis';
-import { stepCaption, yearsPerStep } from '../world/travelConfig';
+import { stabilityWord } from './theme';
+import { eraLine, ageParts, travelLine, countWords } from './hudCopy';
 
-const STATUS_COLOR = { running: 'good', paused: 'warn', ended: 'critical' };
+const STATUS_COLOR = { running: 'oiii', paused: 'sodium', ended: 'halpha' };
 
 // Chosen-species tracker: short Kardashev label + tech progress toward the next
 // tier (thresholds mirror physicsEngine's type-transition gates: 20/50/80).
-const TYPE_SHORT = { Type0: 'Type 0 · Planetary', Type1: 'Type I · Stellar', Type2: 'Type II · Stellar', Type3: 'Type III · Galactic' };
+const TYPE_SHORT = { Type0: 'Type 0, planetary', Type1: 'Type I, stellar', Type2: 'Type II, stellar', Type3: 'Type III, galactic' };
 const TIER_BAND = { Type0: [0, 20], Type1: [20, 50], Type2: [50, 80] };
 const ascensionProgress = (civ) => {
   if (civ.type === 'Type3') return 100;
@@ -23,29 +24,22 @@ const ascensionProgress = (civ) => {
 // falls, the fabric frays and more field anomalies spawn around the player
 // (ChunkSystem turbulence). This turns the raw stability number into the same
 // language as the "Critical" (authored) anomalies - one threat, two tiers.
+// The word is the stability meter's own; its colour is what it means.
+const FABRIC_COLOR = { holding: 'text-hbeta', rippling: 'text-star', fraying: 'text-sodium', tearing: 'text-halpha' };
 const fabricState = (stabilityIndex) => {
-  const s = stabilityIndex ?? 1;
-  if (s >= 0.7) return { label: 'Calm', cls: 'text-good' };
-  if (s >= 0.45) return { label: 'Rippling', cls: 'text-good text-[10px]' };
-  if (s >= 0.25) return { label: 'Fraying', cls: 'text-warn' };
-  return { label: 'Tearing', cls: 'text-critical' };
+  const word = stabilityWord(stabilityIndex ?? 1);
+  return { label: word.charAt(0).toUpperCase() + word.slice(1), cls: FABRIC_COLOR[word] ?? 'text-star' };
 };
 
-// Travel is the clock: progress toward the universe's next step, in the HUD's
-// segment style. Information, not a warning - so no warning colours.
+// Travel is the clock: progress toward the universe's next step, as ten short
+// ticks. Information, not a warning - so no warning colours.
 const CLOCK_SEGMENTS = 10;
 const TravelClock = ({ travel, difficulty }) => {
   const filled = Math.floor(Math.min(1, Math.max(0, travel.fraction ?? 0)) * CLOCK_SEGMENTS);
   return (
-    <div className="mt-2" data-testid="travel-clock">
-      <div className="flex gap-[2px]">
-        {Array.from({ length: CLOCK_SEGMENTS }).map((_, i) => (
-          <div key={i} className={`w-1.5 h-2.5 ${i < filled ? 'bg-accent' : 'bg-line'}`} />
-        ))}
-      </div>
-      <div className="text-[9px] tracking-wider text-ink-faint mt-1">
-        {travel.moving ? `next step · ${stepCaption(yearsPerStep(difficulty))}` : 'time holds while you hold still'}
-      </div>
+    <div className="mt-4" data-testid="travel-clock">
+      <Segments count={CLOCK_SEGMENTS} filled={filled} width={18} height={3} />
+      <div className="text-[14px] text-star-2 mt-1.5">{travelLine(travel, difficulty)}</div>
     </div>
   );
 };
@@ -55,51 +49,47 @@ export const PrimaryInstrument = ({ universe, travel }) => {
   if (!cs) return null;
 
   const status = universe?.status || 'running';
-  const ageGyr = ((cs.age || 0) / 1e9).toFixed(3);
-  const stability = (cs.stabilityIndex ?? 1) * 100;
-  const cosmicHealth = (universe?.metrics?.cosmicHealth ?? 0) * 100;
+  const age = ageParts(cs.age);
+  const stability = cs.stabilityIndex ?? 1;
+  const cosmicHealth = universe?.metrics?.cosmicHealth ?? 0;
 
   return (
-    <div className="w-64 font-mono pointer-events-auto">
-      <div className="flex items-center gap-2 mb-0.5">
-        <span className="font-sans text-[13px] font-medium text-ink tracking-wide truncate">
-          {universe?.name || 'UNKNOWN'}
-        </span>
-        <StatusPill label={status} color={STATUS_COLOR[status] || 'good'} />
+    <div className="w-[300px] pointer-events-auto">
+      <div className="flex items-baseline gap-3">
+        <span className="font-serif text-[30px] leading-none text-star truncate">{universe?.name || 'Unknown'}</span>
+        {status !== 'running' && <StatusPill label={status} color={STATUS_COLOR[status] || 'oiii'} />}
       </div>
-      <div className="text-[10px] text-ink-faint uppercase tracking-wider mb-3.5">
-        {getCosmicPhaseLabel(cs.cosmicPhase)} · {universe?.difficulty || ''}
+      <div className="font-serif italic font-light text-[16px] text-star-2 mt-1.5">
+        {eraLine(cs.cosmicPhase, universe?.difficulty)}
       </div>
 
-      <div className="mb-3">
-        <div className="text-[34px] font-medium leading-none tabular-nums text-ink">
-          {ageGyr}
-          <span className="text-[15px] text-ink-faint ml-1.5">Gyr</span>
-        </div>
-        <div className="text-[9px] tracking-wider uppercase text-ink-faint mt-1.5">Universe Age</div>
-        {travel && status !== 'ended' && <TravelClock travel={travel} difficulty={universe?.difficulty} />}
+      <div className="mt-5 font-serif font-light text-[58px] leading-[0.9] tabular-nums text-star" title="The age of this universe">
+        {age.value}
+        <span className="text-[19px] text-star-2 ml-2">{age.unit}</span>
       </div>
+      {travel && status !== 'ended' && <TravelClock travel={travel} difficulty={universe?.difficulty} />}
 
-      <div className="relative">
-        <Meter label="Stability" value={stability} color={getStabilityColorKey(universe)} />
-        {typeof cs.stabilityCeiling === 'number' && cs.stabilityCeiling < 0.995 && (
-          <div
-            className="absolute bottom-0 w-px h-2 bg-ink-faint/70"
-            style={{ left: `${Math.min(100, cs.stabilityCeiling * 100)}%` }}
-            title={`Ceiling ${Math.round(cs.stabilityCeiling * 100)}% — cosmic health caps recovery`}
-          />
-        )}
+      <div className="mt-6">
+        <SpectrumMeter
+          label="Stability"
+          value={stability}
+          readout={`${Math.round(stability * 100)}%, ${stabilityWord(stability)}`}
+          ends={['steady', 'torn']}
+          ceiling={cs.stabilityCeiling}
+        />
       </div>
-      <Meter label="Cosmic Hlth" value={cosmicHealth} color="good" />
+      <div className="mt-4">
+        <SpectrumMeter label="Cosmic health" value={cosmicHealth} readout={`${Math.round(cosmicHealth * 100)}%`} />
+      </div>
     </div>
   );
 };
 
-const ConsoleSection = ({ icon, title, children }) => (
-  <div className="border-b border-line last:border-b-0 px-3.5 py-3">
-    <SectionTitle icon={icon}>{title}</SectionTitle>
+const ConsoleSection = ({ title, children }) => (
+  <section className="mt-5 first:mt-0">
+    <SectionTitle>{title}</SectionTitle>
     <div>{children}</div>
-  </div>
+  </section>
 );
 
 export const Console = ({ universe, stats }) => {
@@ -114,72 +104,69 @@ export const Console = ({ universe, stats }) => {
   const activeBackendAnomalies = universe?.anomalies?.filter((a) => !a.resolved).length || 0;
 
   const chosen = civs.find((c) => c.id === universe?.chosenCivId && !c.extinct);
+  const fabric = fabricState(cs.stabilityIndex);
 
   return (
-    <div className="w-60 bg-void-raised/70 backdrop-blur-sm border border-line pointer-events-auto">
+    <div className="w-64 pointer-events-auto">
       {chosen && (
-        <ConsoleSection icon={icons.life} title="Chosen Species">
-          <StatLine label={civDesignation(chosen.id)} value={TYPE_SHORT[chosen.type] ?? chosen.type} valueClass="text-accent" />
+        <ConsoleSection title="Your chosen people">
+          <StatLine label={civDesignation(chosen.id)} value={TYPE_SHORT[chosen.type] ?? chosen.type} valueClass="text-oiii" />
           <div className="mt-1.5">
-            <div className="flex justify-between font-mono text-[9px] text-ink-faint uppercase tracking-wider mb-1">
-              <span>{chosen.type === 'Type3' ? 'Transcended' : 'Ascension'}</span>
-              <span>{Math.round(ascensionProgress(chosen))}%</span>
+            <div className="flex justify-between text-[14px] text-star-2 mb-1">
+              <span>{chosen.type === 'Type3' ? 'Transcended' : 'Toward the next type'}</span>
+              <span className="tabular-nums">{Math.round(ascensionProgress(chosen))}%</span>
             </div>
-            <div className="h-[3px] bg-line">
-              <div className="h-full bg-accent" style={{ width: `${ascensionProgress(chosen)}%` }} />
+            <div className="h-[2px] bg-star/15">
+              <div className="h-full bg-oiii" style={{ width: `${ascensionProgress(chosen)}%` }} />
             </div>
           </div>
         </ConsoleSection>
       )}
-      <ConsoleSection icon={icons.structures} title="Structures">
-        <StatLine label="Galaxies" value={formatNumber(cs.galaxyCount)} />
-        <StatLine label="Stars" value={formatNumber(cs.starCount)} />
-        <StatLine label="Black Holes" value={formatNumber(cs.blackHoleCount)} />
+      <ConsoleSection title="Structures">
+        <StatLine label="Galaxies" value={countWords(cs.galaxyCount)} />
+        <StatLine label="Stars" value={countWords(cs.starCount)} />
+        <StatLine label="Black holes" value={countWords(cs.blackHoleCount)} />
         <StatLine label="Metallicity" value={`${((cs.metallicity ?? 0) * 100).toFixed(1)}%`} />
-        <div className="mt-1.5 text-[9px] text-ink-faint leading-snug">
-          ≈ estimated across the cosmos · you explore one representative region
-        </div>
+        <p className="mt-1.5 font-serif italic text-[14px] text-star-3 leading-snug">
+          Estimated across the cosmos. You explore one representative region.
+        </p>
       </ConsoleSection>
 
-      <ConsoleSection icon={icons.vitals} title="Cosmic Vitals">
+      <ConsoleSection title="Cosmic vitals">
         <StatLine label="Expansion" value={`${(cs.expansionRate ?? 0).toFixed(2)} km/s/Mpc`} />
         <StatLine label="Entropy" value={formatNumber(cs.entropy)} />
         <StatLine label="Energy" value={`${((cs.energyBudget ?? 1) * 100).toFixed(1)}%`} />
-        <StatLine
-          label="Trend"
-          value={formatTrend(universe?.metrics?.stabilityTrend)}
-          valueClass="text-ink-dim text-[10px]"
-        />
+        <StatLine label="Trend" value={formatTrend(universe?.metrics?.stabilityTrend)} valueClass="text-star-2" />
       </ConsoleSection>
 
       {(cs.lifeBearingPlanetsCount > 0 || activeCivs > 0 || civsCreated > 0) && (
-        <ConsoleSection icon={icons.life} title="Life & Civilization">
-          <StatLine label="Habitable" value={formatNumber(cs.habitableSystemsCount)} />
-          <StatLine label="Life-Bearing" value={formatNumber(cs.lifeBearingPlanetsCount)} />
+        <ConsoleSection title="Life and civilization">
+          <StatLine label="Habitable" value={countWords(cs.habitableSystemsCount)} />
+          <StatLine label="Life-bearing" value={countWords(cs.lifeBearingPlanetsCount)} valueClass="text-oiii" />
           {activeCivs > 0 && (
             <StatLine
               label="Civilizations"
-              value={advancedCivs > 0 ? `${activeCivs} active · ${advancedCivs} adv.` : `${activeCivs} active`}
+              value={advancedCivs > 0 ? `${activeCivs} active, ${advancedCivs} advanced` : `${activeCivs} active`}
             />
           )}
           {civsCreated > 0 && (
-            <StatLine
-              label="Lifetime"
-              value={`${civsCreated} risen · ${civsExtinct} extinct`}
-              valueClass="text-ink-dim text-[10px]"
-            />
+            <StatLine label="Lifetime" value={`${civsCreated} risen, ${civsExtinct} extinct`} valueClass="text-star-2" />
           )}
         </ConsoleSection>
       )}
 
-      {/* Research lives in the headline ResearchCounter (top-left) now - the
+      {/* Research lives in the headline ResearchCounter (top-left) - the
           currency gets one authoritative readout, not two. */}
       {stats && (stats.discovered > 0 || activeBackendAnomalies > 0) && (
-        <ConsoleSection icon={icons.mission} title="Mission">
+        <ConsoleSection title="Mission">
           <StatLine label="Discovered" value={stats.discovered} />
           <StatLine label="Resolved" value={stats.resolved} />
-          <StatLine label="Critical Active" value={activeBackendAnomalies} valueClass="text-warn" />
-          <StatLine label="Fabric" value={fabricState(cs.stabilityIndex).label} valueClass={fabricState(cs.stabilityIndex).cls} />
+          <StatLine
+            label="Tears open"
+            value={activeBackendAnomalies}
+            valueClass={activeBackendAnomalies > 0 ? 'text-halpha' : 'text-star-2'}
+          />
+          <StatLine label="Fabric" value={fabric.label} valueClass={fabric.cls} />
         </ConsoleSection>
       )}
     </div>
@@ -190,8 +177,8 @@ export const Console = ({ universe, stats }) => {
 // local copy since InputSystem doesn't export the presets, and this is the
 // only other place that needs to render them.
 const MOVE_LAYOUTS = {
-  azerty: "ZQSD",
-  qwerty: "WASD",
+  azerty: 'ZQSD',
+  qwerty: 'WASD',
 };
 
 // Only the WORLD interaction keys live here - every panel hotkey is taught
@@ -207,7 +194,7 @@ export const ControlsHint = () => {
   // Direct (arcade) flight is driven by arrow keys; the sim models use the
   // rotate-then-thrust cluster from the keyboard layout.
   const moveKeys = input.flightModel === 'direct'
-    ? 'ARROWS'
+    ? 'Arrows'
     : (MOVE_LAYOUTS[input.layout] || MOVE_LAYOUTS.azerty);
 
   // During the Genesis Directive only the keys taught so far are listed
@@ -216,34 +203,34 @@ export const ControlsHint = () => {
   const [showAll, setShowAll] = useState(false);
   const learned = visibleControls(genesis);
   const rows = [
-    ['move', moveKeys, 'move'],
-    ['resolve', 'F', 'resolve anomaly'],
-    ['fire', 'X', 'fire'],
-    ['mode', 'R', 'lance / pulse'],
-    ['scan', 'V', 'scan object'],
-    ['sweep', 'E', 'deep sweep'],
-    ['contact', 'G', 'first contact'],
-    ['materials', 'I', 'materials'],
-    ['crafting', 'U', 'crafting'],
-    ['ability', 'SPACE', 'ability'],
-    ['boost', 'SHIFT', 'boost'],
-    ['menu', 'ESC', 'menu'],
+    ['move', moveKeys, 'Move'],
+    ['resolve', 'F', 'Resolve an anomaly'],
+    ['fire', 'X', 'Fire'],
+    ['mode', 'R', 'Lance or pulse'],
+    ['scan', 'V', 'Scan an object'],
+    ['sweep', 'E', 'Deep sweep'],
+    ['contact', 'G', 'First contact'],
+    ['materials', 'I', 'Materials'],
+    ['crafting', 'U', 'Crafting'],
+    ['ability', 'Space', 'Ability'],
+    ['boost', 'Shift', 'Boost'],
+    ['menu', 'Esc', 'Menu'],
   ];
   const shown = learned && !showAll ? rows.filter(([id]) => learned.has(id)) : rows;
   const hidden = rows.length - shown.length;
 
   return (
-    <div className="text-[10px] text-ink-faint text-right leading-loose font-mono pointer-events-auto select-none">
+    <div className="font-cond text-[14px] text-star-2 text-right leading-[1.9] pointer-events-auto select-none">
       {shown.map(([id, key, label]) => (
-        <div key={id}><Key>{key}</Key>{label}</div>
+        <div key={id}>{label}<Key>{key}</Key></div>
       ))}
       {learned && (hidden > 0 || showAll) && (
         <button
           type="button"
           onClick={() => setShowAll((v) => !v)}
-          className="text-ink-faint/70 hover:text-ink-dim transition-colors"
+          className="text-star-3 hover:text-star transition-colors"
         >
-          {showAll ? 'fewer controls' : `+${hidden} more controls`}
+          {showAll ? 'Fewer controls' : `${hidden} more controls`}
         </button>
       )}
     </div>

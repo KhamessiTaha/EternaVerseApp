@@ -18,7 +18,8 @@ import { getLoadoutLocal } from "../loadoutStore.js";
 import { HULL_STATS } from "../content/hullCatalog.js";
 import { TextureFactory } from "../graphics/TextureFactory.js";
 import { harvestableFrom } from "../world/materials.js";
-
+
+import { FONTS, HEX, PALETTE } from '../ui/theme.js';
 const FIRST_EVENT_DELAY = [45000, 80000];
 const EVENT_INTERVAL = [70000, 130000];
 const SPAWN_DIST = [2000, 3500]; // world units from player
@@ -119,11 +120,11 @@ export class CosmicEventSystem {
 
   _label(x, y, text, colorHex) {
     return this.scene.add.text(x, y - 46, text, {
-      fontFamily: '"IBM Plex Mono", monospace',
-      fontSize: "11px",
+      fontFamily: FONTS.cond,
+      fontSize: "13px",
       color: colorHex,
       align: "center",
-      backgroundColor: "#0c0f1c",
+      backgroundColor: "#0c0d12",
       padding: { x: 8, y: 5 },
     }).setOrigin(0.5).setDepth(1000);
   }
@@ -179,7 +180,7 @@ export class CosmicEventSystem {
     if (e.light) e.light.setIntensity(1.6 + t * 3.2);
 
     e.label.setText(
-      `NEUTRON STAR INSPIRAL\nT-${remaining}s${e.captured ? " · MATTER TAKEN" : " · CLOSE TO HARVEST"}`
+      `Neutron star inspiral\n${remaining}s left${e.captured ? ", matter taken" : ", close in to harvest"}`
     );
 
     if (!e.captured && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 300) {
@@ -216,7 +217,7 @@ export class CosmicEventSystem {
     const glow = this.scene.add.circle(x, y, 30, 0xffca7a, glowAlpha)
       .setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
     const light = lightIntensity > 0 ? this.scene.lights.addLight(x, y, 700, 0xffd9a0, lightIntensity) : null;
-    const label = this._label(x, y, "", "#e0824a");
+    const label = this._label(x, y, "", PALETTE.sodium);
 
     this.active = {
       kind: "supernova", x, y, core, glow, light, label,
@@ -240,7 +241,7 @@ export class CosmicEventSystem {
     }
 
     e.label.setText(
-      `DYING STAR\nT-${remaining}s${e.captured ? " · DATA ACQUIRED" : " · APPROACH TO SCAN"}`
+      `Dying star\n${remaining}s left${e.captured ? ", data taken" : ", approach to scan"}`
     );
 
     if (!e.captured && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 280) {
@@ -376,7 +377,7 @@ export class CosmicEventSystem {
     // Sample the head at close range (the risky, rewarding part)
     if (!e.sampled && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 200) {
       e.sampled = true;
-      e.label.setText("COMET\nSAMPLED");
+      e.label.setText("Comet\nsampled");
       playSfx("scanComplete");
       this._claim("comet");
     }
@@ -398,11 +399,11 @@ export class CosmicEventSystem {
 
   _spawnDerelict(time, x, y, dir) {
     const lowQuality = this.scene.graphicsQualityLow;
-    const light = !lowQuality ? this.scene.lights.addLight(x, y, 220, 0x9497ad, 0.8) : null;
+    const light = !lowQuality ? this.scene.lights.addLight(x, y, 220, HEX.star2, 0.8) : null;
     const hulk = this.scene.add.image(x, y, TextureFactory.hullKey("hauler"))
       .setScale(0.11).setTint(0x6a7086).setAlpha(0.9)
       .setRotation(Math.random() * Math.PI * 2).setDepth(4);
-    const label = this._label(x, y, "DERELICT HULK\nHOLD POSITION ALONGSIDE TO SALVAGE", "#9497ad");
+    const label = this._label(x, y, "DERELICT HULK\nHOLD POSITION ALONGSIDE TO SALVAGE", PALETTE.star2);
     const ring = this.scene.add.graphics({ x, y }).setDepth(999);
 
     this.active = {
@@ -434,7 +435,7 @@ export class CosmicEventSystem {
 
     e.ring.clear();
     if (e.progress > 0) {
-      e.ring.lineStyle(3, 0xdfa73f, 0.9);
+      e.ring.lineStyle(3, HEX.sodium, 0.9);
       e.ring.beginPath();
       e.ring.arc(0, 0, 30, -Math.PI / 2, -Math.PI / 2 + (e.progress / e.needed) * Math.PI * 2);
       e.ring.strokePath();
@@ -449,7 +450,7 @@ export class CosmicEventSystem {
 
       const burst = this.scene.add.particles(e.x, e.y, "evtex:spark", {
         speed: { min: 40, max: 140 }, scale: { start: 0.4, end: 0 },
-        lifespan: 600, quantity: 14, blendMode: "ADD", tint: [0xdfa73f, 0xffffff],
+        lifespan: 600, quantity: 14, blendMode: "ADD", tint: [HEX.sodium, 0xffffff],
       });
       this.scene.time.delayedCall(700, () => burst.destroy());
       this._cleanupDerelict();

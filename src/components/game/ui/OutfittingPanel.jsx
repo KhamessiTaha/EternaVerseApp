@@ -10,14 +10,12 @@ import { DOCTRINE_CHOICES } from '../content/doctrineCatalog.js';
 import { requirementFor, canAfford } from '../content/recipes.js';
 import { MATERIALS } from '../world/materials.js';
 import { playSfx } from '../audio.js';
+import { Sheet, SheetSection } from './Sheet';
+import { Button, Key, Segments } from './primitives';
 
-const LevelPips = ({ level, max }) => (
-  <div className="flex gap-1">
-    {Array.from({ length: max }).map((_, i) => (
-      <span key={i} className={`w-4 h-1.5 ${i < level ? 'bg-accent' : 'bg-line'}`} />
-    ))}
-  </div>
-);
+// Catalogue lines arrive with or without their sign ("+50% range", "−30% scan
+// time", "10% top speed"); keep the one they carry, add one only when missing.
+const signed = (text, sign) => (/^[+−-]/.test(text.trim()) ? text.trim() : `${sign}${text.trim()}`);
 
 export const OutfittingPanel = ({ isOpen, onClose, universe, onPurchase, onSetDoctrine }) => {
   const [busyTrack, setBusyTrack] = useState(null);
@@ -45,7 +43,7 @@ export const OutfittingPanel = ({ isOpen, onClose, universe, onPurchase, onSetDo
       const data = await onSetDoctrine(id);
       if (data && !data.ok) {
         playSfx('uiDenied');
-        setError(data.error || 'Could not change doctrine');
+        setError(data.error || 'The doctrine could not be changed. Try again in a moment.');
       } else {
         playSfx('install');
       }
@@ -62,7 +60,7 @@ export const OutfittingPanel = ({ isOpen, onClose, universe, onPurchase, onSetDo
       const data = await onPurchase(track);
       if (data && !data.ok) {
         playSfx('uiDenied');
-        setError(data.error || 'Purchase failed');
+        setError(data.error || 'The upgrade was not installed. Try again in a moment.');
       } else {
         playSfx('install');
       }
@@ -72,162 +70,130 @@ export const OutfittingPanel = ({ isOpen, onClose, universe, onPurchase, onSetDo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] max-w-2xl max-h-[88vh] overflow-y-auto bg-void border border-line">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div>
-            {/* Named for what it does. This IS the crafting bench - Mk2 and Mk3
-                are built from harvested matter - but it was called "Outfitting
-                / Ship Systems" and showed only RP, so players with a full hold
-                never opened it looking for crafting. */}
-            <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Crafting &amp; Outfitting</h2>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">Ship Systems · Fabrication</p>
-          </div>
-          <div className="flex items-center gap-6 font-mono">
-            {/* Both currencies, because both are spent here. RP researches the
-                design; matter builds the thing. Showing only RP hid half the
-                cost model from the one screen that charges it. */}
-            <div className="text-right">
-              <div className="text-[9px] text-ink-faint uppercase tracking-wider">Research</div>
-              <div className="text-accent text-sm tabular-nums">{points} RP</div>
-            </div>
-            <div className="text-right">
-              <div className="text-[9px] text-ink-faint uppercase tracking-wider">Matter</div>
-              <div className="text-good text-sm tabular-nums">{heldUnits} units</div>
-            </div>
-            <button
-              onClick={onClose}
-              className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-            >
-              CLOSE [U]
-            </button>
-          </div>
-        </div>
+    // Named for what it does. This IS the crafting bench - Mk2 and Mk3 are
+    // built from harvested matter - but it was called "Outfitting / Ship
+    // Systems" and showed only RP, so players with a full hold never opened it
+    // looking for crafting. Both currencies sit in the lede, because both are
+    // spent here: research designs the part, matter builds it.
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title="Crafting and outfitting"
+      closeKey="U"
+      lede={
+        <>
+          You hold <span className="text-sodium tabular-nums">{points} research</span> and{' '}
+          <span className="text-oiii tabular-nums">{heldUnits} units of matter</span>. Research designs a part; matter builds it.
+        </>
+      }
+      footer={
+        <p className="text-[14px] text-star-3 leading-relaxed">
+          Earn research by scanning galaxies, nebulae and anomalies <Key>V</Key>. Upgrades last for this universe; a doctrine can be changed any time.
+        </p>
+      }
+    >
+      {error && <p className="mb-3 text-[15px] text-halpha">{error}</p>}
 
-        {error && (
-          <div className="border-b border-critical/40 bg-critical/5 px-5 py-2.5 font-mono text-[11px] text-critical">
-            {error}
-          </div>
-        )}
+      <SheetSection title="Ship systems">
+        {Object.entries(UPGRADE_TRACKS).map(([track, info]) => {
+          const level = upgrades[track] || 0;
+          const maxLevel = info.costs.length;
+          const maxed = level >= maxLevel;
+          const cost = maxed ? null : info.costs[level];
+          // RP researches the design; matter builds the thing. Mk 1 needs
+          // none, so early game reads exactly as it did.
+          const requirement = maxed ? null : requirementFor(track, level);
+          const matter = canAfford(materials, requirement);
+          const affordable = !maxed && points >= cost && matter.ok;
+          const busy = busyTrack === track;
 
-        <div>
-          {Object.entries(UPGRADE_TRACKS).map(([track, info]) => {
-            const level = upgrades[track] || 0;
-            const maxLevel = info.costs.length;
-            const maxed = level >= maxLevel;
-            const cost = maxed ? null : info.costs[level];
-            // RP researches the design; matter builds the thing. Mk 1 needs
-            // none, so early game reads exactly as it did.
-            const requirement = maxed ? null : requirementFor(track, level);
-            const matter = canAfford(materials, requirement);
-            const affordable = !maxed && points >= cost && matter.ok;
-            const busy = busyTrack === track;
-
-            return (
-              <div key={track} className="flex items-center gap-5 border-b border-line last:border-b-0 px-5 py-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-3 mb-0.5">
-                    <span className="font-mono text-[13px] text-ink">{info.label}</span>
-                    <LevelPips level={level} max={maxLevel} />
-                  </div>
-                  <div className="font-mono text-[11px] text-good">{info.effect}</div>
-                  <div className="font-mono text-[10px] text-ink-faint mt-0.5">{info.flavor}</div>
-
-                  {/* The matter bill, itemised. Shortfalls are shown in red
-                      with what you hold, so a gate reads as "go and get two
-                      more gold" rather than a dead button. */}
-                  {requirement && (
-                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px]">
-                      {Object.entries(requirement).map(([id, need]) => {
-                        const held = materials[id] || 0;
-                        const short = held < need;
-                        return (
-                          <span key={id} className={short ? 'text-critical' : 'text-ink-dim'}>
-                            {MATERIALS[id]?.label || id} {held}/{need}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
+          return (
+            <div key={track} className="flex items-center gap-5 py-3.5 border-t border-star/[0.07] first:border-t-0">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-3 mb-0.5">
+                  <span className="text-[17px] font-medium text-star">{info.label}</span>
+                  <Segments count={maxLevel} filled={level} color="sodium" width={16} height={4} />
                 </div>
+                <div className="text-[15px] text-oiii">{info.effect}</div>
+                <div className="font-serif italic text-[14px] text-star-3 mt-0.5">{info.flavor}</div>
 
-                <button
-                  onClick={() => handleBuy(track)}
-                  disabled={maxed || !affordable || busy}
-                  className={`shrink-0 font-mono text-[11px] tracking-wider px-4 py-2 border transition-colors ${
-                    maxed
-                      ? 'border-line text-ink-faint cursor-default'
-                      : affordable
-                      ? 'border-accent text-accent hover:bg-accent hover:text-void'
-                      : 'border-line text-ink-faint cursor-not-allowed'
-                  } disabled:opacity-70`}
-                >
-                  {maxed ? 'MAX' : busy ? 'INSTALLING…' : `MK ${level + 1} · ${cost} RP`}
-                </button>
+                {/* The matter bill, itemised. Shortfalls are shown in red
+                    with what you hold, so a gate reads as "go and get two
+                    more gold" rather than a dead button. */}
+                {requirement && (
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] tabular-nums">
+                    {Object.entries(requirement).map(([id, need]) => {
+                      const held = materials[id] || 0;
+                      const short = held < need;
+                      return (
+                        <span key={id} className={short ? 'text-halpha' : 'text-star-2'}>
+                          {MATERIALS[id]?.label || id} {held} of {need}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            );
-          })}
-        </div>
 
-        {/* Doctrine: the build-identity layer. Mutually exclusive, real
-            tradeoffs - pick who you ARE, not just bigger numbers. */}
-        <div className="border-t-2 border-line-bright px-5 py-3">
-          <div className="font-sans text-[14px] text-ink font-medium">Doctrine</div>
-          <div className="font-mono text-[10px] text-ink-faint uppercase tracking-wider">
-            Build identity · one at a time · free to switch
-          </div>
-        </div>
-        <div>
-          {DOCTRINE_CHOICES.map((doc) => {
-            const active = doc.id === currentDoctrine;
-            return (
-              <button
-                key={doc.id}
-                onClick={() => handleDoctrine(doc.id)}
-                disabled={busyDoctrine}
-                className={`w-full text-left flex items-start gap-4 border-b border-line last:border-b-0 px-5 py-3.5 transition-colors ${
-                  active ? 'bg-void-raised' : 'hover:bg-void-raised/50'
-                } disabled:opacity-70`}
-              >
-                <span
-                  className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-mono ${
-                    active ? 'border-accent bg-accent/15 text-accent' : 'border-line text-transparent'
-                  }`}
+              {maxed ? (
+                <span className="shrink-0 text-[15px] text-star-3">Fully built</span>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={() => handleBuy(track)}
+                  disabled={!affordable || busy}
+                  className="shrink-0 tabular-nums"
                 >
-                  ●
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className={`font-mono text-[13px] ${active ? 'text-ink' : 'text-ink-dim'}`}>{doc.label}</span>
-                    {active && (
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-accent border border-accent/40 px-1.5 py-0.5">
-                        Active
-                      </span>
-                    )}
-                  </div>
-                  <div className="font-sans text-[11px] italic text-ink-faint mt-0.5">{doc.tagline}</div>
-                  {(doc.boons?.length || doc.banes?.length) ? (
-                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px]">
-                      {doc.boons.map((b) => (
-                        <span key={b} className="text-good">+ {b.replace(/^[+]\s*/, '')}</span>
-                      ))}
-                      {doc.banes.map((b) => (
-                        <span key={b} className="text-critical">− {b.replace(/^[−-]\s*/, '')}</span>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="mt-1.5 font-mono text-[10px] text-ink-faint">No bonuses, no penalties.</div>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  {busy ? 'Installing' : `Build Mk ${level + 1}, ${cost} research`}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </SheetSection>
 
-        <div className="px-5 py-3 font-mono text-[10px] text-ink-faint border-t border-line">
-          Earn research points by scanning galaxies, nebulae and anomalies [V]. Upgrades are permanent for this universe; doctrines can be re-chosen anytime.
-        </div>
-      </div>
-    </div>
+      {/* Doctrine: the build-identity layer. Mutually exclusive, real
+          tradeoffs - pick who you ARE, not just bigger numbers. */}
+      <SheetSection title="Doctrine" note="One at a time, free to switch">
+        {DOCTRINE_CHOICES.map((doc) => {
+          const active = doc.id === currentDoctrine;
+          return (
+            <button
+              key={doc.id}
+              onClick={() => handleDoctrine(doc.id)}
+              disabled={busyDoctrine}
+              className={`w-full text-left flex items-start gap-3.5 py-3 border-t border-star/[0.07] first:border-t-0 transition-colors disabled:opacity-70 ${
+                active ? '' : 'hover:bg-star/[0.03]'
+              }`}
+            >
+              <span
+                className={`mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full border ${
+                  active ? 'border-sodium bg-sodium' : 'border-star/40'
+                }`}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-3">
+                  <span className={`text-[17px] ${active ? 'text-star font-medium' : 'text-star-2'}`}>{doc.label}</span>
+                  {active && <span className="text-[14px] text-sodium">Active</span>}
+                </div>
+                <div className="font-serif italic text-[15px] text-star-3 mt-0.5">{doc.tagline}</div>
+                {(doc.boons?.length || doc.banes?.length) ? (
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[14px]">
+                    {doc.boons.map((b) => (
+                      <span key={b} className="text-oiii">{signed(b, '+')}</span>
+                    ))}
+                    {doc.banes.map((b) => (
+                      <span key={b} className="text-halpha">{signed(b, '−')}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-1.5 text-[14px] text-star-3">No bonuses, no penalties.</div>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </SheetSection>
+    </Sheet>
   );
 };

@@ -30,6 +30,7 @@ import {
   isPlanetOfStar,
 } from "../world/lifeComet.js";
 
+import { FONTS, PALETTE } from '../ui/theme.js';
 const COLOR = 0x7fffd4;
 const TOW_DISTANCE = 110;          // where the head rides behind the ship
 const MAX_TURN = (50 * Math.PI) / 180; // aim assist: at most 50 deg/s of bend
@@ -488,11 +489,11 @@ export class LifeCometSystem {
     const light = !low ? s.lights.addLight(c.x, c.y, 320, COLOR, s.graphicsQualityMedium ? 1 : 1.5) : null;
     const tether = s.add.graphics().setDepth(5);
     const label = s.add.text(c.x, c.y - 46, "LIFE COMET\nFLY INTO IT TO CATCH IT", {
-      fontFamily: '"IBM Plex Mono", monospace',
-      fontSize: "11px",
-      color: "#7fffd4",
+      fontFamily: FONTS.cond,
+      fontSize: "13px",
+      color: PALETTE.oiii,
       align: "center",
-      backgroundColor: "#0c0f1c",
+      backgroundColor: "#0c0d12",
       padding: { x: 8, y: 5 },
     }).setOrigin(0.5).setDepth(1000);
     this.gfx = { head, glow, tail, light, tether, label };

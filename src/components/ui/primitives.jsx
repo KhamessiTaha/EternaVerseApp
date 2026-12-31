@@ -1,17 +1,18 @@
-// Shared UI primitives for the "outer app" (marketing/auth/dashboard) pages -
-// same observatory design tokens as the in-game HUD (src/components/game/ui),
-// adapted for a webpage context instead of a canvas overlay.
+// Shared UI primitives for the pages outside the game (home, login, dashboard,
+// universe creation). Same Spectral lines language as the in-game UI
+// (src/components/game/ui): Barlow for controls, Spectral for words that
+// carry voice, sentence case, nothing under 13px.
 
 const BUTTON_VARIANTS = {
-  primary: 'bg-accent text-void hover:bg-accent/90 font-semibold',
-  secondary: 'border border-line-bright text-ink hover:border-accent hover:text-accent',
-  ghost: 'text-ink-dim hover:text-ink',
-  danger: 'border border-critical/40 text-critical hover:bg-critical/10',
+  primary: 'bg-star text-space border border-star hover:bg-star/90',
+  secondary: 'border border-star/35 text-star hover:border-star/70',
+  ghost: 'border border-transparent text-star-2 hover:text-star',
+  danger: 'border border-halpha/50 text-halpha hover:bg-halpha/10',
 };
 
 export const Button = ({ variant = 'primary', className = '', children, ...props }) => (
   <button
-    className={`inline-flex items-center justify-center gap-2 px-6 py-3 font-mono text-[13px] tracking-wide uppercase transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${BUTTON_VARIANTS[variant]} ${className}`}
+    className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded font-cond font-medium text-[16px] transition-colors disabled:opacity-35 disabled:cursor-not-allowed ${BUTTON_VARIANTS[variant] || BUTTON_VARIANTS.primary} ${className}`}
     {...props}
   >
     {children}
@@ -19,40 +20,39 @@ export const Button = ({ variant = 'primary', className = '', children, ...props
 );
 
 export const Panel = ({ children, className = '' }) => (
-  <div className={`bg-void-raised border border-line ${className}`}>{children}</div>
+  <div className={`bg-ground border border-hair rounded ${className}`}>{children}</div>
 );
 
 export const Field = ({ label, icon: Icon, ...props }) => (
   <div>
-    <label className="block font-mono text-[10px] uppercase tracking-wider text-ink-faint mb-2">
-      {label}
-    </label>
+    <label className="block text-[15px] text-star-2 mb-1.5">{label}</label>
     <div className="relative">
-      {Icon && <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint pointer-events-none" />}
+      {Icon && <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-star-3 pointer-events-none" />}
       <input
-        className={`w-full ${Icon ? 'pl-10' : 'pl-3'} pr-3 py-2.5 bg-void border border-line focus:outline-none focus:border-accent transition-colors text-ink placeholder-ink-faint text-sm`}
+        className={`w-full ${Icon ? 'pl-10' : 'pl-3'} pr-3 py-2.5 bg-space border border-star/20 rounded focus:outline-none focus:border-star/60 transition-colors text-star placeholder:text-star-3 text-[16px]`}
         {...props}
       />
     </div>
   </div>
 );
 
+// Was a tracked all-caps label; now a quiet serif line that introduces a page.
 export const Eyebrow = ({ children, className = '' }) => (
-  <div className={`font-mono text-[11px] uppercase tracking-[0.18em] text-accent ${className}`}>
-    {children}
-  </div>
+  <div className={`font-serif italic text-[16px] text-star-2 ${className}`}>{children}</div>
 );
 
 export const Alert = ({ variant = 'critical', children }) => {
-  const colorClass = variant === 'critical' ? 'border-critical/40 text-critical' : 'border-accent/40 text-accent';
+  const colorClass = variant === 'critical' ? 'border-halpha text-halpha' : 'border-sodium text-sodium';
   return (
-    <div className={`border ${colorClass} bg-void px-4 py-3 text-sm flex items-start gap-2.5`}>
+    <div className={`border-l-2 ${colorClass} bg-ground px-4 py-3 text-[15px] flex items-start gap-2.5`}>
       {children}
     </div>
   );
 };
 
 export const StatusDot = ({ color = 'good', pulse = false }) => {
-  const colorClass = { good: 'bg-good', warn: 'bg-warn', critical: 'bg-critical', faint: 'bg-ink-faint' }[color];
+  const colorClass = {
+    good: 'bg-oiii', warn: 'bg-sodium', critical: 'bg-halpha', faint: 'bg-star-3',
+  }[color] || 'bg-oiii';
   return <span className={`w-[6px] h-[6px] rounded-full ${colorClass} ${pulse ? 'animate-pulse' : ''}`} />;
 };

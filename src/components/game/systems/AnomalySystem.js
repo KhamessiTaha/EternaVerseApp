@@ -4,7 +4,8 @@ import { getChunkCoords, getChunkKey } from '../utils';
 import { getSettings } from '../settings.js';
 import { dangerRadius } from './HazardSystem.js';
 import { drawAnomalyGlyph } from '../graphics/anomalyGlyph.js';
-
+
+import { FONTS, HEX } from '../ui/theme.js';
 export class AnomalySystem {
   constructor(scene) {
     this.scene = scene;
@@ -124,7 +125,7 @@ export class AnomalySystem {
     // Danger ring: hull damage inside this radius (HazardSystem) - faint,
     // but a player who's been burned once learns to read it.
     const danger = this.scene.add.graphics({ x, y })
-      .lineStyle(1, 0xe0524a, isBackend ? 0.32 : 0.26)
+      .lineStyle(1, HEX.halpha, isBackend ? 0.32 : 0.26)
       .strokeCircle(0, 0, dangerRadius(severity))
       .setDepth(7);
 
@@ -196,16 +197,16 @@ export class AnomalySystem {
     // with real consequences; MINOR ones are ambient field turbulence -
     // smaller but still real rewards
     const labelText = isBackend
-      ? `${typeObj.label}\nCRITICAL · SEV ${severity} · [F] RESOLVE`
-      : `${typeObj.label}\nMINOR · [F] RESOLVE`;
+      ? `${typeObj.label}\nCritical, severity ${severity}. F to resolve`
+      : `${typeObj.label}\nMinor. F to resolve`;
 
     const interactionText = this.scene.add
       .text(x, y - radius - 26, labelText, {
-        fontFamily: '"IBM Plex Mono", monospace',
-        fontSize: "11px",
+        fontFamily: FONTS.cond,
+        fontSize: "13px",
         color: hexColor,
         align: "center",
-        backgroundColor: "#0c0f1c",
+        backgroundColor: "#0c0d12",
         padding: { x: 8, y: 5 },
       })
       .setOrigin(0.5)
@@ -326,7 +327,7 @@ export class AnomalySystem {
    * texture (a soft tintable dot) rather than the ship sprite, which is
    * what made earlier explosions read as tiny ships flying apart.
    */
-  playResolutionEffect(x, y, color = 0xdfa73f, severity = 1) {
+  playResolutionEffect(x, y, color = HEX.sodium, severity = 1) {
     const scene = this.scene;
     const sev = Math.max(1, Math.min(5, severity || 1));
 

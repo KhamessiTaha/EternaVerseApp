@@ -7,70 +7,77 @@ import { useState } from 'react';
 import { getSettings, updateSettings, resetSettings } from '../settings.js';
 import { playSfx } from '../audio.js';
 import { creditGroups } from '../graphics/remix/sourceLibrary.js';
+import { Sheet, SheetSection } from './Sheet';
+import { Button } from './primitives';
 
 // Every star, galaxy and planet look is remixed from these images; the
-// licences (CC BY 4.0) require the credit to be shown in the game.
+// licences (CC BY 4.0) require the credit to be shown in the game. Every
+// group keeps its own line: author, licence, and what was taken from them.
 const IMAGE_CREDITS = creditGroups();
 
-const CreditsSection = () => (
-  <div className="px-5 py-4 border-t border-line">
-    <div className="font-mono text-[13px] text-ink">About &amp; credits</div>
-    <div className="font-mono text-[10px] text-ink-faint mt-0.5 mb-3">
-      Planets and galaxies are remixed from real imagery by:
-    </div>
-    <ul className="space-y-2">
+const Credits = () => (
+  <SheetSection title="About and credits" note="Planets and galaxies are remixed from real imagery by">
+    <ul className="space-y-2.5">
       {IMAGE_CREDITS.map((g) => (
-        <li key={`${g.author}|${g.licence}`} className="font-mono text-[10px] leading-relaxed">
-          <span className="text-ink-dim">{g.author}</span>
-          <span className="text-ink-faint"> · {g.licence === 'Public domain' ? 'public domain' : g.licence}</span>
-          <div className="text-ink-faint">{g.subjects.join(', ')}</div>
+        <li key={`${g.author}|${g.licence}`} className="text-[14px] leading-relaxed">
+          <span className="text-star">{g.author}</span>
+          <span className="text-star-3 ml-2">{g.licence === 'Public domain' ? 'public domain' : g.licence}</span>
+          <div className="font-serif text-star-2">{g.subjects.join(', ')}</div>
         </li>
       ))}
     </ul>
+  </SheetSection>
+);
+
+// A segmented choice in text: the chosen word carries the underline, the way
+// tabs and filters do everywhere else in the sheets.
+const Choice = ({ options, value, onSelect }) => (
+  <div className="flex gap-4" role="radiogroup">
+    {options.map((opt) => {
+      const on = value === opt.value;
+      return (
+        <button
+          key={String(opt.value)}
+          role="radio"
+          aria-checked={on}
+          onClick={() => onSelect(opt.value)}
+          className={`font-cond text-[15px] pb-0.5 border-b-2 transition-colors ${
+            on ? 'border-star text-star' : 'border-transparent text-star-3 hover:text-star-2'
+          }`}
+        >
+          {opt.label}
+        </button>
+      );
+    })}
   </div>
 );
 
-const OptionButtons = ({ options, value, onSelect }) => (
-  <div className="flex gap-1.5">
-    {options.map((opt) => (
-      <button
-        key={opt.value}
-        onClick={() => onSelect(opt.value)}
-        className={`font-mono text-[11px] tracking-wider px-3 py-1.5 border transition-colors ${
-          value === opt.value
-            ? 'border-accent text-accent'
-            : 'border-line text-ink-dim hover:text-ink hover:border-line-bright'
-        }`}
-      >
-        {opt.label}
-      </button>
-    ))}
-  </div>
-);
+const ON_OFF = [
+  { value: true, label: 'On' },
+  { value: false, label: 'Off' },
+];
 
-const VolumeSlider = ({ value, onChange }) => (
+const Slider = ({ value, min = 0, max = 1, step = 0.05, onChange, onRelease }) => (
   <div className="flex items-center gap-3">
     <input
       type="range"
-      min="0"
-      max="1"
-      step="0.05"
+      min={min}
+      max={max}
+      step={step}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
-      onPointerUp={() => playSfx('uiClick')}
-      className="w-36 accent-accent"
+      onPointerUp={onRelease}
+      className="w-36 accent-hbeta"
     />
-    <span className="font-mono text-[12px] text-ink tabular-nums w-11 text-right">
-      {Math.round(value * 100)}%
-    </span>
+    <span className="text-[15px] text-star tabular-nums w-11 text-right">{Math.round(value * 100)}%</span>
   </div>
 );
 
-const SettingRow = ({ label, hint, children }) => (
-  <div className="flex items-center justify-between gap-6 border-b border-line last:border-b-0 px-5 py-4">
+const Row = ({ label, hint, children }) => (
+  <div className="flex items-center justify-between gap-6 py-3 border-t border-star/[0.07] first:border-t-0">
     <div className="min-w-0">
-      <div className="font-mono text-[13px] text-ink">{label}</div>
-      {hint && <div className="font-mono text-[10px] text-ink-faint mt-0.5">{hint}</div>}
+      <div className="text-[16px] text-star">{label}</div>
+      {hint && <div className="font-serif text-[14px] text-star-3 mt-0.5 leading-snug">{hint}</div>}
     </div>
     <div className="shrink-0">{children}</div>
   </div>
@@ -82,176 +89,120 @@ export const SettingsPanel = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   const change = (patch) => setSettings({ ...updateSettings(patch) });
+  const click = () => playSfx('uiClick');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] max-w-xl max-h-[85vh] bg-void border border-line overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4 shrink-0">
-          <div>
-            <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Settings</h2>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">
-              Saved on this device
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-          >
-            CLOSE [ESC]
-          </button>
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title="Settings"
+      closeKey="Esc"
+      lede="Saved on this device. Changes apply at once."
+      footer={
+        <div className="flex justify-end">
+          <Button variant="quiet" onClick={() => setSettings({ ...resetSettings() })}>
+            Reset to defaults
+          </Button>
         </div>
-
-        <div className="overflow-y-auto">
-
-        <SettingRow label="Movement Keys" hint="Rotation, thrust and strafe cluster">
-          <OptionButtons
+      }
+    >
+      <SheetSection title="Controls">
+        <Row label="Movement keys" hint="The rotation, thrust and strafe cluster">
+          <Choice
             value={settings.keyboardLayout}
             onSelect={(v) => change({ keyboardLayout: v })}
             options={[
-              { value: 'qwerty', label: 'QWERTY · WASD' },
-              { value: 'azerty', label: 'AZERTY · ZQSD' },
+              { value: 'qwerty', label: 'QWERTY (WASD)' },
+              { value: 'azerty', label: 'AZERTY (ZQSD)' },
             ]}
           />
-        </SettingRow>
-
-        <SettingRow label="Flight Model" hint="Direct: arrow keys, go where you point (easiest). Assisted/Newtonian: aim the nose then thrust, with more inertia">
-          <OptionButtons
+        </Row>
+        <Row label="Flight model" hint="Direct goes where you point, the easiest. Assisted and Newtonian aim the nose then thrust, with more inertia.">
+          <Choice
             value={settings.flightModel}
             onSelect={(v) => change({ flightModel: v })}
             options={[
-              { value: 'direct', label: 'DIRECT' },
-              { value: 'assisted', label: 'ASSISTED' },
-              { value: 'newtonian', label: 'NEWTONIAN' },
+              { value: 'direct', label: 'Direct' },
+              { value: 'assisted', label: 'Assisted' },
+              { value: 'newtonian', label: 'Newtonian' },
             ]}
           />
-        </SettingRow>
-
-        <SettingRow label="Turn Sensitivity" hint="How sharply the ship responds to rotation input">
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              min="0.2"
-              max="2"
-              step="0.05"
-              value={settings.turnSensitivity}
-              onChange={(e) => change({ turnSensitivity: Number(e.target.value) })}
-              className="w-36 accent-accent"
-            />
-            <span className="font-mono text-[12px] text-ink tabular-nums w-11 text-right">
-              {Math.round(settings.turnSensitivity * 100)}%
-            </span>
-          </div>
-        </SettingRow>
-
-        <SettingRow label="Camera Shake" hint="Boost rumble and impact feedback">
-          <OptionButtons
-            value={settings.cameraShake}
-            onSelect={(v) => change({ cameraShake: v })}
-            options={[
-              { value: true, label: 'ON' },
-              { value: false, label: 'OFF' },
-            ]}
+        </Row>
+        <Row label="Turn sensitivity" hint="How sharply the ship answers rotation">
+          <Slider
+            value={settings.turnSensitivity}
+            min={0.2}
+            max={2}
+            onChange={(v) => change({ turnSensitivity: v })}
           />
-        </SettingRow>
+        </Row>
+      </SheetSection>
 
-        <SettingRow label="Cinematic FX" hint="Bloom + vignette post-processing (WebGL)">
-          <OptionButtons
-            value={settings.postFx}
-            onSelect={(v) => change({ postFx: v })}
-            options={[
-              { value: true, label: 'ON' },
-              { value: false, label: 'OFF' },
-            ]}
-          />
-        </SettingRow>
-
-        <SettingRow label="Performance Telemetry" hint="Show FPS and frame latency while playing">
-          <OptionButtons
-            value={settings.performanceTelemetry}
-            onSelect={(v) => change({ performanceTelemetry: v })}
-            options={[
-              { value: true, label: 'ON' },
-              { value: false, label: 'OFF' },
-            ]}
-          />
-        </SettingRow>
-
-        <SettingRow label="Graphics Quality" hint="Lower this if browser FPS drops">
-          <OptionButtons
+      <SheetSection title="Picture">
+        <Row label="Graphics quality" hint="Lower this if the frame rate drops">
+          <Choice
             value={settings.graphicsQuality}
             onSelect={(v) => change({ graphicsQuality: v })}
             options={[
-              { value: 'low', label: 'LOW' },
-              { value: 'medium', label: 'MEDIUM' },
-              { value: 'high', label: 'HIGH' },
+              { value: 'low', label: 'Low' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'high', label: 'High' },
             ]}
           />
-        </SettingRow>
-
-        <SettingRow label="Engine Trail" hint="Ship exhaust particle density">
-          <OptionButtons
+        </Row>
+        <Row label="Cinematic effects" hint="Bloom and vignette (WebGL)">
+          <Choice value={settings.postFx} onSelect={(v) => change({ postFx: v })} options={ON_OFF} />
+        </Row>
+        <Row label="Engine trail" hint="Exhaust particle density">
+          <Choice
             value={settings.trailQuality}
             onSelect={(v) => change({ trailQuality: v })}
             options={[
-              { value: 'off', label: 'OFF' },
-              { value: 'low', label: 'LOW' },
-              { value: 'high', label: 'HIGH' },
+              { value: 'off', label: 'Off' },
+              { value: 'low', label: 'Low' },
+              { value: 'high', label: 'High' },
             ]}
           />
-        </SettingRow>
-
-        <SettingRow label="Master Volume" hint="Scales all game audio">
-          <VolumeSlider
-            value={settings.masterVolume}
-            onChange={(v) => change({ masterVolume: v })}
-          />
-        </SettingRow>
-
-        <SettingRow label="Effects Volume" hint="Scans, minigames, UI, engine hum">
-          <VolumeSlider
-            value={settings.sfxVolume}
-            onChange={(v) => change({ sfxVolume: v })}
-          />
-        </SettingRow>
-
-        <SettingRow label="Music Volume" hint="The score: follows the era, the hunt and the danger">
-          <VolumeSlider
-            value={settings.musicVolume}
-            onChange={(v) => change({ musicVolume: v })}
-          />
-        </SettingRow>
-
-        <SettingRow label="Ambience Volume" hint="The deep-space drone">
-          <VolumeSlider
-            value={settings.ambientVolume}
-            onChange={(v) => change({ ambientVolume: v })}
-          />
-        </SettingRow>
-
-        <SettingRow label="Radar Size" hint="Minimap diameter, top-right of the HUD">
-          <OptionButtons
+        </Row>
+        <Row label="Camera shake" hint="Boost rumble and impact feedback">
+          <Choice value={settings.cameraShake} onSelect={(v) => change({ cameraShake: v })} options={ON_OFF} />
+        </Row>
+        <Row label="Radar size" hint="The minimap, top right of the screen">
+          <Choice
             value={settings.minimapSize}
             onSelect={(v) => change({ minimapSize: v })}
             options={[
-              { value: 'small', label: 'SMALL' },
-              { value: 'medium', label: 'MEDIUM' },
-              { value: 'large', label: 'LARGE' },
+              { value: 'small', label: 'Small' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'large', label: 'Large' },
             ]}
           />
-        </SettingRow>
+        </Row>
+        <Row label="Performance readout" hint="Frame rate and frame time while playing">
+          <Choice
+            value={settings.performanceTelemetry}
+            onSelect={(v) => change({ performanceTelemetry: v })}
+            options={ON_OFF}
+          />
+        </Row>
+      </SheetSection>
 
-        <CreditsSection />
-        </div>
+      <SheetSection title="Sound">
+        <Row label="Master volume" hint="Scales all game audio">
+          <Slider value={settings.masterVolume} onChange={(v) => change({ masterVolume: v })} onRelease={click} />
+        </Row>
+        <Row label="Effects" hint="Scans, minigames, interface, engine hum">
+          <Slider value={settings.sfxVolume} onChange={(v) => change({ sfxVolume: v })} onRelease={click} />
+        </Row>
+        <Row label="Music" hint="The score follows the era, the hunt and the danger">
+          <Slider value={settings.musicVolume} onChange={(v) => change({ musicVolume: v })} onRelease={click} />
+        </Row>
+        <Row label="Ambience" hint="The deep-space drone">
+          <Slider value={settings.ambientVolume} onChange={(v) => change({ ambientVolume: v })} onRelease={click} />
+        </Row>
+      </SheetSection>
 
-        <div className="flex justify-end px-5 py-3 border-t border-line shrink-0">
-          <button
-            onClick={() => setSettings({ ...resetSettings() })}
-            className="font-mono text-[10px] tracking-wider uppercase text-ink-faint hover:text-critical transition-colors"
-          >
-            Reset to defaults
-          </button>
-        </div>
-      </div>
-    </div>
+      <Credits />
+    </Sheet>
   );
 };

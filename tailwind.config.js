@@ -1,31 +1,29 @@
 /** @type {import('tailwindcss').Config} */
+// Spectral lines (docs/superpowers/specs/2026-12-30-spectral-lines-ui-design.md).
+// The tokens mirror src/components/game/ui/theme.js. src/styleGuard.test.js
+// keeps the pre-rework names (void, ink, accent, mono...) from coming back.
+const SERIF = ['"Spectral"', 'Georgia', 'serif'];
+const COND = ['"Barlow Semi Condensed"', '"Segoe UI"', 'sans-serif'];
+
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        void: {
-          DEFAULT: '#070912',
-          raised: '#0c0f1c',
-          panel: '#0f1322',
-        },
-        line: {
-          DEFAULT: '#1e2540',
-          bright: '#2c3560',
-        },
-        ink: {
-          DEFAULT: '#e9e7f2',
-          dim: '#9497ad',
-          faint: '#565a72',
-        },
-        accent: '#dfa73f',
-        good: '#4fd1a5',
-        warn: '#e0824a',
-        critical: '#e0524a',
+        star: { DEFAULT: '#EEE8DA', 2: '#ABA597', 3: '#736E64' },
+        hbeta: '#8AAEFF',
+        halpha: '#F2645E',
+        oiii: '#72DBBB',
+        sodium: '#F5BA4E',
+        curator: '#C9B7FF',
+        ground: 'rgba(6, 7, 12, 0.94)',
+        space: '#05060B',
+        hair: { DEFAULT: '#1D1C1F', bright: '#333230' },
       },
       fontFamily: {
-        mono: ['"IBM Plex Mono"', 'ui-monospace', '"Cascadia Code"', '"SF Mono"', 'Consolas', 'monospace'],
-        sans: ['"IBM Plex Sans"', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        serif: SERIF,
+        cond: COND,
+        sans: COND,
       },
     },
   },

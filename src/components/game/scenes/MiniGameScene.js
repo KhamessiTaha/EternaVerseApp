@@ -11,20 +11,21 @@ import { getGradeForAccuracy } from '../utils';
 import { getSettings } from '../settings.js';
 import { playSfx } from '../audio.js';
 import { recordBest } from '../bestScores.js';
-
-// Shared observatory palette - keep in sync with tailwind.config.js tokens
+
+import { FONTS, HEX } from '../ui/theme.js';
+// Shared minigame palette - the Spectral lines tokens (ui/theme.js, tailwind.config.js)
 export const MG_COLORS = {
-  void: 0x070912,
-  voidRaised: 0x0c0f1c,
-  line: 0x1e2540,
-  lineBright: 0x2c3560,
-  ink: 0xe9e7f2,
-  inkDim: 0x9497ad,
-  inkFaint: 0x565a72,
-  accent: 0xdfa73f,
-  good: 0x4fd1a5,
-  warn: 0xe0824a,
-  critical: 0xe0524a,
+  void: 0x05060b,
+  voidRaised: 0x0c0d12,
+  line: 0x1d1c1f,
+  lineBright: 0x333230,
+  ink: HEX.star,
+  inkDim: HEX.star2,
+  inkFaint: HEX.star3,
+  accent: HEX.sodium,
+  good: HEX.oiii,
+  warn: HEX.sodium,
+  critical: HEX.halpha,
 };
 
 // Presentation-only: accuracy -> multiplier lives in game/utils.js (the
@@ -100,9 +101,8 @@ export class MiniGameScene extends Phaser.Scene {
     const width = this.cameras.main.width;
 
     this.add.text(width / 2, 46, title, {
-      fontFamily: '"IBM Plex Mono", monospace',
-      fontSize: '28px',
-      fontStyle: 'bold',
+      fontFamily: FONTS.serif,
+      fontSize: '34px',
       color: hexColor(themeColor),
       align: 'center',
     }).setOrigin(0.5);
@@ -111,16 +111,16 @@ export class MiniGameScene extends Phaser.Scene {
 
     if (subtitle) {
       this.add.text(width / 2, 98, subtitle, {
-        fontFamily: '"IBM Plex Mono", monospace',
-        fontSize: '12px',
+        fontFamily: FONTS.cond,
+        fontSize: '13px',
         color: hexColor(MG_COLORS.inkFaint),
         align: 'center',
       }).setOrigin(0.5);
     }
 
-    this.add.text(width / 2, this.cameras.main.height - 22, '[ESC] abort', {
-      fontFamily: '"IBM Plex Mono", monospace',
-      fontSize: '11px',
+    this.add.text(width / 2, this.cameras.main.height - 22, 'Esc to abort', {
+      fontFamily: FONTS.cond,
+      fontSize: '13px',
       color: hexColor(MG_COLORS.inkFaint),
     }).setOrigin(0.5);
   }
@@ -151,7 +151,7 @@ export class MiniGameScene extends Phaser.Scene {
       y ?? this.cameras.main.height / 2 - 140,
       text,
       {
-        fontFamily: '"IBM Plex Mono", monospace',
+        fontFamily: FONTS.cond,
         fontSize: '22px',
         fontStyle: 'bold',
         color: hexColor(color),
@@ -215,7 +215,7 @@ export class MiniGameScene extends Phaser.Scene {
         salvageMotes: result.status === 'success' ? grade.salvageMotes : 0,
         scoreBoost: result.status === 'success' ? result.score : 0,
         message: result.status === 'success'
-          ? `Stabilized · Grade ${grade.grade} · +${(stabilityBoost * 100).toFixed(1)}% stability`
+          ? `Stabilized, grade ${grade.grade}, +${(stabilityBoost * 100).toFixed(1)}% stability`
           : 'Containment failed - anomaly remains active',
       },
     };
@@ -268,10 +268,10 @@ export class MiniGameScene extends Phaser.Scene {
     this.tweens.add({ targets: flash, alpha: 0, duration: success ? 320 : 240, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
     this.shake(success ? 160 : 340, success ? 0.008 : 0.015);
 
-    const titleText = success ? 'CONTAINED' : 'CONTAINMENT FAILED';
+    const titleText = success ? 'Contained' : 'Containment failed';
     const titleColor = success ? MG_COLORS.good : MG_COLORS.critical;
     const title = this.add.text(width / 2, centerY - 130, titleText, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '30px', fontStyle: 'bold', color: hexColor(titleColor),
+      fontFamily: FONTS.serif, fontSize: '38px', color: hexColor(titleColor),
     }).setOrigin(0.5).setDepth(202).setAlpha(0);
     this.tweens.add({ targets: title, alpha: 1, y: { from: centerY - 142, to: centerY - 130 }, delay: 110, duration: 300, ease: 'Back.easeOut' });
     if (!success) {
@@ -281,7 +281,7 @@ export class MiniGameScene extends Phaser.Scene {
 
     if (success) {
       const grade = this.add.text(width / 2, centerY - 80, result.grade, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '54px', fontStyle: 'bold', color: hexColor(result.gradeColor),
+        fontFamily: FONTS.serif, fontSize: '60px', fontStyle: '300', color: hexColor(result.gradeColor),
       }).setOrigin(0.5).setDepth(202).setAlpha(0).setScale(2.6);
       this.tweens.add({
         targets: grade, alpha: 1, scale: 1, delay: 220, duration: 360, ease: 'Back.easeOut',
@@ -292,10 +292,10 @@ export class MiniGameScene extends Phaser.Scene {
     (result.statLines || []).forEach((line, i) => {
       const y = centerY - 10 + i * 26;
       const lbl = this.add.text(width / 2 - 90, y, line.label, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: hexColor(MG_COLORS.inkFaint),
+        fontFamily: FONTS.cond, fontSize: '13px', color: hexColor(MG_COLORS.inkFaint),
       }).setOrigin(0, 0.5).setDepth(202).setAlpha(0);
       const val = this.add.text(width / 2 + 90, y, String(line.value), {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: hexColor(MG_COLORS.ink),
+        fontFamily: FONTS.cond, fontSize: '13px', color: hexColor(MG_COLORS.ink),
       }).setOrigin(1, 0.5).setDepth(202).setAlpha(0);
       this.tweens.add({ targets: [lbl, val], alpha: 1, delay: 380 + i * 70, duration: 220 });
     });
@@ -303,16 +303,16 @@ export class MiniGameScene extends Phaser.Scene {
     const n = result.statLines?.length || 0;
     if (result.flavorText) {
       const flavor = this.add.text(width / 2, centerY - 10 + n * 26 + 24, result.flavorText, {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '12px', fontStyle: 'italic',
+        fontFamily: FONTS.serif, fontSize: '17px', fontStyle: 'italic',
         color: hexColor(themeColor), align: 'center', wordWrap: { width: width * 0.7 },
       }).setOrigin(0.5).setDepth(202).setAlpha(0);
       this.tweens.add({ targets: flavor, alpha: 1, delay: 380 + n * 70 + 120, duration: 300 });
     }
 
     if (result.newBest) {
-      const badge = this.add.text(width / 2, centerY - 108, 'NEW BEST', {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', fontStyle: 'bold',
-        color: hexColor(MG_COLORS.good),
+      const badge = this.add.text(width / 2, centerY - 108, 'New best', {
+        fontFamily: FONTS.cond, fontSize: '16px', fontStyle: '500',
+        color: hexColor(MG_COLORS.accent),
       }).setOrigin(0.5).setDepth(202).setAlpha(0);
       this.tweens.add({
         targets: badge, alpha: 1, scale: { from: 1.8, to: 1 },
@@ -340,16 +340,16 @@ export class MiniGameScene extends Phaser.Scene {
     this.shake(120, 0.006);
 
     const grade = this.add.text(width / 2, centerY, 'S', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '76px', fontStyle: 'bold',
+      fontFamily: FONTS.serif, fontSize: '84px', fontStyle: '300',
       color: hexColor(result.gradeColor ?? themeColor),
     }).setOrigin(0.5).setDepth(202).setScale(2.4).setAlpha(0);
     this.tweens.add({ targets: grade, alpha: 1, scale: 1, duration: 200, ease: 'Back.easeOut' });
     this._burst(width / 2, centerY, result.gradeColor ?? themeColor, 26);
 
     if (result.newBest) {
-      const badge = this.add.text(width / 2, centerY + 54, 'NEW BEST', {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: '14px', fontStyle: 'bold',
-        color: hexColor(MG_COLORS.good),
+      const badge = this.add.text(width / 2, centerY + 54, 'New best', {
+        fontFamily: FONTS.cond, fontSize: '16px', fontStyle: '500',
+        color: hexColor(MG_COLORS.accent),
       }).setOrigin(0.5).setDepth(202).setAlpha(0);
       this.tweens.add({ targets: badge, alpha: 1, duration: 180, delay: 120 });
     }

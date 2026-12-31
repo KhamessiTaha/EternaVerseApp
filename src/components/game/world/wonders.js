@@ -34,10 +34,10 @@ export const SWEEP_COOLDOWN_MS = 3500;
  * the others are what the readout says while you close in.
  */
 export const BANDS = [
-  { id: "locked", label: "LOCKED", max: 1500 },
-  { id: "strong", label: "STRONG", max: 4000 },
-  { id: "clear", label: "CLEAR", max: 9000 },
-  { id: "faint", label: "FAINT", max: Infinity },
+  { id: "locked", label: "Locked on", max: 1500 },
+  { id: "strong", label: "Strong", max: 4000 },
+  { id: "clear", label: "Clear", max: 9000 },
+  { id: "faint", label: "Faint", max: Infinity },
 ];
 
 // The bearing's half-angle uncertainty, in degrees, from point-blank to the

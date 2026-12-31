@@ -13,13 +13,14 @@ import { HULL_STATS } from "../content/hullCatalog.js";
 import { civVisibleAt, civLocation, civAnchorObject, civHostStructureAt, civInDistress } from "../world/civPlacement.js";
 import { cosmicProfile } from "../world/cosmicProfile.js";
 import { narrateOnce, pick, CURATOR } from "../narrator.js";
-
+
+import { FONTS, HEX, PALETTE } from '../ui/theme.js';
 // Kardashev type -> beacon color (matches the escalation feel: mundane ->
 // notable -> remarkable -> transcendent)
 export const CIV_TYPE_COLORS = {
-  Type0: 0x9497ad,
-  Type1: 0x4fd1a5,
-  Type2: 0xdfa73f,
+  Type0: HEX.star2,
+  Type1: HEX.oiii,
+  Type2: HEX.sodium,
   Type3: 0x8b7bd8,
 };
 
@@ -53,11 +54,11 @@ const MISSILE_COOLDOWN = [4200, 6500]; // per-beacon, randomized
 const MAX_MISSILES = 6;
 
 const ATTITUDE_LABEL = {
-  worship: "WORSHIPS YOU",
-  friendly: "FRIENDLY",
+  worship: "worships you",
+  friendly: "friendly",
   neutral: "",
-  wary: "WARY",
-  hostile: "HOSTILE",
+  wary: "wary",
+  hostile: "hostile",
 };
 
 export class CivilizationSystem {
@@ -193,7 +194,7 @@ export class CivilizationSystem {
         const isDistress = distress.has(id);
         if (!isDistress && !normal.has(id)) continue;
         const { x, y } = entry.descriptor;
-        const color = isDistress ? 0xe0524a : 0x4fd1a5;
+        const color = isDistress ? HEX.halpha : HEX.oiii;
         const marker = this.scene.add.graphics({ x, y }).setDepth(7);
         marker.lineStyle(isDistress ? 2 : 1.5, color, 0.95);
         marker.strokeCircle(0, 0, 22);
@@ -383,7 +384,7 @@ export class CivilizationSystem {
   createBeacon(civ, loc) {
     const { x, y } = loc ?? civ.location;
     // A dying civ's beacon burns urgent red - the distress signal, up close.
-    const color = civInDistress(civ) ? 0xe0524a : (CIV_TYPE_COLORS[civ.type] ?? CIV_TYPE_COLORS.Type0);
+    const color = civInDistress(civ) ? HEX.halpha : (CIV_TYPE_COLORS[civ.type] ?? CIV_TYPE_COLORS.Type0);
     const attitude = civAttitude(civ);
 
     // The civilization is drawn ON its world. Each Kardashev tier gets its own
@@ -421,7 +422,7 @@ export class CivilizationSystem {
     // people whose story you're shaping anywhere in the universe.
     if (this.scene.universe?.chosenCivId === civ.id) {
       const star = this.scene.add.text(x, y - 26, "★", {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: "16px", color: "#f5cf7a",
+        fontFamily: FONTS.cond, fontSize: "16px", color: PALETTE.sodium,
       }).setOrigin(0.5).setDepth(10);
       this.scene.tweens.add({
         targets: star, y: y - 30, alpha: { from: 1, to: 0.55 },
@@ -435,7 +436,7 @@ export class CivilizationSystem {
     // visible forever, even after the mantle passed to someone new.
     if (civ.ascended) {
       const crown = this.scene.add.text(x, y - 27, "✦", {
-        fontFamily: '"IBM Plex Mono", monospace', fontSize: "18px", color: "#ffe9a8",
+        fontFamily: FONTS.cond, fontSize: "18px", color: PALETTE.oiii,
       }).setOrigin(0.5).setDepth(11).setBlendMode(Phaser.BlendModes.ADD);
       this.scene.tweens.add({
         targets: crown, alpha: { from: 1, to: 0.6 }, scale: { from: 1, to: 1.15 },
@@ -468,7 +469,7 @@ export class CivilizationSystem {
     } else if (attitude === "hostile") {
       // Angry red threat pulse
       const threat = this.scene.add.graphics({ x, y }).setDepth(8);
-      threat.lineStyle(1.5, 0xe0524a, 0.9);
+      threat.lineStyle(1.5, HEX.halpha, 0.9);
       threat.strokeCircle(0, 0, 18);
       this.scene.tweens.add({
         targets: threat, alpha: { from: 0.9, to: 0.15 },
@@ -478,15 +479,15 @@ export class CivilizationSystem {
     }
 
     const atWar = this._isAtWar(civ.id);
-    const attitudeLine = ATTITUDE_LABEL[attitude] ? ` · ${ATTITUDE_LABEL[attitude]}` : "";
-    const warLine = atWar ? " · AT WAR" : "";
+    const attitudeLine = ATTITUDE_LABEL[attitude] ? `, ${ATTITUDE_LABEL[attitude]}` : "";
+    const warLine = atWar ? ", at war" : "";
     const label = this.scene.add
-      .text(x, y - 34, `[${civDesignation(civ.id)}]\n${civ.type.replace("Type", "TYPE ")}${attitudeLine}${warLine} · [G] CONTACT`, {
-        fontFamily: '"IBM Plex Mono", monospace',
-        fontSize: "11px",
+      .text(x, y - 34, `${civDesignation(civ.id)}\n${civ.type.replace("Type", "Type ")}${attitudeLine}${warLine}. G to make contact`, {
+        fontFamily: FONTS.cond,
+        fontSize: "13px",
         color: `#${color.toString(16).padStart(6, "0")}`,
         align: "center",
-        backgroundColor: "#0c0f1c",
+        backgroundColor: "#0c0d12",
         padding: { x: 8, y: 5 },
       })
       .setOrigin(0.5)
@@ -632,7 +633,7 @@ export class CivilizationSystem {
     const angle = Math.atan2(player.y - y, player.x - x);
 
     const gfx = this.scene.add.graphics({ x, y }).setDepth(11);
-    gfx.fillStyle(0xe0524a, 1);
+    gfx.fillStyle(HEX.halpha, 1);
     gfx.fillTriangle(0, -7, 4.5, 6, -4.5, 6);
     gfx.fillStyle(0xf5cf7a, 0.9);
     gfx.fillCircle(0, 7, 2); // exhaust glow
@@ -664,7 +665,7 @@ export class CivilizationSystem {
       lifespan: { min: 200, max: 450 },
       quantity: 10,
       blendMode: "ADD",
-      tint: [0xe0524a, 0xf5cf7a],
+      tint: [HEX.halpha, 0xf5cf7a],
     });
     this.scene.time.delayedCall(500, () => burst.destroy());
     m.gfx.destroy();

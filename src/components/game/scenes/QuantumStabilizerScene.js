@@ -8,7 +8,8 @@
  */
 import Phaser from 'phaser';
 import MiniGameScene, { MG_COLORS } from './MiniGameScene.js';
-
+
+import { FONTS, PALETTE } from '../ui/theme.js';
 const THEME_COLOR = MG_COLORS.accent;
 
 export class QuantumStabilizerScene extends MiniGameScene {
@@ -42,9 +43,9 @@ export class QuantumStabilizerScene extends MiniGameScene {
     this.oscillationSpeed = 0.5 + validSeverity * 1.5;
 
     this.createHeader(
-      'FIELD STABILIZER',
+      'Field stabilizer',
       THEME_COLOR,
-      `Severity ${severity} · Press SPACE when the indicator enters the target zone`
+      `Severity ${severity}. Press Space when the indicator enters the target zone`
     );
 
     this.input.keyboard.on('keydown-SPACE', () => this.attemptHit());
@@ -64,9 +65,9 @@ export class QuantumStabilizerScene extends MiniGameScene {
       .setStrokeStyle(1, MG_COLORS.good, 0.7);
 
     this.add.text(zoneX + zoneWidth / 2, trackY + trackHeight / 2 + 16, 'TARGET', {
-      fontFamily: '"IBM Plex Mono", monospace',
-      fontSize: '10px',
-      color: '#4fd1a5',
+      fontFamily: FONTS.cond,
+      fontSize: '13px',
+      color: PALETTE.oiii,
     }).setOrigin(0.5);
 
     this.indicatorGlow = this.add.circle(trackX + 8, trackY, 16, THEME_COLOR, 0.2).setBlendMode(Phaser.BlendModes.ADD);
@@ -74,16 +75,16 @@ export class QuantumStabilizerScene extends MiniGameScene {
 
     this.trackInfo = { x: trackX, y: trackY, width: trackWidth, zoneStart: zoneX, zoneWidth };
 
-    this.successText = this.add.text(trackX, height - 130, 'HITS 0 / 5', {
-      fontFamily: '"IBM Plex Mono", monospace',
+    this.successText = this.add.text(trackX, height - 130, 'Hits 0 of 5', {
+      fontFamily: FONTS.cond,
       fontSize: '13px',
-      color: '#4fd1a5',
+      color: PALETTE.oiii,
     });
 
-    this.failureText = this.add.text(trackX, height - 105, 'FAILURES 0 / 3', {
-      fontFamily: '"IBM Plex Mono", monospace',
+    this.failureText = this.add.text(trackX, height - 105, 'Failures 0 of 3', {
+      fontFamily: FONTS.cond,
       fontSize: '13px',
-      color: '#e0524a',
+      color: PALETTE.halpha,
     });
   }
 
@@ -126,8 +127,8 @@ export class QuantumStabilizerScene extends MiniGameScene {
     const accuracy = Math.max(0, 1 - distanceFromCenter / maxDistance);
 
     this.hits.push({ success: true, accuracy });
-    this.successText.setText(`HITS ${this.successHits} / 5`);
-    this.showFeedback(`HIT ${Math.round(accuracy * 100)}%`, MG_COLORS.good);
+    this.successText.setText(`Hits ${this.successHits} of 5`);
+    this.showFeedback(`Hit, ${Math.round(accuracy * 100)}%`, MG_COLORS.good);
 
     if (this.successHits >= 5) this.endGame(true);
   }
@@ -135,7 +136,7 @@ export class QuantumStabilizerScene extends MiniGameScene {
   registerMiss() {
     this.failures++;
     this.hits.push({ success: false, accuracy: 0 });
-    this.failureText.setText(`FAILURES ${this.failures} / 3`);
+    this.failureText.setText(`Failures ${this.failures} of 3`);
     this.showFeedback('MISS', MG_COLORS.critical);
     this.shake(100, 0.004);
 

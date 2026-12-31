@@ -131,7 +131,7 @@ export function echoTitle(echo) {
 export function echoSubtitle(echo) {
   const s = echo?.source || {};
   if (echo?.kind === "elegy") {
-    return [endTitle(s.endCondition), gyr(s.finalAgeGyr)].filter(Boolean).join(" · ");
+    return [endTitle(s.endCondition), gyr(s.finalAgeGyr)].filter(Boolean).join(", ");
   }
   return s.universeName ? `From ${s.universeName}` : "From a universe that is gone";
 }
@@ -163,11 +163,11 @@ export function echoLore(echo) {
     + " This is the last light it ever gave off, and it fell here.";
 }
 
-/** What a remnant gives back, as "5 carbon · 4 oxygen". */
+/** What a remnant gives back, as "5 carbon, 4 oxygen". */
 export function materialsText(materials) {
   if (!materials || typeof materials !== "object") return "";
   return Object.entries(materials)
     .filter(([, n]) => Number(n) > 0)
     .map(([m, n]) => `${n} ${m}`)
-    .join(" · ");
+    .join(", ");
 }

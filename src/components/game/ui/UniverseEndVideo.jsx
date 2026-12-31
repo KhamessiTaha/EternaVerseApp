@@ -93,10 +93,10 @@ export const UniverseEndVideo = ({ scene, onComplete, onUnavailable }) => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.4, ease: "easeOut" }}
           >
-            <h1 className="font-sans text-4xl md:text-5xl text-ink font-light tracking-wide mb-4 drop-shadow-lg">
+            <h1 className="font-serif font-light text-[56px] leading-[1.05] text-star mb-4 drop-shadow-lg">
               {scene.title}
             </h1>
-            <p className="font-sans text-[15px] leading-relaxed text-ink-dim/90 italic drop-shadow">
+            <p className="font-serif italic font-light text-[20px] leading-relaxed text-star-2 drop-shadow">
               {scene.line}
             </p>
           </motion.div>
@@ -104,7 +104,7 @@ export const UniverseEndVideo = ({ scene, onComplete, onUnavailable }) => {
       )}
 
       <motion.div
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 font-mono text-[10px] uppercase tracking-[0.3em] text-ink-faint pointer-events-none"
+        className="absolute bottom-8 left-1/2 -translate-x-1/2 font-cond text-[14px] text-star-2 pointer-events-none"
         initial={{ opacity: 0 }}
         animate={{ opacity: handingOff ? 0 : 0.55 }}
         transition={{ delay: handingOff ? 0 : 1.8, duration: handingOff ? 0.3 : 1 }}

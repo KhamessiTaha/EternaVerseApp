@@ -5,7 +5,7 @@
 // later is just another key here (+ its memories).
 export const REVELATIONS = {
   observer: {
-    title: "THE OBSERVER",
+    title: "The Observer",
     lines: [
       "So. You've gathered enough of yourself to hold the question and not flinch.",
       "You were never the pilot of this vessel, warden. You are what looks THROUGH it.",
@@ -14,7 +14,7 @@ export const REVELATIONS = {
     ],
   },
   gardener: {
-    title: "THE GARDENER",
+    title: "The Gardener",
     lines: [
       "You've remembered enough to bear the weight of it. Good. You'll need to.",
       "You are not from here. You are what the LAST universe sent forward when it knew it was dying - a caretaker, packed into a vessel, aimed at the dark.",
@@ -23,7 +23,7 @@ export const REVELATIONS = {
     ],
   },
   wanderer: {
-    title: "THE WANDERER",
+    title: "The Wanderer",
     lines: [
       "You went deep enough, and often enough, that you've finally caught up to your own shadow.",
       "You are the last of a universe that is already ash. When it died, it did not send a caretaker forward. It sent a SURVIVOR - you - carrying its final message the only way a message can outlive its world: inside someone who won't stop moving.",
@@ -32,7 +32,7 @@ export const REVELATIONS = {
     ],
   },
   unmaker: {
-    title: "THE UNMAKER",
+    title: "The Unmaker",
     lines: [
       "There. You've remembered. I did try to keep it from you a little longer. Old habit - I am fond of you, which is precisely the problem.",
       "You are not the warden of this universe. You are its ending, arrived early and wearing a kind face.",
@@ -41,7 +41,7 @@ export const REVELATIONS = {
     ],
   },
   eternal: {
-    title: "THE ETERNAL",
+    title: "The Eternal",
     lines: [
       "You mastered the watching AND the tending, and in doing both you've reached the answer I could never say to you outright.",
       "There was only ever one of us. Alone at the end of a universe with an eternity of them still to come, a watcher cannot bear the watching. So it did the one merciful thing left: it split.",

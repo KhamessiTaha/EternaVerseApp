@@ -346,13 +346,13 @@ const GameplayPage = () => {
 
   if (error) {
     return (
-      <div className="w-full h-full bg-void flex items-center justify-center">
+      <div className="w-full h-full bg-space flex items-center justify-center">
         <div className="text-center max-w-md px-4">
-          <div className="text-critical text-lg font-mono mb-6">{error}</div>
+          <div className="text-halpha text-[18px] font-cond mb-6">{error}</div>
           <div className="flex justify-center gap-3">
-            <Button onClick={() => window.location.reload()}>Retry</Button>
+            <Button onClick={() => window.location.reload()}>Try again</Button>
             <Button variant="secondary" onClick={() => window.location.href = '/dashboard'}>
-              Dashboard
+              Return to the dashboard
             </Button>
           </div>
         </div>
@@ -362,13 +362,10 @@ const GameplayPage = () => {
 
   if (!universe) {
     return (
-      <div className="w-full h-full bg-void flex items-center justify-center">
+      <div className="w-full h-full bg-space flex items-center justify-center">
         <div className="text-center">
-          <div className="text-accent text-lg font-mono tracking-wide mb-3 animate-pulse">
-            LOADING UNIVERSE
-          </div>
-          <div className="text-ink-faint text-sm font-mono">
-            Initializing cosmic simulation...
+          <div className="font-serif italic text-[18px] text-star-2 animate-pulse">
+            Preparing the universe…
           </div>
         </div>
       </div>

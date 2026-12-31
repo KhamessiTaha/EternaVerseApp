@@ -3,48 +3,48 @@
 // What this universe has forged, and what it hasn't yet.
 //
 // The locked half is the important half. A stockpile list is inventory; a list
-// that shows you the gap - "Gold: not yet, r-process, neutron-star merger" -
-// is a reason to keep playing and a piece of astrophysics at the same time.
-// Locked entries are shown deliberately, never hidden.
+// that shows you the gap - gold "not yet", among the neutron-star mergers - is
+// a reason to keep playing and a piece of astrophysics at the same time.
+// Locked entries are shown deliberately, never hidden. Elements are grouped by
+// where they come from in cosmic history (ui/matterCopy.js), and each build
+// says exactly what's missing instead of greying out.
 import { useState } from 'react';
 import { MATERIAL_IDS, MATERIALS, isAvailable } from '../world/materials';
 import { ARTIFACT_IDS, ARTIFACTS, canBuild } from '../content/artifacts';
+import { Sheet, SheetRow } from './Sheet';
+import { Button } from './primitives';
+import { PALETTE } from './theme';
+import { groupByOrigin, costLine } from './matterCopy';
 
+// Each origin's light: primordial blue-white, stellar cream, collapse orange,
+// the mergers' sodium gold, and the exotic edge in steady blue.
 const TIER_COLOR = {
-  0: '#9497ad',  // primordial
-  1: '#c9ccdb',  // stellar fusion
-  2: '#dfa73f',  // supernova
-  3: '#e0c04a',  // r-process
-  4: '#8fd14f',  // heavy r-process
-  5: '#9fd8ff',  // exotic
+  0: '#cfe0ff',
+  1: '#f3ecd8',
+  2: '#ffb46a',
+  3: PALETTE.sodium,
+  4: PALETTE.sodium,
+  5: PALETTE.hbeta,
 };
 
-const Row = ({ id, held, unlocked }) => {
-  const m = MATERIALS[id];
-  const color = TIER_COLOR[m.tier] ?? '#c9ccdb';
+const sentence = (label) => label.charAt(0) + label.slice(1).toLowerCase();
 
+const Element = ({ id, held, unlocked }) => {
+  const m = MATERIALS[id];
   return (
-    <div className={`flex items-start gap-3 py-2 border-b border-line/40 ${unlocked ? '' : 'opacity-45'}`}>
-      <span
-        className="w-7 shrink-0 text-center font-mono text-[15px]"
-        style={{ color: unlocked ? color : '#5a5f73' }}
-      >
+    <div
+      className={`min-w-[104px] h-[46px] rounded px-2.5 py-1 grid grid-cols-[1fr_auto] content-between gap-x-3 border ${
+        unlocked ? 'border-star/15' : 'border-dashed border-star/15'
+      }`}
+      title={`${m.label}: ${m.forgedBy}.${unlocked ? '' : ' This universe has not made any.'}`}
+    >
+      <span className="font-serif text-[20px] leading-none" style={{ color: unlocked ? TIER_COLOR[m.tier] : PALETTE.star3 }}>
         {m.symbol}
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="font-mono text-[12px] text-ink">{m.label}</span>
-          <span className="font-mono text-[12px] tabular-nums shrink-0" style={{ color: unlocked ? color : '#5a5f73' }}>
-            {unlocked ? held : 'not yet'}
-          </span>
-        </div>
-        <div className="font-mono text-[10px] text-ink-faint mt-0.5">{m.forgedBy}</div>
-        {!unlocked && (
-          <div className="font-mono text-[10px] text-ink-faint/70 mt-0.5 italic">
-            This universe has not made any.
-          </div>
-        )}
-      </div>
+      {unlocked
+        ? <span className="text-[15px] font-medium tabular-nums text-star self-center">{held.toLocaleString('en-US')}</span>
+        : <span className="text-[14px] text-star-3 self-center">not yet</span>}
+      <span className="col-span-2 text-[13px] text-star-2 whitespace-nowrap">{sentence(m.label)}</span>
     </div>
   );
 };
@@ -57,7 +57,7 @@ export const MaterialsPanel = ({ isOpen, onClose, universe, onBuild }) => {
 
   const cs = universe?.currentState;
   const held = universe?.materials || {};
-  const unlockedCount = MATERIAL_IDS.filter((id) => isAvailable(id, cs)).length;
+  const availableIds = MATERIAL_IDS.filter((id) => isAvailable(id, cs));
   const builtCount = (universe?.artifacts || []).length;
 
   const build = async (id) => {
@@ -69,87 +69,76 @@ export const MaterialsPanel = ({ isOpen, onClose, universe, onBuild }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] max-w-md max-h-[85vh] bg-void border border-line overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div>
-            <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Matter</h2>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">
-              {unlockedCount} of {MATERIAL_IDS.length} forged by this universe
-            </p>
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title="Matter"
+      closeKey="I"
+      lede={`This universe has forged ${availableIds.length} of its ${MATERIAL_IDS.length} elements. The heavier ones need stars to die first, so they come later and rarer.`}
+      footer={
+        <p className="font-serif italic text-[14px] leading-relaxed text-star-3">
+          Matter is forged by this cosmos and dies with it. What you build from it does not: a work is named in
+          every universe you keep afterwards.
+        </p>
+      }
+    >
+      <div className="grid grid-cols-[150px_1fr] gap-x-5 gap-y-2 items-center mt-1">
+        {groupByOrigin(MATERIAL_IDS, MATERIALS).map((g) => (
+          <div key={g.label} className="contents">
+            <div className="font-serif italic text-[15px] leading-tight text-star-2">{g.label}</div>
+            <div className="flex flex-wrap gap-2.5">
+              {g.ids.map((id) => (
+                <Element key={id} id={id} held={held[id] || 0} unlocked={availableIds.includes(id)} />
+              ))}
+            </div>
           </div>
-          <button
-            onClick={onClose}
-            className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-          >
-            CLOSE [G]
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-5 py-2">
-          {MATERIAL_IDS.map((id) => (
-            <Row key={id} id={id} held={held[id] || 0} unlocked={isAvailable(id, cs)} />
-          ))}
-        </div>
-
-        {/* Build. Matter dies with its universe; what you MAKE from it does
-            not - so this is the only place in the game that leaves something
-            behind on purpose. */}
-        <div className="border-t-2 border-line-bright px-5 py-3">
-          <div className="font-sans text-[14px] text-ink font-medium">Build</div>
-          <div className="font-mono text-[10px] text-ink-faint uppercase tracking-wider">
-            Raised where you stand · {builtCount} standing in this universe
-          </div>
-        </div>
-
-        {error && (
-          <div className="px-5 pb-2 font-mono text-[10px] text-critical">{error}</div>
-        )}
-
-        <div className="px-5 pb-3">
-          {ARTIFACT_IDS.map((id) => {
-            const a = ARTIFACTS[id];
-            const afford = canBuild(held, id);
-            return (
-              <div key={id} className="flex items-start gap-3 py-2.5 border-b border-line/40 last:border-0">
-                <div className="min-w-0 flex-1">
-                  <div className="font-mono text-[12px] text-ink">{a.label}</div>
-                  <div className="font-mono text-[10px] text-ink-faint mt-0.5 leading-relaxed">
-                    {a.blurb}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 font-mono text-[10px]">
-                    {Object.entries(a.cost).map(([mat, need]) => {
-                      const have = held[mat] || 0;
-                      return (
-                        <span key={mat} className={have < need ? 'text-critical' : 'text-ink-dim'}>
-                          {MATERIALS[mat]?.label || mat} {have}/{need}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-                <button
-                  onClick={() => build(id)}
-                  disabled={!afford.ok || busy === id}
-                  className={`shrink-0 font-mono text-[10px] tracking-wider uppercase px-3 py-1.5 border transition-colors ${
-                    afford.ok
-                      ? 'border-accent text-accent hover:bg-accent hover:text-void'
-                      : 'border-line text-ink-faint cursor-not-allowed'
-                  } disabled:opacity-70`}
-                >
-                  {busy === id ? '…' : 'Raise'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="border-t border-line px-5 py-3 font-mono text-[10px] text-ink-faint leading-relaxed">
-          Matter is forged by this cosmos and dies with it. What you build from
-          it does not — a work is named in every universe you keep afterwards.
-        </div>
+        ))}
       </div>
-    </div>
+
+      {/* Build. Matter dies with its universe; what you MAKE from it does not -
+          so this is the only place in the game that leaves something behind on
+          purpose. */}
+      <div className="h-px bg-star/10 mt-5 mb-3" />
+      <h3 className="font-serif text-[24px] leading-tight text-star">
+        Build here
+        <span className="ml-3 font-serif text-[15px] text-star-2">
+          where your ship is now; it stays when you leave.{' '}
+          {builtCount === 0
+            ? 'Nothing of yours stands in this universe yet.'
+            : `${builtCount} of your works ${builtCount === 1 ? 'stands' : 'stand'} in this universe.`}
+        </span>
+      </h3>
+
+      <div className="mt-2">
+        {ARTIFACT_IDS.map((id) => {
+          const a = ARTIFACTS[id];
+          const afford = canBuild(held, id);
+          const line = costLine(a.cost, held, availableIds);
+          const label = sentence(a.label);
+          return (
+            <SheetRow key={id} className="grid grid-cols-[1fr_auto] gap-x-5 gap-y-1 items-center">
+              <div className="text-[19px] font-medium text-star">{label}</div>
+              <Button
+                variant={afford.ok ? 'primary' : 'secondary'}
+                disabled={!afford.ok || busy === id}
+                onClick={() => build(id)}
+                className="row-span-3"
+              >
+                {busy === id ? 'Building' : `Build ${label.toLowerCase()}`}
+              </Button>
+              <div className="font-serif italic text-[15px] leading-snug text-star-2">{a.blurb}</div>
+              <div className="text-[14px] text-star-2">
+                {line.segments.map((s, i) => (
+                  <span key={i} className={s.tone === 'ok' ? 'text-star' : s.tone === 'no' ? 'text-halpha' : ''}>{s.text}</span>
+                ))}
+              </div>
+            </SheetRow>
+          );
+        })}
+      </div>
+
+      {error && <p className="mt-3 text-[15px] text-halpha">{error}</p>}
+    </Sheet>
   );
 };
 

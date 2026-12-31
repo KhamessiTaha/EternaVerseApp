@@ -9,7 +9,7 @@ export const UPGRADE_TRACKS = {
   thrusters: {
     label: "Ion Thrusters",
     costs: [40, 90, 180],
-    effect: "+15% thrust · +8% top speed per mark",
+    effect: "+15% thrust, +8% top speed per mark",
     flavor: "Gridded ion engines with progressively denser exhaust apertures.",
   },
   boostReactor: {
@@ -21,7 +21,7 @@ export const UPGRADE_TRACKS = {
   scanner: {
     label: "Scanner Array",
     costs: [50, 110, 220],
-    effect: "+25% scan range · −15% scan time per mark",
+    effect: "+25% scan range, −15% scan time per mark",
     flavor: "Wide-baseline interferometry for deep-field survey work.",
   },
   containment: {

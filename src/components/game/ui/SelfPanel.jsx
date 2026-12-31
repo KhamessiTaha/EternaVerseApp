@@ -11,6 +11,7 @@ import { REVELATIONS, AUTHORED_SELVES } from '../content/revelations';
 import { insightById } from '../content/insights';
 import { RECOLLECTION_BANDS, SUMMIT } from '../self/selfModel';
 import { getPantheon } from '../../../api/userApi';
+import { Sheet, SheetSection } from './Sheet';
 
 export const SelfPanel = ({ isOpen, onClose }) => {
   const [self, setSelf] = useState(getSelf());
@@ -42,116 +43,106 @@ export const SelfPanel = ({ isOpen, onClose }) => {
   const insights = (self.insights || []).map(insightById).filter(Boolean);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] h-[85vh] max-w-4xl bg-void border border-line overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div>
-            <h2 className="font-sans text-ink font-medium text-lg tracking-wide">The Self</h2>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">Who wears the vessel</p>
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title="The Self"
+      closeKey="J"
+      lede="Who wears the vessel, and who your choices are turning you into."
+      footer={
+        <div>
+          <div className="flex items-baseline justify-between mb-2">
+            <span className="font-serif text-[18px] text-star">
+              Selves realized<span className="ml-2 text-[15px] text-star-2 tabular-nums">{self.realized.length} of {AUTHORED_SELVES.length}</span>
+            </span>
+            {self.complete && <span className="text-[15px] text-oiii">Anamnesis complete</span>}
           </div>
-          <button onClick={onClose}
-            className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors">
-            CLOSE [J]
-          </button>
-        </div>
-
-        <div className="px-6 py-4 border-b border-line">
-          <div className="flex justify-between text-[10px] font-mono uppercase tracking-wider text-ink-faint mb-1">
-            <span>Recollection</span>
-            <span>{self.recollection >= SUMMIT ? 'Summit' : `${Math.round(bandPct)}% to next memory`}</span>
-          </div>
-          <div className="h-[3px] bg-line overflow-hidden mb-4">
-            <div className="h-full bg-accent transition-all duration-500" style={{ width: `${bandPct}%` }} />
-          </div>
-
-          <div className="flex justify-between text-[9px] font-mono uppercase tracking-wider text-ink-faint mb-1">
-            <span>Understanding</span><span>Mastery</span>
-          </div>
-          <div className="relative h-[3px] bg-line">
-            <div className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-ink -ml-1 transition-all duration-500"
-              style={{ left: `${leanPct}%` }} />
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-6 py-4 font-mono">
-          {insights.length > 0 && (
-            <div className="mb-5">
-              <div className="text-[9px] uppercase tracking-[0.2em] text-good mb-3">Insights · {insights.length} / 5</div>
-              {insights.map((ins) => (
-                <div key={ins.id} className="mb-3 border-l-2 border-good/50 pl-3">
-                  <div className="text-good text-[12px]">{ins.title}</div>
-                  <p className="text-ink-faint text-[11px] leading-relaxed mt-0.5">{ins.text}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="text-[9px] uppercase tracking-[0.2em] text-accent mb-3">Recovered Memories · {recovered.length}</div>
-          {recovered.length === 0 && (
-            <p className="text-ink-faint text-xs">You remember nothing yet. Understand the cosmos, or shape it — and pieces of yourself return.</p>
-          )}
-          {recovered.map((m) => (
-            <div key={m.id} className="mb-4 border-l-2 border-line pl-3">
-              <p className="text-ink-dim text-[13px] leading-relaxed">{m.text}</p>
-              <p className="text-ink-faint text-[11px] italic mt-1">{m.science}</p>
-            </div>
-          ))}
-
-          {/* What you have MADE, as opposed to what you are - and the only
-              thing here that belongs to somebody else. Every species that
-              reached the stars under you, in every universe you have kept,
-              including the ones that no longer exist. */}
-          {pantheon.length > 0 && (
-            <div className="mt-8 pt-5 border-t border-line">
-              <div className="text-[9px] uppercase tracking-[0.2em] text-good mb-1">
-                The Pantheon · {pantheon.length}
-              </div>
-              <p className="text-ink-faint text-[11px] leading-relaxed mb-4">
-                They reached the stars while you were keeping the place they
-                grew up in. Some of those places are gone. They are not.
-              </p>
-              {pantheon.map((p) => (
-                <div
-                  key={`${p.universeId}:${p.civId}`}
-                  className="mb-3 border-l-2 border-good/40 pl-3"
-                >
-                  <div className="text-ink text-[13px]">{p.designation || p.civId}</div>
-                  <div className="text-ink-faint text-[11px] mt-0.5">
-                    {p.universeName || 'a universe you no longer keep'}
-                    {p.ageGyr ? ` · ascended at ${p.ageGyr} Gyr` : ''}
-                  </div>
-                  {(p.rescues > 0 || p.uplifts > 0) && (
-                    <div className="text-ink-faint text-[10px] mt-0.5">
-                      {p.uplifts > 0 && `${p.uplifts} uplift${p.uplifts === 1 ? '' : 's'}`}
-                      {p.uplifts > 0 && p.rescues > 0 && ' · '}
-                      {p.rescues > 0 && `${p.rescues} rescue${p.rescues === 1 ? '' : 's'}`}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="border-t border-line px-6 py-3 font-mono">
-          <div className="flex items-center justify-between mb-2">
-            <div className="text-[9px] uppercase tracking-[0.2em] text-accent">Selves Realized · {self.realized.length} / {AUTHORED_SELVES.length}</div>
-            {self.complete && (
-              <span className="text-[9px] uppercase tracking-[0.2em] text-good border border-good/50 px-2 py-0.5">Anamnesis Complete</span>
-            )}
-          </div>
-          <div className="flex gap-3 flex-wrap">
+          <div className="flex gap-x-5 gap-y-1 flex-wrap">
             {AUTHORED_SELVES.map((id) => {
               const done = self.realized.includes(id);
               return (
-                <span key={id} className={`text-[11px] px-2 py-1 border ${done ? 'border-accent text-accent' : 'border-line text-ink-faint'}`}>
-                  {done ? REVELATIONS[id].title : '??????'}
+                <span key={id} className={`text-[15px] ${done ? 'text-sodium' : 'text-star-3'}`}>
+                  {done ? REVELATIONS[id].title : 'not yet realized'}
                 </span>
               );
             })}
           </div>
         </div>
+      }
+    >
+      <div className="mt-1">
+        <div className="flex justify-between text-[14px] mb-1">
+          <span className="text-star-2">Recollection</span>
+          <span className="text-star tabular-nums">{self.recollection >= SUMMIT ? 'The summit' : `${Math.round(bandPct)}% to the next memory`}</span>
+        </div>
+        <div className="h-[2px] bg-star/15 overflow-hidden">
+          <div className="h-full bg-sodium transition-all duration-500" style={{ width: `${bandPct}%` }} />
+        </div>
+
+        <div className="flex justify-between text-[14px] text-star-2 mt-5 mb-1.5">
+          <span>Understanding</span><span>Mastery</span>
+        </div>
+        <div className="relative h-[2px] bg-star/15">
+          <div
+            className="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-star -ml-[5px] transition-all duration-500"
+            style={{ left: `${leanPct}%` }}
+          />
+        </div>
       </div>
-    </div>
+
+      {insights.length > 0 && (
+        <SheetSection title="Insights" note={`${insights.length} of 5`}>
+          {insights.map((ins) => (
+            <div key={ins.id} className="py-2.5 border-l-2 border-oiii/60 pl-3.5 mb-2">
+              <div className="text-[16px] font-medium text-oiii">{ins.title}</div>
+              <p className="font-serif text-[15px] leading-relaxed text-star-2 mt-0.5">{ins.text}</p>
+            </div>
+          ))}
+        </SheetSection>
+      )}
+
+      <SheetSection title="Recovered memories" note={String(recovered.length)}>
+        {recovered.length === 0 && (
+          <p className="font-serif text-[16px] text-star-2">
+            You remember nothing yet. Understand the cosmos, or shape it, and pieces of yourself return.
+          </p>
+        )}
+        {recovered.map((m) => (
+          <div key={m.id} className="py-3 border-t border-star/[0.07] first:border-t-0">
+            <p className="font-serif text-[17px] leading-relaxed text-star">{m.text}</p>
+            <p className="font-serif italic text-[15px] text-star-2 mt-1">{m.science}</p>
+          </div>
+        ))}
+      </SheetSection>
+
+      {/* What you have MADE, as opposed to what you are - and the only thing
+          here that belongs to somebody else. Every species that reached the
+          stars under you, in every universe you have kept, including the ones
+          that no longer exist. */}
+      {pantheon.length > 0 && (
+        <SheetSection title="The Pantheon" note={String(pantheon.length)}>
+          <p className="font-serif italic text-[15px] leading-relaxed text-star-2 mb-2">
+            They reached the stars while you were keeping the place they grew up in. Some of those places are gone.
+            They are not.
+          </p>
+          {pantheon.map((p) => {
+            const deeds = [
+              p.uplifts > 0 ? `${p.uplifts} uplift${p.uplifts === 1 ? '' : 's'}` : null,
+              p.rescues > 0 ? `${p.rescues} rescue${p.rescues === 1 ? '' : 's'}` : null,
+            ].filter(Boolean);
+            return (
+              <div key={`${p.universeId}:${p.civId}`} className="py-2.5 border-t border-star/[0.07] first:border-t-0">
+                <div className="font-serif text-[18px] text-oiii">{p.designation || p.civId}</div>
+                <div className="text-[14px] text-star-2 mt-0.5">
+                  {p.universeName || 'a universe you no longer keep'}
+                  {p.ageGyr ? `, ascended at ${p.ageGyr} billion years` : ''}
+                  {deeds.length ? `. ${deeds.join(', ')}` : ''}
+                </div>
+              </div>
+            );
+          })}
+        </SheetSection>
+      )}
+    </Sheet>
   );
 };

@@ -6,9 +6,14 @@
 // mantle back: the ascended become a benefactor, and the player is invited to
 // choose again. It is the game's emotional payoff AND its second-wind hook.
 //
+// A reveal, not a sheet: it takes the whole screen at the reveal layer (z-60),
+// set in Spectral on space, with the journey's numbers as plain readings.
+//
 // Renders from an immortal `legacy` record (models/Universe.js LegacySchema),
 // not a live civ - the civ may ascend, drift, even later fall, but the legacy
 // is permanent.
+import { Button } from './primitives';
+
 const formatAge = (years) =>
   years >= 1e9 ? `${(years / 1e9).toFixed(1)} billion years` : `${Math.max(1, Math.round(years / 1e6))} million years`;
 
@@ -17,6 +22,8 @@ const ordinal = (n) => {
   const v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
+
+const LADDER = ['Type 0', 'Type I', 'Type II', 'Type III', 'Ascended'];
 
 export const LegacyPanel = ({ legacy, onClose }) => {
   if (!legacy) return null;
@@ -30,59 +37,57 @@ export const LegacyPanel = ({ legacy, onClose }) => {
   ];
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-void/95 backdrop-blur-sm">
-      <div className="relative w-[90vw] max-w-xl text-center px-8 py-10">
-        <div className="text-accent text-[11px] font-mono tracking-[0.35em] uppercase mb-4 animate-pulse">
-          ★ &nbsp; {nth > 1 ? `A ${ordinal(nth)} Legacy` : 'A Legacy Complete'} &nbsp; ★
+    <div className="fixed inset-0 z-[60] flex bg-[rgba(3,4,8,0.94)] overflow-y-auto">
+      <div className="m-auto w-[90vw] max-w-[680px] text-center px-8 py-10">
+        <div className="font-cond text-[16px] text-sodium mb-3">
+          {nth > 1 ? `A ${ordinal(nth)} legacy` : 'A legacy, complete'}
         </div>
-        <h1 className="font-sans text-3xl text-ink font-semibold mb-5 leading-tight">
+        <h1 className="font-serif font-light text-[clamp(40px,4vw,58px)] leading-[1.05] text-star mb-5">
           {name} has reached the heavens
         </h1>
-        <p className="text-ink-dim text-[15px] leading-relaxed mb-8 font-sans italic max-w-lg mx-auto">
-          The people you chose — that you met as primitives clinging to a single fragile world — now
-          command the energy of an entire galaxy. You held their light open through every dark age.
-          They ascend beyond your keeping now, and they do not forget who raised them.
+        <p className="font-serif italic font-light text-[clamp(18px,1.4vw,21px)] leading-relaxed text-star-2 mb-7 max-w-[580px] mx-auto">
+          The people you chose, that you met as primitives clinging to a single fragile world, now command the
+          energy of an entire galaxy. You held their light open through every dark age. They ascend beyond your
+          keeping now, and they do not forget who raised them.
         </p>
 
-        <div className="grid grid-cols-2 gap-px bg-line border border-line mb-4 font-mono max-w-md mx-auto">
+        <div className="flex flex-wrap justify-center gap-x-10 gap-y-3 mx-auto mb-5 text-left whitespace-nowrap">
           {stats.map(([label, value]) => (
-            <div key={label} className="bg-void-raised p-3.5">
-              <div className="text-[9px] text-ink-faint uppercase tracking-wider mb-1">{label}</div>
-              <div className="text-[14px] text-accent tabular-nums">{value}</div>
+            <div key={label}>
+              <div className="font-cond text-[14px] text-star-2">{label}</div>
+              <div className="font-serif font-light text-[24px] leading-tight tabular-nums text-sodium">{value}</div>
             </div>
           ))}
         </div>
-        <div className="text-[11px] font-mono tracking-wider text-ink-faint uppercase mb-6">
-          Type 0 &nbsp;→&nbsp; Type I &nbsp;→&nbsp; Type II &nbsp;→&nbsp; Type III &nbsp;·&nbsp; Ascended
+
+        <div className="font-cond text-[15px] text-star-2 mb-8">
+          {LADDER.map((step, i) => (
+            <span key={step}>
+              {i > 0 && <span className="text-star-3"> to </span>}
+              <span className={i === LADDER.length - 1 ? 'text-sodium' : ''}>{step}</span>
+            </span>
+          ))}
         </div>
 
         {/* The main goal, achieved - and the eternal Warden rank it earns. */}
         {legacy.warden && (
-          <div className="mb-8 border border-accent/40 bg-accent/5 py-3 px-4 max-w-md mx-auto">
-            <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent mb-1">
-              ✦ The Ascension · complete
+          <div className="mb-6 max-w-[520px] mx-auto">
+            <div className="font-serif text-[24px] text-star">
+              The Ascension is complete. You are now <span className="text-sodium">{legacy.warden.title}</span>.
             </div>
-            <div className="font-sans text-[15px] text-ink">
-              You are now <span className="text-accent">{legacy.warden.title}</span>
-            </div>
-            <div className="font-mono text-[10px] text-ink-faint mt-1">
+            <div className="font-cond text-[15px] text-star-2 mt-1">
               {legacy.warden.ascensions} {legacy.warden.ascensions === 1 ? 'people' : 'peoples'} raised to the heavens
-              {legacy.warden.next ? ` · ${legacy.warden.next.at - legacy.warden.ascensions} more to ${legacy.warden.next.title}` : ''}
+              {legacy.warden.next ? `, ${legacy.warden.next.at - legacy.warden.ascensions} more to ${legacy.warden.next.title}` : ''}
             </div>
           </div>
         )}
 
-        <p className="text-ink-dim text-[13px] leading-relaxed mb-6 font-sans max-w-md mx-auto">
-          The mantle is yours again. Somewhere below, another people are taking their first
-          uncertain steps. You could choose them next.
+        <p className="font-serif text-[17px] leading-relaxed text-star-2 mb-6 max-w-[520px] mx-auto">
+          The mantle is yours again. Somewhere below, another people are taking their first uncertain steps. You
+          could choose them next.
         </p>
 
-        <button
-          onClick={onClose}
-          className="font-mono text-[12px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-6 py-2.5 transition-colors"
-        >
-          Choose again
-        </button>
+        <Button variant="primary" onClick={onClose}>Choose again</Button>
       </div>
     </div>
   );

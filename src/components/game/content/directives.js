@@ -48,7 +48,7 @@ export const DIRECTIVES = [
     // teaches the hunt instead: descending is depth, not the spine.
     id: "descend",
     label: "Look inside a galaxy",
-    hint: "descend · scan a star",
+    hint: "descend, scan a star",
     instruction:
       "A galaxy is not a dot. Fly into one and fold down into its stars - then into a star, and its worlds. Catalog something only the inside holds.",
     reward: "Every point of light is a door. You know that now.",
@@ -75,7 +75,7 @@ export const DIRECTIVES = [
   {
     id: "forge",
     label: "Make something of it",
-    hint: "U · craft a Mk2",
+    hint: "U, craft a Mk2",
     instruction:
       "Research designs a thing. Matter builds it. Spend what you gathered and carry something out of this cosmos that it gave you.",
     reward: "The first thing you ever made from a dead star.",
@@ -93,7 +93,7 @@ export const DIRECTIVES = [
   {
     id: "raise",
     label: "Raise something that outlives you",
-    hint: "G · build",
+    hint: "G, build",
     instruction:
       "Beacons, monuments, vaults. Universes end. What you build is copied to your name and survives the sky it stood under.",
     reward: "It will still be yours when this cosmos is gone.",

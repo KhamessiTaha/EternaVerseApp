@@ -11,16 +11,17 @@ import { childScale, canDescend, DESCEND_CATEGORY, SCALE_LABEL, generateSystem }
 import { narrate } from "../../narrator.js";
 
 
+import { FONTS, PALETTE } from '../../ui/theme.js';
 export const scaleNavigationMethods = {
   initScaleNavigation() {
     const w = this.scale.width;
     const h = this.scale.height;
     // Breadcrumb (top-center) + descend/ascend prompt (lower-center)
     this.breadcrumbText = this.add.text(w / 2, 12, "", {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: "12px", color: "#9497ad",
+      fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.star2,
     }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(950);
     this.scalePrompt = this.add.text(w / 2, h - 96, "", {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: "13px", color: "#dfa73f",
+      fontFamily: FONTS.cond, fontSize: "13px", color: PALETTE.sodium,
       backgroundColor: "rgba(12,15,28,0.7)", padding: { x: 10, y: 5 },
     }).setOrigin(0.5).setScrollFactor(0).setDepth(950).setVisible(false);
     this._updateBreadcrumb();
@@ -159,9 +160,9 @@ export const scaleNavigationMethods = {
 
   _updateBreadcrumb() {
     if (!this.breadcrumbText) return;
-    const scaleLabel = (SCALE_LABEL[this.world.scale] || "").toUpperCase();
+    const scaleLabel = (SCALE_LABEL[this.world.scale] || "");
     this.breadcrumbText.setText(
-      this.world.labels.length ? `${this.world.labels.join("  ▸  ")}   ·   ${scaleLabel}` : scaleLabel
+      this.world.labels.length ? `${this.world.labels.join("  ▸  ")},  ${scaleLabel.toLowerCase()}` : scaleLabel
     );
   },
 
@@ -172,9 +173,9 @@ export const scaleNavigationMethods = {
     if (!this.scalePrompt) return;
     const target = this.nearestDescendable();
     if (target) {
-      this.scalePrompt.setText(`[ ENTER ]  descend into ${target.name}`).setVisible(true);
+      this.scalePrompt.setText(`Enter to descend into ${target.name}`).setVisible(true);
     } else if (this.descentStack.length) {
-      this.scalePrompt.setText("[ BACKSPACE ]  ascend").setVisible(true);
+      this.scalePrompt.setText("Backspace to rise").setVisible(true);
     } else {
       this.scalePrompt.setVisible(false);
     }

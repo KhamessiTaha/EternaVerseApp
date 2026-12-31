@@ -1,25 +1,27 @@
 // src/components/game/ui/FirstContactPanel.jsx
 //
-// First Contact overlay ([G] near a civilization beacon). Shows the civ's
-// full simulated profile - the point is that the stats are VISIBLE and
+// First Contact ([G] near a civilization beacon). Shows the civ's full
+// simulated profile - the point is that the stats are VISIBLE and
 // consequential: the aggression meter is exactly the uplift backfire risk.
 // The civ is looked up fresh from the universe prop by id, so server
-// responses (stat changes, spent RP) reflect immediately.
+// responses (stat changes, spent research) reflect immediately.
 import { useState } from 'react';
 import { civDesignation, civAttitude } from '../utils';
 import { civInDistress } from '../world/civPlacement.js';
 import { playSfx } from '../audio.js';
+import { Sheet } from './Sheet';
+import { yearsPhrase } from './hudCopy';
 
 const ATTITUDE_INFO = {
-  worship: { label: 'WORSHIPS YOU', cls: 'text-[#f5cf7a] border-[#f5cf7a]/40',
+  worship: { label: 'worships you', cls: 'text-sodium',
     line: 'They have built a religion around your ship. Tribute flows to your research.' },
-  friendly: { label: 'FRIENDLY', cls: 'text-good border-good/40',
+  friendly: { label: 'friendly', cls: 'text-oiii',
     line: 'Your interventions are remembered kindly.' },
-  neutral: { label: 'NEUTRAL', cls: 'text-ink-dim border-line-bright',
+  neutral: { label: 'neutral', cls: 'text-star-2',
     line: 'They are aware of you, and undecided.' },
-  wary: { label: 'WARY', cls: 'text-warn border-warn/40',
+  wary: { label: 'wary', cls: 'text-sodium',
     line: 'They track your vessel with every instrument they have.' },
-  hostile: { label: 'HOSTILE', cls: 'text-critical border-critical/40',
+  hostile: { label: 'hostile', cls: 'text-halpha',
     line: 'They fire on your vessel on sight. Approach at your own risk.' },
 };
 
@@ -27,18 +29,18 @@ const ATTITUDE_INFO = {
 // petitions this civ raises. Shown so the personality is visible even before
 // they call out to you.
 const PERSONALITY_INFO = {
-  militant: { label: 'MILITANT', cls: 'text-critical border-critical/40' },
-  devout: { label: 'DEVOUT', cls: 'text-[#f5cf7a] border-[#f5cf7a]/40' },
-  scholarly: { label: 'SCHOLARLY', cls: 'text-accent border-accent/40' },
-  mercantile: { label: 'MERCANTILE', cls: 'text-good border-good/40' },
-  insular: { label: 'INSULAR', cls: 'text-ink-dim border-line-bright' },
+  militant: { label: 'militant', cls: 'text-halpha' },
+  devout: { label: 'devout', cls: 'text-sodium' },
+  scholarly: { label: 'scholarly', cls: 'text-hbeta' },
+  mercantile: { label: 'mercantile', cls: 'text-oiii' },
+  insular: { label: 'insular', cls: 'text-star-2' },
 };
 
 const TYPE_INFO = {
-  Type0: { label: 'TYPE 0 · PRE-PLANETARY', color: 'text-ink-dim border-line-bright' },
-  Type1: { label: 'TYPE I · PLANETARY', color: 'text-good border-good/40' },
-  Type2: { label: 'TYPE II · STELLAR', color: 'text-accent border-accent/40' },
-  Type3: { label: 'TYPE III · GALACTIC', color: 'text-critical border-critical/40' },
+  Type0: 'Type 0, pre-planetary',
+  Type1: 'Type I, planetary',
+  Type2: 'Type II, stellar',
+  Type3: 'Type III, galactic',
 };
 
 const OBSERVE_REWARDS = { Type0: 25, Type1: 50, Type2: 100, Type3: 200 };
@@ -49,33 +51,50 @@ const BROKER_COST = 120;
 const MAX_USES = 3;
 
 const formatPopulation = (n) => {
-  if (!n) return '—';
-  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  return n.toLocaleString();
+  if (!n) return 'unknown';
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)} billion`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} million`;
+  return n.toLocaleString('en-US');
 };
 
-const StatMeter = ({ label, value, color = 'bg-accent', note }) => (
-  <div className="mb-3">
-    <div className="flex justify-between font-mono text-[10px] mb-1">
-      <span className="text-ink-faint uppercase tracking-wider">{label}</span>
-      <span className="text-ink tabular-nums">{Math.round(value * 100)}%{note ? ` · ${note}` : ''}</span>
+const StatMeter = ({ label, value, color = 'bg-hbeta', note }) => (
+  <div className="mb-3.5">
+    <div className="flex justify-between text-[14px] mb-1">
+      <span className="text-star-2">{label}</span>
+      <span className="text-star tabular-nums">{Math.round(value * 100)}%{note ? <span className="text-star-2">, {note}</span> : null}</span>
     </div>
-    <div className="h-[3px] bg-line">
+    <div className="h-[2px] bg-star/15">
       <div className={`h-full ${color}`} style={{ width: `${Math.min(100, value * 100)}%` }} />
     </div>
   </div>
 );
 
 const OUTCOME_STYLE = {
-  observed: 'text-good',
-  uplifted: 'text-good',
-  pacified: 'text-good',
-  armed: 'text-warn',
-  brokered: 'text-good',
-  backfire: 'text-warn',
-  error: 'text-critical',
+  observed: 'text-oiii',
+  uplifted: 'text-oiii',
+  pacified: 'text-oiii',
+  armed: 'text-sodium',
+  brokered: 'text-oiii',
+  backfire: 'text-sodium',
+  error: 'text-halpha',
 };
+
+// One action: its name and price on a line, what it does underneath. The same
+// row the pause menu uses; disabled ones stay readable so the price is seen.
+const Action = ({ title, price, note, enabled, onClick, tone = 'text-star' }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={!enabled}
+    className="group block w-full text-left -ml-3 pl-2.5 pr-1 py-2.5 border-l-2 border-transparent enabled:hover:border-star enabled:hover:bg-star/[0.05] disabled:cursor-not-allowed transition-colors"
+  >
+    <span className="flex items-baseline justify-between gap-3">
+      <span className={`text-[16px] font-medium ${enabled ? tone : 'text-star-3'}`}>{title}</span>
+      {price && <span className={`text-[14px] tabular-nums ${enabled ? 'text-sodium' : 'text-star-3'}`}>{price}</span>}
+    </span>
+    <span className={`block font-serif text-[14px] leading-snug mt-0.5 ${enabled ? 'text-star-2' : 'text-star-3'}`}>{note}</span>
+  </button>
+);
 
 export const FirstContactPanel = ({ civId, onClose, universe, onAction }) => {
   const [busy, setBusy] = useState(false);
@@ -87,22 +106,16 @@ export const FirstContactPanel = ({ civId, onClose, universe, onAction }) => {
   if (!civ || civ.extinct) {
     // Went extinct while the panel was open - the universe is like that
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-        <div className="bg-void border border-line p-8 text-center">
-          <p className="font-mono text-sm text-critical mb-4">Signal lost. The civilization is gone.</p>
-          <button onClick={onClose} className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright px-3 py-1.5">
-            CLOSE
-          </button>
-        </div>
-      </div>
+      <Sheet isOpen onClose={onClose} title="Signal lost" closeKey="Esc">
+        <p className="font-serif text-[18px] text-halpha">The civilization is gone.</p>
+      </Sheet>
     );
   }
 
   const points = universe?.research?.points ?? 0;
-  const typeInfo = TYPE_INFO[civ.type] ?? TYPE_INFO.Type0;
   const name = civDesignation(civ.id);
-  const ageMyr = ((civ.age || 0) / 1e6).toFixed(0);
   const attitude = ATTITUDE_INFO[civAttitude(civ)] ?? ATTITUDE_INFO.neutral;
+  const personality = civ.personality && PERSONALITY_INFO[civ.personality];
 
   const upliftCost = UPLIFT_BASE_COST * ((civ.uplifts || 0) + 1);
   const pacifyCost = PACIFY_BASE_COST * ((civ.pacifies || 0) + 1);
@@ -135,181 +148,136 @@ export const FirstContactPanel = ({ civId, onClose, universe, onAction }) => {
     }
   };
 
-  const actionBtn = (enabled) =>
-    `w-full font-mono text-[11px] tracking-wider px-4 py-2.5 border text-left transition-colors ${
-      enabled ? 'border-accent text-accent hover:bg-accent hover:text-void' : 'border-line text-ink-faint cursor-not-allowed'
-    }`;
+  const upliftMaxed = (civ.uplifts || 0) >= MAX_USES;
+  const pacifyMaxed = (civ.pacifies || 0) >= MAX_USES;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] max-w-2xl bg-void border border-line overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Signal · {name}</h2>
-              <span className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 border ${typeInfo.color}`}>
-                {typeInfo.label}
-              </span>
-              <span className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 border ${attitude.cls}`}>
-                {attitude.label}
-              </span>
-              {civ.personality && PERSONALITY_INFO[civ.personality] && (
-                <span className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 border ${PERSONALITY_INFO[civ.personality].cls}`}>
-                  {PERSONALITY_INFO[civ.personality].label}
-                </span>
-              )}
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title={name}
+      closeKey="Esc"
+      footer={<p className="font-serif italic text-[15px] text-star-2">{attitude.line}</p>}
+    >
+      <div className="-mt-1 text-[16px] text-star-2">
+        {TYPE_INFO[civ.type] ?? TYPE_INFO.Type0}, <span className={attitude.cls}>{attitude.label}</span>
+        {personality && <>, <span className={personality.cls}>{personality.label}</span></>}
+      </div>
+      {civ.seeded && (
+        <div className="text-[16px] text-oiii mt-0.5">Seeded by you, a {civ.seeded.people} people</div>
+      )}
+      <div className="text-[15px] text-star-2 mt-0.5">
+        You hold <span className="text-sodium tabular-nums">{points.toLocaleString('en-US')}</span> research.
+      </div>
+
+      <div className="grid grid-cols-[1fr_minmax(240px,280px)] gap-8 mt-5">
+        {/* Profile */}
+        <div>
+          <div className="flex gap-8 mb-5">
+            <div>
+              <div className="text-[14px] text-star-2">Age</div>
+              <div className="text-[16px] font-medium text-star tabular-nums">{yearsPhrase(Math.max(1e6, civ.age || 0))}</div>
             </div>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase mt-0.5">
-              First Contact Protocol
-            </p>
-            {civ.seeded && (
-              <p className="text-[10px] font-mono tracking-wider uppercase mt-0.5" style={{ color: '#7fffd4' }}>
-                Seeded by you · {civ.seeded.people} people
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-6 font-mono">
-            <div className="text-right">
-              <div className="text-[9px] text-ink-faint uppercase tracking-wider">Research</div>
-              <div className="text-accent text-sm tabular-nums">{points} RP</div>
+            <div>
+              <div className="text-[14px] text-star-2">Population</div>
+              <div className="text-[16px] font-medium text-star tabular-nums">{formatPopulation(civ.population)}</div>
             </div>
-            <button
-              onClick={onClose}
-              className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-            >
-              CLOSE
-            </button>
           </div>
+
+          <StatMeter label="Technology" value={(civ.technology || 0) / 100} color="bg-oiii" />
+          <StatMeter label="Stability" value={civ.stability ?? 0.5} color="bg-hbeta" />
+          <StatMeter label="Aggression" value={civ.warlikeness ?? 0} color="bg-halpha" note={`${backfirePct}% uplift backfire risk`} />
+          <StatMeter label="Resource depletion" value={civ.resourceDepletion ?? 0} color="bg-sodium" />
         </div>
 
-        <div className="flex">
-          {/* Profile */}
-          <div className="flex-1 p-5 border-r border-line">
-            <div className="grid grid-cols-2 gap-px bg-line border border-line mb-5 font-mono">
-              <div className="bg-void-raised p-3">
-                <div className="text-[9px] text-ink-faint uppercase tracking-wider mb-1">Age</div>
-                <div className="text-[12px] text-ink tabular-nums">{ageMyr} My</div>
-              </div>
-              <div className="bg-void-raised p-3">
-                <div className="text-[9px] text-ink-faint uppercase tracking-wider mb-1">Population</div>
-                <div className="text-[12px] text-ink tabular-nums">{formatPopulation(civ.population)}</div>
-              </div>
-            </div>
-
-            <StatMeter label="Technology" value={(civ.technology || 0) / 100} color="bg-good" />
-            <StatMeter label="Stability" value={civ.stability ?? 0.5} color="bg-accent" />
-            <StatMeter
-              label="Aggression"
-              value={civ.warlikeness ?? 0}
-              color="bg-critical"
-              note={`uplift backfire risk ${backfirePct}%`}
-            />
-            <StatMeter label="Resource Depletion" value={civ.resourceDepletion ?? 0} color="bg-warn" />
-          </div>
-
-          {/* Actions */}
-          <div className="w-[280px] shrink-0 p-5 flex flex-col gap-2.5">
-            {civInDistress(civ) && (
-              <button
+        {/* Actions */}
+        <div>
+          {civInDistress(civ) && (
+            <div className="animate-pulse">
+              <Action
+                title="Rescue their world"
+                price="free"
+                note="You came down in person. Stay the collapse and earn their devotion."
+                enabled={!busy}
+                tone="text-halpha"
                 onClick={() => act('rescue')}
-                disabled={busy}
-                className="font-mono text-[11px] tracking-wider uppercase px-4 py-3 border border-critical text-critical hover:bg-critical/10 text-left transition-colors animate-pulse disabled:opacity-50"
-              >
-                <div>⚠ Rescue their world · free</div>
-                <div className="text-[10px] normal-case tracking-normal mt-0.5 opacity-80">
-                  You came down in person - stay the collapse and earn their devotion
-                </div>
-              </button>
-            )}
+              />
+            </div>
+          )}
 
-            {war && (
-              <div className="border border-critical/50 bg-critical/5 px-3 py-2 font-mono">
-                <div className="text-[11px] text-critical tracking-wider">AT WAR with {enemyName}</div>
-                <div className="text-[9px] text-ink-faint mt-0.5">Arm them, end it, or let it burn.</div>
-              </div>
-            )}
+          {war && (
+            <div className="py-2 mb-1 border-l-2 border-halpha -ml-3 pl-2.5">
+              <div className="text-[16px] text-halpha font-medium">At war with {enemyName}</div>
+              <div className="font-serif text-[14px] text-star-2">Arm them, end it, or let it burn.</div>
+            </div>
+          )}
 
-            {war && (
-              <button
-                onClick={() => act('arm')}
-                disabled={busy || points < ARM_COST}
-                className={actionBtn(points >= ARM_COST)}
-              >
-                <div>ARM · {ARM_COST} RP</div>
-                <div className="text-[10px] normal-case tracking-normal mt-0.5 opacity-70">
-                  Tip the war their way - {enemyName} will remember
-                </div>
-              </button>
-            )}
+          {war && (
+            <Action
+              title="Arm"
+              price={`${ARM_COST} research`}
+              note={`Tip the war their way. ${enemyName} will remember.`}
+              enabled={!busy && points >= ARM_COST}
+              onClick={() => act('arm')}
+            />
+          )}
 
-            {war && (
-              <button
-                onClick={() => act('broker')}
-                disabled={busy || points < BROKER_COST}
-                className={actionBtn(points >= BROKER_COST)}
-              >
-                <div>BROKER PEACE · {BROKER_COST} RP</div>
-                <div className="text-[10px] normal-case tracking-normal mt-0.5 opacity-70">
-                  End the war now - both sides stand down, both remember you
-                </div>
-              </button>
-            )}
+          {war && (
+            <Action
+              title="Broker peace"
+              price={`${BROKER_COST} research`}
+              note="End the war now. Both sides stand down, and both remember you."
+              enabled={!busy && points >= BROKER_COST}
+              onClick={() => act('broker')}
+            />
+          )}
 
-            <button onClick={() => act('observe')} disabled={busy || civ.observed} className={actionBtn(!civ.observed)}>
-              <div>OBSERVE {civ.observed ? '· DONE' : `· +${OBSERVE_REWARDS[civ.type] ?? 25} RP`}</div>
-              <div className="text-[10px] normal-case tracking-normal mt-0.5 opacity-70">
-                Passive ethnographic survey
-              </div>
-            </button>
+          <Action
+            title="Observe"
+            price={civ.observed ? 'done' : `earns ${OBSERVE_REWARDS[civ.type] ?? 25}`}
+            note="A passive ethnographic survey."
+            enabled={!busy && !civ.observed}
+            onClick={() => act('observe')}
+          />
 
-            {universe.chosenCivId === civ.id ? (
-              <div className="border border-accent/60 bg-accent/5 px-3 py-2.5 font-mono">
-                <div className="text-[11px] text-accent tracking-wider">★ YOUR CHOSEN SPECIES</div>
-                <div className="text-[9px] text-ink-faint mt-0.5">Their rise up the ladder is your story to shape.</div>
-              </div>
-            ) : (
-              <button onClick={() => act('champion')} disabled={busy} className={actionBtn(true)}>
-                <div>★ CHAMPION THIS SPECIES</div>
-                <div className="text-[10px] normal-case tracking-normal mt-0.5 opacity-70">
-                  Commit to their story - from first fire to the stars
-                </div>
-              </button>
-            )}
+          {universe.chosenCivId === civ.id ? (
+            <div className="py-2.5 border-l-2 border-oiii -ml-3 pl-2.5">
+              <div className="text-[16px] text-oiii font-medium">Your chosen people</div>
+              <div className="font-serif text-[14px] text-star-2">Their rise up the ladder is your story to shape.</div>
+            </div>
+          ) : (
+            <Action
+              title="Champion this people"
+              note="Commit to their story, from first fire to the stars."
+              enabled={!busy}
+              tone="text-oiii"
+              onClick={() => act('champion')}
+            />
+          )}
 
-            <button
-              onClick={() => act('uplift')}
-              disabled={busy || (civ.uplifts || 0) >= MAX_USES || points < upliftCost}
-              className={actionBtn((civ.uplifts || 0) < MAX_USES && points >= upliftCost)}
-            >
-              <div>UPLIFT {(civ.uplifts || 0) >= MAX_USES ? '· MAX' : `· ${upliftCost} RP`}</div>
-              <div className="text-[10px] normal-case tracking-normal mt-0.5 opacity-70">
-                Transfer technology - {backfirePct}% risk they weaponize it
-              </div>
-            </button>
+          <Action
+            title="Uplift"
+            price={upliftMaxed ? 'done three times' : `${upliftCost} research`}
+            note={`Transfer technology. ${backfirePct}% risk they weaponize it.`}
+            enabled={!busy && !upliftMaxed && points >= upliftCost}
+            onClick={() => act('uplift')}
+          />
 
-            <button
-              onClick={() => act('pacify')}
-              disabled={busy || (civ.pacifies || 0) >= MAX_USES || points < pacifyCost}
-              className={actionBtn((civ.pacifies || 0) < MAX_USES && points >= pacifyCost)}
-            >
-              <div>PACIFY {(civ.pacifies || 0) >= MAX_USES ? '· MAX' : `· ${pacifyCost} RP`}</div>
-              <div className="text-[10px] normal-case tracking-normal mt-0.5 opacity-70">
-                Cultural exchange - reduces aggression
-              </div>
-            </button>
+          <Action
+            title="Pacify"
+            price={pacifyMaxed ? 'done three times' : `${pacifyCost} research`}
+            note="A cultural exchange that reduces aggression."
+            enabled={!busy && !pacifyMaxed && points >= pacifyCost}
+            onClick={() => act('pacify')}
+          />
 
-            {lastOutcome && (
-              <div className={`font-mono text-[11px] leading-relaxed mt-2 ${OUTCOME_STYLE[lastOutcome.outcome] ?? 'text-ink-dim'}`}>
-                {lastOutcome.message}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="px-5 py-3 font-mono text-[10px] text-ink-faint border-t border-line">
-          {attitude.line}
+          {lastOutcome && (
+            <p className={`mt-3 text-[15px] leading-relaxed ${OUTCOME_STYLE[lastOutcome.outcome] ?? 'text-star-2'}`}>
+              {lastOutcome.message}
+            </p>
+          )}
         </div>
       </div>
-    </div>
+    </Sheet>
   );
 };

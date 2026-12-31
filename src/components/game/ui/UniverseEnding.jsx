@@ -59,8 +59,8 @@ const EndTitleCard = ({ onComplete }) => {
     return () => clearTimeout(t);
   }, [onComplete]);
   return (
-    <div className="w-full h-full bg-void flex items-center justify-center">
-      <div className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-faint animate-pulse">
+    <div className="w-full h-full bg-space flex items-center justify-center">
+      <div className="font-serif italic font-light text-[24px] text-star-2">
         The end of everything
       </div>
     </div>

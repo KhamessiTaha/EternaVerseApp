@@ -2,8 +2,7 @@ import { useState, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { Lock, Mail, AlertCircle, Loader2 } from "lucide-react";
-import { Button, Panel, Field, Eyebrow, Alert } from "../components/ui/primitives";
+import { Button, Field, Alert } from "../components/ui/primitives";
 import { startGuestDemo } from "../api/authApi";
 
 const API_BASE = import.meta.env.VITE_API_URL;
@@ -26,7 +25,7 @@ const Login = () => {
       login(res.data, res.data.token);
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed. Please try again.");
+      setError(err.response?.data?.message || "Could not log in. Check your email and password, then try again.");
     } finally {
       setIsLoading(false);
     }
@@ -41,93 +40,60 @@ const Login = () => {
       const universe = await startGuestDemo(login);
       navigate(`/big-bang/${universe._id}`, { state: { universe } });
     } catch (err) {
-      setError(err.response?.data?.message || "Could not start the demo. Please try again.");
+      setError(err.response?.data?.message || "Could not start the demo. Try again in a moment.");
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-void text-ink flex items-center justify-center px-4">
-      <div className="relative w-full max-w-md">
-        <Panel className="p-8">
-          <div className="mb-8">
-            <Eyebrow>Access</Eyebrow>
-            <h2 className="font-sans text-2xl font-semibold text-ink mt-2">Welcome back</h2>
-            <p className="text-ink-dim text-sm mt-1">Sign in to resume your universes</p>
+    <div className="min-h-screen bg-space text-star flex items-center justify-center px-6 py-16">
+      <div className="w-full max-w-sm">
+        <h1 className="font-serif text-[40px] leading-tight text-star">Welcome back</h1>
+        <p className="font-cond text-[16px] text-star-2 mt-1 mb-8">Log in to return to your universes.</p>
+
+        {error && (
+          <div className="mb-6">
+            <Alert variant="critical">
+              <p>{error}</p>
+            </Alert>
           </div>
+        )}
 
-          {error && (
-            <div className="mb-6">
-              <Alert variant="critical">
-                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                <p>{error}</p>
-              </Alert>
-            </div>
-          )}
+        <form onSubmit={handleLogin} className="space-y-5">
+          <Field
+            label="Email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            <Field
-              label="Email Address"
-              icon={Mail}
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+          <Field
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
 
-            <Field
-              label="Password"
-              icon={Lock}
-              type="password"
-              placeholder="········"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-
-            <Button type="submit" disabled={isLoading} className="w-full">
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Signing In...
-                </>
-              ) : (
-                "Sign In"
-              )}
-            </Button>
-          </form>
-
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-line" />
-            </div>
-            <div className="relative flex justify-center">
-              <span className="px-3 bg-void-raised text-ink-faint text-xs font-mono uppercase tracking-wider">
-                New to EternaVerse?
-              </span>
-            </div>
-          </div>
-
-          <Button variant="secondary" className="w-full" onClick={() => navigate("/register")}>
-            Create Account
+          <Button type="submit" disabled={isLoading} className="w-full">
+            {isLoading ? "Logging in…" : "Log in"}
           </Button>
+        </form>
 
-          <button
-            onClick={handleDemo}
-            disabled={isLoading}
-            className="mt-3 w-full font-mono text-[12px] tracking-wider uppercase text-accent hover:text-ink border border-accent/50 hover:border-accent px-4 py-2.5 transition-colors disabled:opacity-60"
-          >
-            ▶ Play the demo — no account needed
-          </button>
-          <p className="text-center text-ink-faint text-[10px] font-mono mt-2">
-            Jump straight in. Save your universe anytime.
-          </p>
-        </Panel>
-
-        <p className="text-center text-ink-faint text-xs font-mono mt-6">
-          By signing in, you agree to shape the cosmos responsibly
-        </p>
+        <div className="mt-10 pt-6 border-t border-hair">
+          <p className="font-cond text-[15px] text-star-2 mb-3">New here? Play the demo without an account, and save your universe whenever you like.</p>
+          <div className="flex gap-3">
+            <Button variant="secondary" onClick={handleDemo} disabled={isLoading} className="flex-1">
+              Play the demo
+            </Button>
+            <Button variant="ghost" onClick={() => navigate("/register")}>
+              Make an account
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );

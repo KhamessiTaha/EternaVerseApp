@@ -17,7 +17,8 @@
  */
 import Phaser from 'phaser';
 import MiniGameScene, { MG_COLORS } from './MiniGameScene.js';
-
+
+import { FONTS, PALETTE } from '../ui/theme.js';
 const THEME_COLOR = 0x5b8dd9; // cosmological blue
 const G = 22;      // matter gravity (constant downward pull on expansion rate)
 const CTRL = 95;   // dark-energy thrust authority
@@ -66,16 +67,16 @@ export class ExpansionContainmentScene extends MiniGameScene {
     this.markerX = width * 0.32;
 
     this.createHeader(
-      'EXPANSION CONTAINMENT',
+      'Expansion containment',
       THEME_COLOR,
-      `Severity ${this.anomaly?.severity || '?'} · Keep the expansion rate inside the corridor`
+      `Severity ${this.anomaly?.severity || '?'}. Keep the expansion rate inside the corridor`
     );
     this.add.text(width / 2, 116, '↑ inject dark energy (accelerate)     ↓ withdraw (let gravity decelerate)', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '11px', color: '#dfa73f',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.sodium,
     }).setOrigin(0.5);
 
-    this.breachText = this.add.text(width / 2, 140, `BREACHES 0 / ${this.maxBreaches}`, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#e0524a',
+    this.breachText = this.add.text(width / 2, 140, `Breaches 0 of ${this.maxBreaches}`, {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.halpha,
     }).setOrigin(0.5);
 
     this.corridorGfx = this.add.graphics();
@@ -92,8 +93,8 @@ export class ExpansionContainmentScene extends MiniGameScene {
     this.add.rectangle(width / 2, barY, barWidth, 6, MG_COLORS.line).setOrigin(0.5);
     this.progressFill = this.add.rectangle(width / 2 - barWidth / 2, barY, 0, 6, THEME_COLOR).setOrigin(0, 0.5);
     this.progressBarWidth = barWidth;
-    this.add.text(width / 2, barY + 15, 'COSMIC TIME', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '10px', color: '#565a72',
+    this.add.text(width / 2, barY + 15, 'Cosmic time', {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
     }).setOrigin(0.5);
 
     this.keys = this.input.keyboard.addKeys('UP,DOWN');
@@ -185,9 +186,9 @@ export class ExpansionContainmentScene extends MiniGameScene {
   registerBreach() {
     this.breaches++;
     this._breachCd = 0.7;
-    this.breachText.setText(`BREACHES ${this.breaches} / ${this.maxBreaches}`);
+    this.breachText.setText(`Breaches ${this.breaches} of ${this.maxBreaches}`);
     this.shake(160, 0.008);
-    this.showFeedback('METRIC STRESS!', MG_COLORS.critical, this.markerX, this.mapY(this.H) - 30);
+    this.showFeedback('Metric stress!', MG_COLORS.critical, this.markerX, this.mapY(this.H) - 30);
   }
 
   endGame(success) {

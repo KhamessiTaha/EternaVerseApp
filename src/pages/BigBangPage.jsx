@@ -35,14 +35,14 @@ const BigBangPage = () => {
 
   if (error) {
     return (
-      <div className="h-full w-full bg-void flex items-center justify-center overflow-hidden">
+      <div className="h-full w-full bg-space flex items-center justify-center overflow-hidden">
         <div className="text-center">
-          <p className="text-critical font-mono text-sm mb-4">{error}</p>
+          <p className="text-halpha font-cond text-[16px] mb-4">{error}</p>
           <button
             onClick={() => navigate("/dashboard")}
-            className="font-mono text-sm text-ink-dim hover:text-ink border border-line-bright px-4 py-2 transition-colors"
+            className="font-cond text-[16px] font-medium rounded text-star hover:border-hbeta border border-star/20 px-4 py-2 transition-colors"
           >
-            Return to Dashboard
+            Return to the dashboard
           </button>
         </div>
       </div>
@@ -51,14 +51,14 @@ const BigBangPage = () => {
 
   if (!universe || !canDraw3d) {
     return (
-      <div className="h-full w-full bg-void flex items-center justify-center overflow-hidden">
-        <p className="text-accent font-mono text-sm tracking-wide animate-pulse">LOADING</p>
+      <div className="h-full w-full bg-space flex items-center justify-center overflow-hidden">
+        <p className="font-serif italic text-[18px] text-star-2 animate-pulse">The first light is coming…</p>
       </div>
     );
   }
 
   return (
-    <div className="h-full w-full bg-void flex items-center justify-center overflow-hidden">
+    <div className="h-full w-full bg-space flex items-center justify-center overflow-hidden">
       <BigBangSimulation universe={universe} onSkip={handleEnterGameplay} onComplete={handleEnterGameplay} />
     </div>
   );

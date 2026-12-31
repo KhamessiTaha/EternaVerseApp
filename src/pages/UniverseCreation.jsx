@@ -1,34 +1,14 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createUniverse } from "../api/universeApi";
-import { Sparkles, Activity, Zap, Info, Loader2, ArrowLeft } from "lucide-react";
-import { Button, Panel, Field, Eyebrow, Alert } from "../components/ui/primitives";
+import { Button, Field, Alert } from "../components/ui/primitives";
 import { useToast } from "../components/ui/ToastProvider";
 import { normalizeCode } from "../components/game/world/seedCode";
 
 const DIFFICULTIES = [
-  {
-    value: "Beginner",
-    description: "Stable universe with forgiving parameters",
-    icon: Sparkles,
-    color: "border-good/50 bg-good/5",
-    iconColor: "text-good",
-  },
-  {
-    value: "Intermediate",
-    description: "Balanced complexity and challenge",
-    icon: Activity,
-    color: "border-warn/50 bg-warn/5",
-    iconColor: "text-warn",
-  },
-  {
-    value: "Advanced",
-    description: "Chaotic conditions, expert tuning required",
-    icon: Zap,
-    color: "border-critical/50 bg-critical/5",
-    iconColor: "text-critical",
-  },
+  { value: "Beginner", description: "A stable universe that forgives mistakes.", rule: "border-l-oiii" },
+  { value: "Intermediate", description: "A balance of calm stretches and trouble.", rule: "border-l-sodium" },
+  { value: "Advanced", description: "A chaotic universe that punishes mistakes.", rule: "border-l-halpha" },
 ];
 
 const UniverseCreation = () => {
@@ -54,9 +34,10 @@ const UniverseCreation = () => {
     setUniverseData({ ...universeData, [e.target.name]: e.target.value });
   };
 
-  const handleCreateUniverse = async () => {
+  const handleCreateUniverse = async (e) => {
+    e?.preventDefault();
     if (!universeData.name.trim()) {
-      setError("Please give your universe a name");
+      setError("Give your universe a name first.");
       return;
     }
 
@@ -79,138 +60,100 @@ const UniverseCreation = () => {
       const universe = await createUniverse(
         normalized ? { ...universeData, shareCode: normalized } : universeData
       );
-      toast(`Universe "${universe.name}" created - initiating genesis`, 'success');
+      toast(`${universe.name} is beginning`, 'success');
       navigate(`/big-bang/${universe._id}`, { state: { universe } });
     } catch (error) {
-      setError(error.response?.data?.message || "Failed to create universe. Please try again.");
+      setError(error.response?.data?.message || "Could not start the universe. Try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-void text-ink">
-      <div className="min-h-screen flex items-center justify-center px-4 py-20">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="w-full max-w-xl"
+    <div className="min-h-screen bg-space text-star flex items-center justify-center px-6 py-16">
+      <form onSubmit={handleCreateUniverse} className="w-full max-w-lg">
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard")}
+          className="font-cond text-[16px] text-star-2 hover:text-star transition-colors mb-8 focus-visible:outline focus-visible:outline-1 focus-visible:outline-hbeta"
         >
-          <button
-            onClick={() => navigate("/dashboard")}
-            className="flex items-center gap-2 text-ink-faint hover:text-ink transition-colors mb-6 font-mono text-sm"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Dashboard
-          </button>
+          ← Your universes
+        </button>
 
-          <Panel className="p-8">
-            <div className="mb-8">
-              <Eyebrow>New Simulation</Eyebrow>
-              <h2 className="font-sans text-2xl font-semibold text-ink mt-2">Create your universe</h2>
-              <p className="text-ink-dim text-sm mt-1">Set the cosmic stage and watch reality unfold</p>
+        <h1 className="font-serif text-[40px] leading-tight text-star">Start a universe</h1>
+        <p className="font-cond text-[16px] text-star-2 mt-1 mb-8">Name it and pick how hard it is. The Big Bang comes next.</p>
+
+        {error && (
+          <div className="mb-6">
+            <Alert variant="critical">
+              <p>{error}</p>
+            </Alert>
+          </div>
+        )}
+
+        <div className="space-y-8">
+          <Field
+            label="Name"
+            type="text"
+            name="name"
+            value={universeData.name}
+            onChange={handleChange}
+          />
+
+          <fieldset>
+            <legend className="font-cond text-[15px] text-star-2 mb-2">Difficulty</legend>
+            <div role="radiogroup" aria-label="Difficulty" className="border-t border-hair">
+              {DIFFICULTIES.map((diff) => {
+                const selected = universeData.difficulty === diff.value;
+                return (
+                  <button
+                    key={diff.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setUniverseData({ ...universeData, difficulty: diff.value })}
+                    className={`w-full text-left py-3 pl-4 pr-3 border-b border-hair border-l-2 transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-hbeta ${
+                      selected ? diff.rule : 'border-l-transparent hover:border-l-hair-bright'
+                    }`}
+                  >
+                    <div className={`font-serif text-[21px] ${selected ? 'text-star' : 'text-star-2'}`}>{diff.value}</div>
+                    <div className="font-cond text-[15px] text-star-3">{diff.description}</div>
+                  </button>
+                );
+              })}
             </div>
+          </fieldset>
 
-            {error && (
-              <div className="mb-6">
-                <Alert variant="critical">
-                  <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                  <p>{error}</p>
-                </Alert>
-              </div>
-            )}
+          {/* A universe you can be handed. Leave it blank for a fresh
+              cosmos; type a friend's code to get the identical one. */}
+          <div>
+            <label htmlFor="universe-code" className="block font-cond text-[15px] text-star-2 mb-1.5">
+              Universe code, if someone gave you one
+            </label>
+            <input
+              id="universe-code"
+              type="text"
+              value={shareCode}
+              onChange={(e) => {
+                setShareCode(e.target.value.toUpperCase());
+                setCodeError("");
+              }}
+              placeholder="KX7-2291"
+              maxLength={9}
+              className={`w-full px-3 py-2.5 bg-space border rounded text-star placeholder:text-star-3 font-cond text-[18px] tabular-nums ${
+                codeError ? 'border-halpha' : 'border-star/20 focus:border-star/60'
+              } outline-none transition-colors`}
+            />
+            <p className={`font-cond text-[14px] mt-1.5 ${codeError ? 'text-halpha' : 'text-star-3'}`}>
+              {codeError || "The same code makes the same universe. Leave it empty for a new one."}
+            </p>
+          </div>
 
-            <div className="space-y-6">
-              <Field
-                label="Universe Name"
-                type="text"
-                name="name"
-                placeholder="Enter a name for your universe..."
-                value={universeData.name}
-                onChange={handleChange}
-              />
-
-              {/* A universe you can be handed. Leave it blank for a fresh
-                  cosmos; type a friend's code to get the identical one. */}
-              <div>
-                <label className="block font-mono text-[10px] uppercase tracking-wider text-ink-faint mb-2">
-                  Universe Code · optional
-                </label>
-                <input
-                  type="text"
-                  value={shareCode}
-                  onChange={(e) => {
-                    setShareCode(e.target.value.toUpperCase());
-                    setCodeError("");
-                  }}
-                  placeholder="KX7-2291"
-                  maxLength={9}
-                  className={`w-full px-3 py-2.5 bg-void border text-ink font-mono text-lg tracking-[0.15em] ${
-                    codeError ? 'border-critical' : 'border-line focus:border-accent'
-                  } outline-none transition-colors`}
-                />
-                <p className={`text-xs mt-1.5 ${codeError ? 'text-critical' : 'text-ink-faint'}`}>
-                  {codeError || "Someone shared a universe with you? Enter its code to play the same cosmos. Leave empty for a new one."}
-                </p>
-              </div>
-
-              <div>
-                <label className="block font-mono text-[10px] uppercase tracking-wider text-ink-faint mb-2.5">
-                  Select Difficulty
-                </label>
-                <div className="grid gap-2.5">
-                  {DIFFICULTIES.map((diff) => {
-                    const selected = universeData.difficulty === diff.value;
-                    return (
-                      <button
-                        key={diff.value}
-                        type="button"
-                        onClick={() => setUniverseData({ ...universeData, difficulty: diff.value })}
-                        className={`p-4 border text-left transition-colors ${
-                          selected ? diff.color : 'border-line hover:border-line-bright'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3.5">
-                          <diff.icon className={`w-4 h-4 mt-0.5 flex-shrink-0 ${selected ? diff.iconColor : 'text-ink-faint'}`} strokeWidth={1.5} />
-                          <div>
-                            <div className={`font-mono text-sm mb-0.5 ${selected ? 'text-ink' : 'text-ink-dim'}`}>{diff.value}</div>
-                            <div className="text-xs text-ink-faint">{diff.description}</div>
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="border border-accent/30 bg-accent/5 p-4 flex items-start gap-3">
-                <Info className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-                <div className="text-xs text-ink-dim leading-relaxed">
-                  <p className="text-accent font-mono uppercase tracking-wider text-[10px] mb-1.5">Advanced Parameters</p>
-                  Gravitational constant and matter-antimatter ratio are pre-configured based on your difficulty level.
-                  Fine-tune these in the simulation interface.
-                </div>
-              </div>
-
-              <Button onClick={handleCreateUniverse} disabled={isLoading} className="w-full py-4">
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Initializing Universe...
-                  </>
-                ) : (
-                  "Create Universe"
-                )}
-              </Button>
-            </div>
-          </Panel>
-
-          <p className="text-center text-ink-faint text-xs font-mono mt-6">
-            Once created, your universe will begin its evolutionary journey
-          </p>
-        </motion.div>
-      </div>
+          <Button type="submit" disabled={isLoading} className="w-full py-3">
+            {isLoading ? "Starting…" : "Start the universe"}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 };

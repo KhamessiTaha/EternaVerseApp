@@ -89,12 +89,22 @@ const BigBangSimulation = ({ universe, onSkip, onComplete }) => {
   }, [stage, paused, autoPlay]);
 
   const stageMapping = {
-    "quantum-fluctuations": "Quantum Fluctuations (10⁻⁴³ s)",
-    "inflation": "Cosmic Inflation (10⁻³⁶ to 10⁻³² s)",
-    "reheating": "Reheating (10⁻³² to 10⁻¹² s)",
-    "particle-formation": "Particle Formation (10⁻¹² to 10⁻⁶ s)",
-    "nucleosynthesis": "Nucleosynthesis (1s to 3 minutes)",
-    "cmb-formation": "CMB Formation (380,000 years)",
+    "quantum-fluctuations": "Quantum fluctuations, at 10⁻⁴³ s",
+    "inflation": "Cosmic inflation, from 10⁻³⁶ to 10⁻³² s",
+    "reheating": "Reheating, from 10⁻³² to 10⁻¹² s",
+    "particle-formation": "The first particles, from 10⁻¹² to 10⁻⁶ s",
+    "nucleosynthesis": "The first nuclei, from 1 s to 3 minutes",
+    "cmb-formation": "The first light, at 380,000 years",
+  };
+
+  // The same stages, short enough for the stage list.
+  const stageShort = {
+    "quantum-fluctuations": "Quantum fluctuations",
+    "inflation": "Inflation",
+    "reheating": "Reheating",
+    "particle-formation": "The first particles",
+    "nucleosynthesis": "The first nuclei",
+    "cmb-formation": "The first light",
   };
 
   const stageInfo = {
@@ -124,91 +134,76 @@ const BigBangSimulation = ({ universe, onSkip, onComplete }) => {
   };
 
   return (
-    <div className="w-full h-full bg-void relative overflow-hidden">
-      {/* Top Bar */}
-      <div className="absolute top-0 left-0 right-0 z-10 bg-void-raised/85 backdrop-blur-sm border-b border-line px-5 py-3.5 flex justify-between items-center">
-        <div className="flex items-center gap-4">
-          <div>
-            <div className="font-mono text-[10px] uppercase tracking-wider text-accent">
-              {universe?.name || "Universe"} · Genesis
-            </div>
-            <h2 className="font-mono text-sm text-ink mt-0.5">{stageMapping[stage]}</h2>
+    <div className="w-full h-full bg-space relative overflow-hidden">
+      {/* Top line: where we are in the first seconds, and the controls */}
+      <div className="hud-text absolute top-0 left-0 right-0 z-10 px-8 pt-5 flex justify-between items-start gap-6">
+        <div>
+          <div className="font-cond text-[15px] text-star-2">
+            The birth of {universe?.name || "the universe"}
           </div>
-          <button
-            onClick={toggleInfo}
-            className="px-3 py-1.5 border border-line-bright text-ink-dim hover:text-ink hover:border-accent font-mono text-xs transition-colors"
-          >
-            {showInfo ? "Hide Info" : "Show Info"}
-          </button>
+          <h2 className="font-serif text-[30px] leading-tight text-star">{stageMapping[stage]}</h2>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={togglePause}
-            className="px-3 py-1.5 border border-line-bright text-ink-dim hover:text-ink hover:border-accent font-mono text-xs transition-colors"
-          >
+        <div className="flex items-center gap-5 pt-1 font-cond text-[16px]">
+          <button onClick={toggleInfo} className="text-star-2 hover:text-star transition-colors">
+            {showInfo ? "Hide the notes" : "Show the notes"}
+          </button>
+          <button onClick={togglePause} className="text-star-2 hover:text-star transition-colors">
             {paused ? "Resume" : "Pause"}
           </button>
-          <button
-            onClick={toggleAutoPlay}
-            className="px-3 py-1.5 border border-line-bright text-ink-dim hover:text-ink hover:border-accent font-mono text-xs transition-colors"
-          >
-            {autoPlay ? "Manual Control" : "Auto Play"}
+          <button onClick={toggleAutoPlay} className="text-star-2 hover:text-star transition-colors">
+            {autoPlay ? "Step through it" : "Play it through"}
           </button>
           {onSkip && (
             <button
               onClick={onSkip}
               disabled={isHandingOff}
-              className="px-3 py-1.5 bg-accent text-void hover:bg-accent/90 font-mono text-xs font-semibold transition-colors disabled:opacity-50"
+              className="rounded px-4 py-1.5 bg-star text-space font-medium hover:bg-star/90 transition-colors disabled:opacity-50"
             >
-              Skip Intro
+              Skip the intro
             </button>
           )}
         </div>
       </div>
 
-      {/* Left Sidebar - Stage Navigation */}
+      {/* Left: the stages, when stepping through by hand */}
       {!autoPlay && (
-        <div className="absolute top-16 left-0 z-10 bg-void-raised/85 backdrop-blur-sm border-r border-t border-b border-line p-4">
-          <h3 className="font-mono text-[10px] uppercase tracking-wider text-ink-faint mb-3">Stage Navigation</h3>
-          <div className="flex flex-col gap-1.5">
-            {Object.keys(stageMapping).map((key) => (
-              <button
-                key={key}
-                onClick={() => handleStageChange(key)}
-                className={`px-3 py-1.5 text-left font-mono text-xs border transition-colors ${
-                  stage === key
-                    ? "border-accent text-accent"
-                    : "border-line text-ink-dim hover:text-ink hover:border-line-bright"
-                }`}
-              >
-                {key.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")}
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="hud-text absolute top-32 left-8 z-10 flex flex-col font-cond text-[16px]" aria-label="Stages">
+          {Object.keys(stageMapping).map((key) => (
+            <button
+              key={key}
+              onClick={() => handleStageChange(key)}
+              aria-current={stage === key ? "step" : undefined}
+              className={`text-left py-1 pl-3 border-l-2 transition-colors ${
+                stage === key ? "border-sodium text-star" : "border-transparent text-star-2 hover:text-star"
+              }`}
+            >
+              {stageShort[key]}
+            </button>
+          ))}
+        </nav>
       )}
 
-      {/* Right Sidebar - Composition and Elemental Abundance */}
-      <div className="absolute top-16 right-0 z-10 bg-void-raised/85 backdrop-blur-sm border-l border-t border-b border-line p-4 min-w-[220px]">
-        <h3 className="font-mono text-[10px] uppercase tracking-wider text-accent mb-2.5">Composition</h3>
-        <div className="font-mono text-xs text-ink-dim space-y-1">
-          <div className="flex justify-between"><span>Dark Energy</span><span className="text-ink tabular-nums">{composition.darkEnergy}%</span></div>
-          <div className="flex justify-between"><span>Dark Matter</span><span className="text-ink tabular-nums">{composition.darkMatter}%</span></div>
-          <div className="flex justify-between"><span>Ordinary Matter</span><span className="text-ink tabular-nums">{composition.matter}%</span></div>
+      {/* Right: what the universe is made of */}
+      <div className="hud-text absolute top-32 right-8 z-10 min-w-[230px] font-cond text-[15px]">
+        <h3 className="font-serif text-[19px] text-star mb-1.5">Composition</h3>
+        <div className="space-y-0.5 text-star-2">
+          <div className="flex justify-between gap-6"><span>Dark energy</span><span className="text-star tabular-nums">{composition.darkEnergy}%</span></div>
+          <div className="flex justify-between gap-6"><span>Dark matter</span><span className="text-star tabular-nums">{composition.darkMatter}%</span></div>
+          <div className="flex justify-between gap-6"><span>Ordinary matter</span><span className="text-star tabular-nums">{composition.matter}%</span></div>
         </div>
         {stage === "nucleosynthesis" && (
           <>
-            <h3 className="font-mono text-[10px] uppercase tracking-wider text-accent mt-4 mb-2.5">Elemental Abundance</h3>
-            <div className="font-mono text-xs text-ink-dim space-y-1">
-              <div className="flex justify-between"><span>Hydrogen</span><span className="text-ink tabular-nums">75%</span></div>
-              <div className="flex justify-between"><span>Helium</span><span className="text-ink tabular-nums">25%</span></div>
-              <div className="flex justify-between"><span>Lithium</span><span className="text-ink tabular-nums">Trace</span></div>
+            <h3 className="font-serif text-[19px] text-star mt-4 mb-1.5">The first elements</h3>
+            <div className="space-y-0.5 text-star-2">
+              <div className="flex justify-between gap-6"><span>Hydrogen</span><span className="text-star tabular-nums">75%</span></div>
+              <div className="flex justify-between gap-6"><span>Helium</span><span className="text-star tabular-nums">25%</span></div>
+              <div className="flex justify-between gap-6"><span>Lithium</span><span className="text-star">a trace</span></div>
             </div>
           </>
         )}
         {universe?.seed && (
-          <div className="mt-4 pt-3 border-t border-line font-mono text-[10px] text-ink-faint">
-            SEED · {universe.seed}
+          <div className="mt-4 pt-2 border-t border-star/20 text-star-3">
+            Seed <span className="text-star-2">{universe.seed}</span>
           </div>
         )}
       </div>
@@ -222,19 +217,19 @@ const BigBangSimulation = ({ universe, onSkip, onComplete }) => {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-3"
+          className="hud-text absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-3"
         >
           <div className="text-center">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-ink-faint">Next Epoch</div>
-            <div className="font-mono text-sm text-accent mt-0.5">
+            <div className="font-serif italic text-[17px] text-star-2">You arrive in</div>
+            <div className="font-serif text-[26px] text-sodium">
               {getCosmicPhaseLabel(universe?.currentState?.cosmicPhase || "dark_ages")}
             </div>
           </div>
           <button
             onClick={handleEnterUniverse}
-            className="px-8 py-3 bg-accent text-void font-mono text-sm font-semibold tracking-wide hover:bg-accent/90 transition-colors shadow-lg"
+            className="rounded px-8 py-3 bg-star text-space font-cond text-[17px] font-medium hover:bg-star/90 transition-colors"
           >
-            Enter Universe
+            Enter the universe
           </button>
         </motion.div>
       )}
@@ -247,16 +242,16 @@ const BigBangSimulation = ({ universe, onSkip, onComplete }) => {
 
       {/* Current Stage Info */}
       {showInfo && (
-        <div className="absolute bottom-4 left-4 z-10 bg-void-raised/85 backdrop-blur-sm border border-line p-4 max-w-md">
-          <p className="text-sm text-ink-dim leading-relaxed">{stageInfo[stage]}</p>
+        <div className="hud-text absolute bottom-8 left-8 z-10 max-w-md border-l-2 border-hbeta pl-4">
+          <p className="font-serif italic text-[17px] text-star leading-relaxed">{stageInfo[stage]}</p>
         </div>
       )}
 
       {/* Camera Controls Info */}
-      <div className="absolute bottom-4 right-4 z-10 bg-void-raised/85 backdrop-blur-sm border border-line px-3 py-2 font-mono text-[10px] text-ink-faint leading-relaxed">
-        <p>Mouse drag: Rotate view</p>
-        <p>Scroll: Zoom in/out</p>
-        <p>Right-click drag: Pan</p>
+      <div className="hud-text absolute bottom-8 right-8 z-10 font-cond text-[14px] text-star-3 text-right leading-relaxed">
+        <p>Drag to turn the view</p>
+        <p>Scroll to zoom</p>
+        <p>Right-drag to pan</p>
       </div>
 
       {/* Canvas for Simulation */}

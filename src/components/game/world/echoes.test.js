@@ -87,7 +87,7 @@ test("words: every kind gets a title, a subtitle and a story", () => {
 
   const ele = echo({ kind: "elegy", source: { universeName: "Ember", endCondition: "heat-death", finalAgeGyr: 14.23, civilizationsMet: 3, civilizationsLost: 1, ascended: 0 } });
   assert.equal(echoTitle(ele), "Ember");
-  assert.equal(echoSubtitle(ele), "Heat Death · 14.2 Gyr");
+  assert.equal(echoSubtitle(ele), "Heat Death, 14.2 Gyr");
   assert.match(echoLore(ele), /heat death at 14\.2 Gyr/);
   assert.match(echoLore(ele), /3 civilizations met, 1 lost\./);
 
@@ -99,6 +99,6 @@ test("words: every kind gets a title, a subtitle and a story", () => {
 });
 
 test("materialsText lists only what's actually given", () => {
-  assert.equal(materialsText({ carbon: 5, oxygen: 0, uranium: 1 }), "5 carbon · 1 uranium");
+  assert.equal(materialsText({ carbon: 5, oxygen: 0, uranium: 1 }), "5 carbon, 1 uranium");
   assert.equal(materialsText(null), "");
 });

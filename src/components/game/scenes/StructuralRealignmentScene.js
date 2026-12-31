@@ -16,7 +16,8 @@
  */
 import Phaser from 'phaser';
 import MiniGameScene, { MG_COLORS } from './MiniGameScene.js';
-
+
+import { FONTS, PALETTE } from '../ui/theme.js';
 const THEME_COLOR = 0x7d8ba8; // structural steel-blue
 const K = 0.4;      // spring stiffness (gentle - guides, doesn't yank)
 const DAMP = 6.5;   // velocity damping (nodes mostly stay where you drop them)
@@ -59,17 +60,17 @@ export class StructuralRealignmentScene extends MiniGameScene {
     this.cy = height / 2 + 24;
 
     this.createHeader(
-      'STRUCTURAL REALIGNMENT',
+      'Structural realignment',
       THEME_COLOR,
-      `Severity ${this.anomaly?.severity || '?'} · Realign the lattice — turn every link green`
+      `Severity ${this.anomaly?.severity || '?'}. Realign the lattice: turn every link green`
     );
     const help = this.showConnectors
-      ? 'drag each node onto its ringed marker — the guide line turns green when it lands'
+      ? 'Drag each node onto its ringed marker; the guide line turns green when it lands'
       : this.showGhosts
-        ? 'drag the nodes onto their ringed markers until every link turns green'
-        : 'no markers — read the links: green = at rest length, red = badly stressed';
+        ? 'Drag the nodes onto their ringed markers until every link turns green'
+        : 'No markers. Read the links: green is at rest, red is badly stressed';
     this.add.text(this.cx, 116, help, {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '11px', color: '#dfa73f',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.sodium,
     }).setOrigin(0.5);
 
     this.buildLattice();
@@ -93,7 +94,7 @@ export class StructuralRealignmentScene extends MiniGameScene {
     });
 
     this.stressText = this.add.text(this.cx, 138, '', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '13px', color: '#9497ad',
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star2,
     }).setOrigin(0.5);
 
     const barWidth = 240;
@@ -101,8 +102,8 @@ export class StructuralRealignmentScene extends MiniGameScene {
     this.add.rectangle(this.cx, barY, barWidth, 6, MG_COLORS.line).setOrigin(0.5);
     this.timeFill = this.add.rectangle(this.cx - barWidth / 2, barY, barWidth, 6, THEME_COLOR).setOrigin(0, 0.5);
     this.timeBarWidth = barWidth;
-    this.add.text(this.cx, barY + 15, 'TIME REMAINING', {
-      fontFamily: '"IBM Plex Mono", monospace', fontSize: '10px', color: '#565a72',
+    this.add.text(this.cx, barY + 15, 'Time remaining', {
+      fontFamily: FONTS.cond, fontSize: '13px', color: PALETTE.star3,
     }).setOrigin(0.5);
 
     this.input.on('pointerdown', (p) => this.onDown(p));
@@ -257,8 +258,8 @@ export class StructuralRealignmentScene extends MiniGameScene {
     });
 
     const pct = Math.round((greenCount / this.edges.length) * 100);
-    this.stressText.setText(`LINKS ALIGNED ${greenCount} / ${this.edges.length}   (${pct}%)`);
-    this.stressText.setColor(pct === 100 ? '#4fd1a5' : pct > 60 ? '#e0824a' : '#9497ad');
+    this.stressText.setText(`Links aligned ${greenCount} of ${this.edges.length} (${pct}%)`);
+    this.stressText.setColor(pct === 100 ? PALETTE.oiii : pct > 60 ? PALETTE.sodium : PALETTE.star2);
   }
 
   endGame(success) {

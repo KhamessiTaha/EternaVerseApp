@@ -11,6 +11,9 @@ import { ABILITIES } from '../game/content/abilities.js';
 import { ACHIEVEMENT_MAP } from '../game/content/achievements.js';
 import { setLoadoutLocal } from '../game/loadoutStore.js';
 import { playSfx } from '../game/audio.js';
+import { Sheet, SheetSection } from '../game/ui/Sheet';
+import { Button, Key } from '../game/ui/primitives';
+import { PALETTE } from '../game/ui/theme';
 
 const shapeToPath = (points) =>
   points.map(([fx, fy], i) => `${i === 0 ? 'M' : 'L'}${(fx * 100).toFixed(1)},${(fy * 100).toFixed(1)}`).join(' ') + ' Z';
@@ -26,6 +29,28 @@ const HullIcon = ({ hullId, color, size = 56 }) => {
         fill="rgba(20,22,38,0.55)"
       />
     </svg>
+  );
+};
+
+// Hull multipliers as words a player reads, not SPD/THR abbreviations.
+const STAT_WORDS = [
+  ['maxSpeed', 'top speed', false],
+  ['thrust', 'thrust', false],
+  ['turn', 'turning', false],
+  ['damageTaken', 'damage taken', true],
+];
+
+const StatReadout = ({ hullId }) => {
+  const s = HULL_STATS[hullId] || {};
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-2 text-[14px] tabular-nums">
+      {STAT_WORDS.map(([key, word, invert]) => {
+        const v = s[key] ?? 1;
+        const good = invert ? v < 1 : v > 1;
+        const cls = v === 1 ? 'text-star-3' : good ? 'text-oiii' : 'text-halpha';
+        return <span key={key} className={cls}>{word} ×{v.toFixed(2)}</span>;
+      })}
+    </div>
   );
 };
 
@@ -45,7 +70,7 @@ export const HangarPanel = ({ isOpen, onClose, onApply }) => {
         setLoadout(data);
         setSelected({ hull: data.hull, shipColor: data.shipColor });
       })
-      .catch(() => { if (!cancelled) setError('Could not load hangar data'); });
+      .catch(() => { if (!cancelled) setError('The hangar could not be loaded. Check your connection and open it again.'); });
     return () => { cancelled = true; };
   }, [isOpen]);
 
@@ -67,146 +92,103 @@ export const HangarPanel = ({ isOpen, onClose, onApply }) => {
         playSfx('install');
         onApply?.(data.hull, data.shipColor);
       } else {
-        setError(data.error || 'Save failed');
+        setError(data.error || 'The loadout was not saved. Try again.');
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Save failed - try again');
-    } finally {
-      setSaving(false);
+      setError(err.response?.data?.error || 'The loadout was not saved. Try again.');
     }
+    setSaving(false);
   };
 
+  const hull = selected && HULL_CATALOG.find((h) => h.id === selected.hull);
+  const ability = selected && ABILITIES[selected.hull];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="w-[90vw] max-w-2xl max-h-[85vh] bg-void border border-line overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4 shrink-0">
-          <div>
-            <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Hangar</h2>
-            <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">
-              Ship loadout - saved to your account
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-          >
-            CLOSE
-          </button>
+    <Sheet
+      isOpen
+      onClose={onClose}
+      title="Hangar"
+      closeKey="H"
+      lede="Your ship, saved to your account. New hulls unlock with achievements."
+      footer={
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[14px] text-halpha">{loadout ? error : ''}</span>
+          <Button variant={dirty ? 'primary' : 'secondary'} onClick={save} disabled={!dirty || saving}>
+            {saving ? 'Saving' : dirty ? 'Save loadout' : 'Saved'}
+          </Button>
         </div>
-
-        {!loadout ? (
-          <p className="font-mono text-xs text-ink-faint p-5">{error || 'Loading…'}</p>
-        ) : (
-          <div className="overflow-y-auto">
-            <div className="flex items-center gap-5 px-5 py-5 border-b border-line">
-              <div className="w-16 h-16 flex items-center justify-center bg-void-raised border border-line shrink-0">
-                <HullIcon hullId={selected.hull} color={selected.shipColor} />
-              </div>
-              <div className="min-w-0">
-                <div className="font-mono text-sm text-ink">{HULL_CATALOG.find((h) => h.id === selected.hull)?.label}</div>
-                <div className="font-mono text-[11px] text-ink-faint mt-1">
-                  {HULL_CATALOG.find((h) => h.id === selected.hull)?.description}
-                </div>
-                {ABILITIES[selected.hull] && (
-                  <div className="font-mono text-[10px] mt-1.5">
-                    <span className="text-accent">[SPACE] {ABILITIES[selected.hull].label}</span>
-                    <span className="text-ink-faint"> - {ABILITIES[selected.hull].description}</span>
-                  </div>
-                )}
-                <div className="flex gap-3 mt-2 font-mono text-[10px] tabular-nums">
-                  {(() => {
-                    const s = HULL_STATS[selected.hull] || {};
-                    const stat = (label, v, invert = false) => {
-                      const good = invert ? v < 1 : v > 1;
-                      const cls = v === 1 ? 'text-ink-faint' : good ? 'text-good' : 'text-critical';
-                      return (
-                        <span key={label} className={cls}>
-                          {label} ×{(v ?? 1).toFixed(2)}
-                        </span>
-                      );
-                    };
-                    return [
-                      stat('SPD', s.maxSpeed ?? 1),
-                      stat('THR', s.thrust ?? 1),
-                      stat('TRN', s.turn ?? 1),
-                      stat('DMG', s.damageTaken ?? 1, true),
-                    ];
-                  })()}
-                </div>
-              </div>
+      }
+    >
+      {!loadout ? (
+        <p className={`font-serif text-[16px] ${error ? 'text-halpha' : 'text-star-2'}`}>{error || 'Opening the hangar…'}</p>
+      ) : (
+        <>
+          <div className="flex items-center gap-6 py-2">
+            <div className="w-20 h-20 flex items-center justify-center shrink-0">
+              <HullIcon hullId={selected.hull} color={selected.shipColor} size={76} />
             </div>
-
-            <div className="px-5 py-4 border-b border-line">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-ink-faint mb-3">Hull</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {HULL_CATALOG.map((h) => {
-                  const unlocked = loadout.unlockedHulls.includes(h.id);
-                  const isSelected = selected.hull === h.id;
-                  const style = TIER_STYLE[h.tier] || TIER_STYLE.starter;
-                  return (
-                    <button
-                      key={h.id}
-                      disabled={!unlocked}
-                      onClick={() => setSelected((s) => ({ ...s, hull: h.id }))}
-                      className={`flex items-center gap-2.5 p-2.5 border text-left transition-colors ${
-                        isSelected ? 'border-accent bg-accent/5' : 'border-line hover:border-line-bright'
-                      } ${!unlocked && 'opacity-35 cursor-not-allowed'}`}
-                    >
-                      <HullIcon hullId={h.id} color={unlocked ? selected.shipColor : '#565a72'} size={34} />
-                      <div className="min-w-0">
-                        <div className="font-mono text-[11px] text-ink truncate">{h.label}</div>
-                        <div
-                          className={`font-mono text-[8px] uppercase tracking-wider truncate ${style.text}`}
-                          title={!unlocked && h.requiresAchievement
-                            ? `Unlock: ${ACHIEVEMENT_MAP[h.requiresAchievement]?.title} - ${ACHIEVEMENT_MAP[h.requiresAchievement]?.description}`
-                            : undefined}
-                        >
-                          {unlocked
-                            ? h.tier
-                            : `🔒 ${ACHIEVEMENT_MAP[h.requiresAchievement]?.title || 'locked'}`}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="min-w-0">
+              <div className="font-serif text-[26px] leading-tight text-star">{hull?.label}</div>
+              <div className="font-serif text-[15px] text-star-2 mt-0.5">{hull?.description}</div>
+              {ability && (
+                <div className="text-[15px] mt-1.5">
+                  <Key>Space</Key>
+                  <span className="text-star">{ability.label}</span>
+                  <span className="text-star-3">, {ability.description}</span>
+                </div>
+              )}
+              <StatReadout hullId={selected.hull} />
             </div>
+          </div>
 
-            <div className="px-5 py-4">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-ink-faint mb-3">Accent Color</div>
-              <div className="flex gap-2.5 flex-wrap">
-                {COLOR_PALETTE.map((c) => (
+          <SheetSection title="Hull">
+            <div className="grid grid-cols-2 xl:grid-cols-3 gap-x-4">
+              {HULL_CATALOG.map((h) => {
+                const unlocked = loadout.unlockedHulls.includes(h.id);
+                const isSelected = selected.hull === h.id;
+                const style = TIER_STYLE[h.tier] || TIER_STYLE.starter;
+                const need = ACHIEVEMENT_MAP[h.requiresAchievement];
+                return (
                   <button
-                    key={c}
-                    onClick={() => setSelected((s) => ({ ...s, shipColor: c }))}
-                    style={{ backgroundColor: c }}
-                    className={`w-8 h-8 rounded-full border-2 transition-transform ${
-                      selected.shipColor === c ? 'border-ink scale-110' : 'border-line-bright'
-                    }`}
-                    aria-label={c}
-                  />
-                ))}
-              </div>
+                    key={h.id}
+                    disabled={!unlocked}
+                    onClick={() => setSelected((s) => ({ ...s, hull: h.id }))}
+                    title={!unlocked && need ? `Unlock with ${need.title}: ${need.description}` : undefined}
+                    className={`flex items-center gap-3 py-2.5 pl-3 border-l-2 text-left transition-colors ${
+                      isSelected ? 'border-l-star' : 'border-l-transparent hover:border-l-star/30'
+                    } ${unlocked ? '' : 'cursor-not-allowed'}`}
+                  >
+                    <HullIcon hullId={h.id} color={unlocked ? selected.shipColor : PALETTE.star3} size={34} />
+                    <div className="min-w-0">
+                      <div className={`text-[15px] truncate ${unlocked ? 'text-star' : 'text-star-3'}`}>{h.label}</div>
+                      <div className={`text-[13px] truncate ${unlocked ? style.text : 'text-star-3'}`}>
+                        {unlocked ? h.tier : `Locked, needs ${need?.title || 'an achievement'}`}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        )}
+          </SheetSection>
 
-        <div className="flex items-center justify-between px-5 py-3 border-t border-line shrink-0">
-          <span className="font-mono text-[10px] text-critical">{error}</span>
-          <button
-            onClick={save}
-            disabled={!dirty || saving}
-            className={`font-mono text-[11px] tracking-wider px-4 py-2 border transition-colors ${
-              dirty ? 'border-good text-good hover:bg-good hover:text-void' : 'border-line text-ink-faint cursor-not-allowed'
-            }`}
-          >
-            {saving ? 'SAVING…' : 'SAVE LOADOUT'}
-          </button>
-        </div>
-      </div>
-    </div>
+          <SheetSection title="Paint">
+            <div className="flex gap-3 flex-wrap">
+              {COLOR_PALETTE.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setSelected((s) => ({ ...s, shipColor: c }))}
+                  style={{ backgroundColor: c }}
+                  className={`w-8 h-8 rounded-full ring-offset-2 ring-offset-ground transition-shadow ${
+                    selected.shipColor === c ? 'ring-2 ring-star' : 'ring-1 ring-star/20'
+                  }`}
+                  aria-label={`Paint ${c}`}
+                  aria-pressed={selected.shipColor === c}
+                />
+              ))}
+            </div>
+          </SheetSection>
+        </>
+      )}
+    </Sheet>
   );
 };

@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState, useContext } from "react";
+import { useEffect, useRef, useState, useContext } from "react";
 import Phaser from "phaser";
 import { AuthContext } from "../context/AuthContext";
 import { getSettings, onSettingsChange } from "./game/settings.js";
@@ -11,26 +11,17 @@ import { WaveformCollapseScene } from "./game/scenes/WaveformCollapseScene";
 import { ExpansionContainmentScene } from "./game/scenes/ExpansionContainmentScene";
 import { StructuralRealignmentScene } from "./game/scenes/StructuralRealignmentScene";
 import { PolarityBalanceScene } from "./game/scenes/PolarityBalanceScene";
-import { PrimaryInstrument, Console, ControlsHint } from "./game/ui/Panels";
-import { PurposePanel } from "./game/ui/PurposePanel";
-import { ResearchCounter } from "./game/ui/ResearchCounter";
-import { HUDPanel } from "./game/ui/HUDPanel";
-import { SurveyStreakOverlay } from "./game/ui/SurveyStreakOverlay";
 import SpeedLinesOverlay from "./game/ui/SpeedLinesOverlay";
-import SurgeAlarmOverlay from "./game/ui/SurgeAlarmOverlay";
-import SituationBanner from "./game/ui/SituationBanner";
-import { MinimapPanel } from "./game/ui/MinimapPanel";
 import { FullMapPanel } from "./game/ui/FullMapPanel";
 import { CodexPanel } from "./game/ui/CodexPanel";
 import { SelfPanel } from "./game/ui/SelfPanel";
 import { MaterialsPanel } from "./game/ui/MaterialsPanel";
 import { DiscoveryToast } from "./game/ui/DiscoveryToast";
-import { SignalOverlay } from "./game/ui/SignalOverlay";
-import { LifeCometOverlay } from "./game/ui/LifeCometOverlay";
 import { WonderReveal, SetCompleteBanner } from "./game/ui/WonderReveal";
 import { EchoReveal } from "./game/ui/EchoReveal";
 import { ECHO_REVEAL_MS } from "./game/world/echoes";
-import { DailySurveyCard, DailyCompleteBanner } from "./game/ui/DailySurveyCard";
+import { DailyCompleteBanner } from "./game/ui/DailySurveyCard";
+import { HudLayout } from "./game/ui/HudLayout";
 import { WONDER_COUNT, isWonderClass } from "./game/world/wonders";
 import { setOfKind } from "./game/world/wonderSets";
 import { OutfittingPanel } from "./game/ui/OutfittingPanel";
@@ -42,9 +33,8 @@ import { MissionsPanel } from "./game/ui/MissionsPanel";
 import { AchievementsPanel } from "./ui/AchievementsPanel";
 import { HangarPanel } from "./ui/HangarPanel";
 import { GameMenu } from "./game/ui/GameMenu";
-import { NarratorOverlay } from "./game/ui/NarratorOverlay";
+import { markOpened } from "./game/ui/openedStore";
 import { CuratorLogPanel } from "./game/ui/CuratorLogPanel";
-import { GenesisDirective } from "./game/ui/GenesisDirective";
 import { useGenesis } from "./game/ui/useGenesis";
 import { CivilizationLocatorPanel } from "./game/ui/CivilizationLocatorPanel";
 import { narrate, narrateOnce, pick, CURATOR, setNarratorPaused } from "./game/narrator";
@@ -56,6 +46,7 @@ import { getLoadout } from "../api/userApi";
 import { setLoadoutLocal } from "./game/loadoutStore";
 import { playSfx, stopEngine, stopAmbient } from "./game/audio";
 import { stopMusic } from "./game/music";
+import { fontsReady } from "./game/ui/theme";
 
 const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onSeedLife, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
   const { user } = useContext(AuthContext);
@@ -91,10 +82,30 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   const [isLocatorOpen, setIsLocatorOpen] = useState(false);
   const [waypointCivId, setWaypointCivId] = useState(null);
   const [isCuratorLogOpen, setIsCuratorLogOpen] = useState(false);
+  // Every panel that has been open counts as opened for the pause menu's
+  // "new" markers - by hotkey or through the menu alike. Ids match
+  // ui/pauseCopy.js MENU_GROUPS.
+  useEffect(() => {
+    const open = {
+      map: isFullMapOpen, codex: isCodexOpen, chronicle: isChronicleOpen, locator: isLocatorOpen,
+      materials: isMaterialsOpen, outfitting: isOutfittingOpen, hangar: isHangarOpen,
+      missions: isMissionsOpen, self: isSelfOpen, transmissions: isCuratorLogOpen, achievements: isAchievementsOpen,
+    };
+    for (const [id, isOpen] of Object.entries(open)) if (isOpen) markOpened(id);
+  }, [isFullMapOpen, isCodexOpen, isChronicleOpen, isLocatorOpen, isMaterialsOpen, isOutfittingOpen,
+    isHangarOpen, isMissionsOpen, isSelfOpen, isCuratorLogOpen, isAchievementsOpen]);
   const [showPerformanceTelemetry, setShowPerformanceTelemetry] = useState(getSettings().performanceTelemetry);
   const [performanceMetrics, setPerformanceMetrics] = useState({ fps: 0, delta: 0 });
   const [performanceHistory, setPerformanceHistory] = useState([]);
   const [loadout, setLoadout] = useState(null); // { hull, shipColor } - fetched once, applied at scene creation
+  // Phaser bakes text into canvases, so the game waits for the UI fonts (or a
+  // 3 s timeout) - text drawn first would keep the fallback face for good.
+  const [fontsLoaded, setFontsLoaded] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fontsReady({ doc: document }).then(() => { if (live) setFontsLoaded(true); });
+    return () => { live = false; };
+  }, []);
 
   // Fetch the player's saved hull/color before the scene mounts: seed the
   // module store the scene reads at spawn (and polls each frame for live
@@ -366,7 +377,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   useEffect(() => {
     // Wait for the saved loadout so the ship never spawns/pops from a
     // default hull into the player's actual one.
-    if (!loadout) return;
+    if (!loadout || !fontsLoaded) return;
 
     const SceneClass = UniverseSceneFactory({
       universe,
@@ -470,7 +481,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       stopAmbient();
       stopMusic();
     };
-  }, [universe?.seed, universe?.name, loadout]);
+  }, [universe?.seed, universe?.name, loadout, fontsLoaded]);
 
   useEffect(() => {
     if (sceneRef.current && universe) {
@@ -481,61 +492,21 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   }, [universe?.anomalies, universe?.currentState, universe?.discoveries, universe?.upgrades, universe?.civilizations]);
 
   return (
-    <div className="w-full h-full bg-void relative overflow-hidden">
+    <div className="w-full h-full bg-space relative overflow-hidden">
       {/* Speed lines - traversal juice, behind all the UI */}
       <SpeedLinesOverlay velocity={hudData?.velocity} slip={hudData?.traversal?.slip} />
 
-      {/* Currency, primary instrument, and the main-goal tracker - top left.
-          Reading order: what you have -> where you are -> what you're for. */}
-      <div className="absolute top-5 left-5 z-10 flex flex-col gap-3">
-        <ResearchCounter universe={universe} />
-        <PrimaryInstrument universe={universe} travel={hudData?.travel} />
-        <PurposePanel universe={universe} inducting={genesis.active} />
-        {/* A new warden's induction (firstSession.js) takes the last slot;
-            the Daily Survey waits until it's over - one list at a time. */}
-        <GenesisDirective universe={universe} onComplete={handleGenesisComplete} />
-        {/* Today's survey: last in reading order - a nudge, not a headline. */}
-        {!genesis.active && <DailySurveyCard daily={daily} />}
-      </div>
-
-      {/* Right column: radar, console, controls hint - stacked in normal
-          flow (not independently-positioned absolute blocks) so a taller
-          Console or a resized radar (settings) can never overlap the hint
-          pinned below it. Scrolls internally if the viewport is short. */}
-      <div className="absolute top-5 right-5 bottom-5 z-10 flex flex-col items-end gap-3 pointer-events-none">
-        <div className="pointer-events-auto shrink-0">
-          <MinimapPanel minimapData={minimapData} onMapToggle={handleMapToggle} />
-        </div>
-        <div className="pointer-events-auto min-h-0 overflow-y-auto">
-          <Console universe={universe} stats={stats} />
-        </div>
-        <div className="pointer-events-auto shrink-0 mt-auto">
-          <ControlsHint />
-        </div>
-      </div>
-
-      {/* Bottom center: the Curator, the Hunt's readout and the telemetry
-          bar, top to bottom, in one column. The Curator used to be pinned at
-          a fixed height above the bar and covered the Hunt readout whenever
-          that grew - in flow, nothing here can sit on anything else. */}
-      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2">
-        <NarratorOverlay />
-        <LifeCometOverlay comet={hudData?.lifeComet} />
-        {/* The Hunt's readout rides on top of the telemetry bar, in flow, so
-            the two can never overlap however tall the reading gets. */}
-        <SignalOverlay signal={hudData?.signal} lead={hudData?.lead} echo={hudData?.echo} />
-        <HUDPanel hudData={hudData} />
-      </div>
-
-      {/* Top center: one column, in flow, so these stack instead of landing
-          on the same spot (they used to be three separately-pinned boxes).
-          Rank order: a SITUATION outranks the surge it's made of, and both
-          outrank the scanning streak. */}
-      <div className="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2">
-        <SituationBanner situation={hudData?.situation} />
-        <SurgeAlarmOverlay surge={hudData?.surge} />
-        <SurveyStreakOverlay survey={hudData?.survey} />
-      </div>
+      {/* The five HUD regions (ui/HudLayout.jsx) - shared with /dev/ui-sheet. */}
+      <HudLayout
+        universe={universe}
+        hudData={hudData}
+        minimapData={minimapData}
+        stats={stats}
+        daily={daily}
+        genesisActive={genesis.active}
+        onGenesisComplete={handleGenesisComplete}
+        onMapToggle={handleMapToggle}
+      />
 
       {/* Full Map Overlay */}
       <FullMapPanel
@@ -546,22 +517,22 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       />
 
       {showPerformanceTelemetry && (
-        <div className="pointer-events-none absolute bottom-5 left-5 z-20 w-[170px] rounded border border-ink/20 bg-black/70 px-3 py-2 text-left text-[11px] font-mono text-ink">
-          <div className="font-semibold text-[12px] text-white/90 mb-1">Performance</div>
+        <div className="hud-text pointer-events-none absolute bottom-5 left-5 z-20 w-[190px] text-left font-cond text-[14px] text-star">
+          <div className="font-serif text-[16px] text-star mb-1">Performance</div>
           <div className="grid gap-0.5">
-            <div>FPS: {performanceMetrics.fps}</div>
-            <div>Frame: {performanceMetrics.delta} ms</div>
+            <div className="flex justify-between"><span className="text-star-2">Frames a second</span><span className="tabular-nums">{performanceMetrics.fps}</span></div>
+            <div className="flex justify-between"><span className="text-star-2">Frame time</span><span className="tabular-nums">{performanceMetrics.delta} ms</span></div>
           </div>
-          <div className="mt-2 h-10 w-full overflow-hidden rounded border border-white/10 bg-white/5">
+          <div className="mt-2 h-10 w-full overflow-hidden border-b border-star/20">
             <div className="relative h-full w-full">
               <div className="absolute bottom-0 left-0 flex h-full items-end gap-0.5 px-0.5">
                 {performanceHistory.map((dt, index) => {
                   const height = Math.min(100, Math.max(8, 100 - dt));
-                  const shade = dt > 30 ? 'bg-red-400' : dt > 18 ? 'bg-amber-400' : 'bg-emerald-400';
+                  const shade = dt > 30 ? 'bg-halpha' : dt > 18 ? 'bg-sodium' : 'bg-oiii';
                   return (
                     <div
                       key={index}
-                      className={`${shade} inline-block h-[calc(${height}%)] w-1 rounded-sm`}
+                      className={`${shade} inline-block w-1`}
                       style={{ height: `${height}%` }}
                     />
                   );
@@ -569,7 +540,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
               </div>
             </div>
           </div>
-          <div className="text-ink-faint text-[10px] mt-1">Toggle in Settings</div>
+          <div className="text-star-3 text-[13px] mt-1">Turn this off in Settings</div>
         </div>
       )}
 
@@ -694,7 +665,8 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       <GameMenu
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
-        universeName={universe?.name}
+        universe={universe}
+        genesisActive={genesis.active}
         onOpenPanel={(id) => {
           const open = {
             missions: setIsMissionsOpen,
@@ -711,7 +683,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
             settings: setIsSettingsOpen,
             'replay-tutorial': () => {
               resetTutorial();
-              showHint('Tutorial re-enabled â€” start a new universe to replay the guided opening.', 'info', 7000);
+              showHint('Tutorial re-enabled. Start a new universe to replay the guided opening.', 'info', 7000);
             },
           }[id];
           open?.(true);
@@ -733,7 +705,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
           setWaypointCivId(civId);
           sceneRef.current.setCivWaypoint(civId);
           setIsLocatorOpen(false);
-          showHint('Locator engaged â€” follow the green arrow. ENTER to descend into a marked structure.', 'info', 7000);
+          showHint('Locator engaged. Follow the green arrow. ENTER to descend into a marked structure.', 'info', 7000);
         }}
         onStop={() => {
           setWaypointCivId(null);

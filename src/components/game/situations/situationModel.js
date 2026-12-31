@@ -47,10 +47,10 @@ export const SITUATIONS = [
   {
     id: "cascade",
     kind: "cascade",
-    title: "CASCADE FAILURE",
+    title: "Cascade failure",
     // The brief: what you must do, in one line, on the banner.
     brief: (n) => `Contain ${n} tears before the fabric gives`,
-    payoff: "Stability restored · research bonus",
+    payoff: "Stability restored, and a research bonus",
     weight: 1.0,
     durationMs: 4 * 60 * 1000,
     // Scales with how bad things already are - a fraying universe cascades
@@ -62,9 +62,9 @@ export const SITUATIONS = [
   {
     id: "distress",
     kind: "distress",
-    title: "DISTRESS CALL",
+    title: "Distress call",
     brief: (name) => `${name} is under siege — break it before the world dies`,
-    payoff: "A people saved · research · they remember",
+    payoff: "A people saved, research, and they remember",
     // Weighted highest because it's the best content in the game and the one
     // most likely to be missed entirely.
     weight: 1.6,
@@ -76,7 +76,7 @@ export const SITUATIONS = [
   {
     id: "windfall",
     kind: "windfall",
-    title: "ANOMALOUS SIGNATURE",
+    title: "Anomalous signature",
     brief: () => "Reach it and claim the reading before it decays",
     payoff: "Substantial research",
     // The breather. Lowest stakes, lowest weight - it exists so the rhythm

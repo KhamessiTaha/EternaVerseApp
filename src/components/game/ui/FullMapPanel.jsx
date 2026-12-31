@@ -1,23 +1,40 @@
+// src/components/game/ui/FullMapPanel.jsx
+//
+// The full map ([M]): every sector around you, drawn on a canvas that fills
+// the screen. Spectral lines colours, one meaning each: tears are halpha, life
+// (peoples, the life comet) oiii, leads and rumours the Curator's violet,
+// Wonders sodium; everything else is starlight. The canvas is sized to its own
+// CSS box on every draw, so its 13px labels are 13 real pixels, not a 1200x800
+// bitmap stretched to fit.
 import { useEffect, useRef } from 'react';
 import { CHUNK_SIZE } from '../constants';
 import { BANDS, wonderKind } from '../world/wonders';
 import { SECTORS_PER_STEP, stepsFor, yearsPerStep } from '../world/travelConfig';
+import { PALETTE, FONTS } from './theme';
+import { Key } from './primitives';
 
-const VOID = '#070912';
-const LINE = '#1e2540';
-const LINE_BRIGHT = '#2c3560';
-const ACCENT = '#dfa73f';
-const WARN = '#e0824a';
-const GOOD = '#4fd1a5';
-const INK = '#e9e7f2';
+const SPACE = '#05060B';
+const HAIR = 'rgba(238,232,218,0.06)';
+const HAIR_BRIGHT = 'rgba(238,232,218,0.14)';
+const CHARTED = 'rgba(138,174,255,0.07)';
 
-// Kardashev type -> beacon color (mirrors CivilizationSystem.CIV_TYPE_COLORS)
-const CIV_COLORS = {
-  Type0: '#9497ad',
-  Type1: '#4fd1a5',
-  Type2: '#dfa73f',
-  Type3: '#8b7bd8',
+const LABEL = `13px ${FONTS.cond}`;
+const LABEL_STRONG = `500 14px ${FONTS.cond}`;
+
+// Bigger peoples, bigger marks: one colour (life), the size says the type.
+const CIV_SIZE = { Type0: 4, Type1: 5, Type2: 6.5, Type3: 8 };
+
+const EVENT_STYLE = {
+  supernova: { color: PALETTE.sodium, label: 'Dying star' },
+  comet: { color: PALETTE.star2, label: 'Comet' },
+  derelict: { color: PALETTE.star3, label: 'Derelict' },
+  lifeComet: { color: PALETTE.oiii, label: 'Life comet' },
 };
+
+// The sweep's wedge: warmer in sodium, colder in blue, unchanged in starlight.
+const TREND_COLOR = { warmer: PALETTE.sodium, colder: PALETTE.hbeta };
+
+const sentence = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s);
 
 export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
   const canvasRef = useRef(null);
@@ -26,13 +43,21 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
     if (!isOpen || !fullMapData || !canvasRef.current) return;
 
     const canvas = canvasRef.current;
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = canvas.clientWidth || 1200;
+    const cssH = canvas.clientHeight || 800;
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+    }
     const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const { player, loadedChunks, anomalies, resolvedAnomalies, civs, events, hunt } = fullMapData;
 
-    const width = canvas.width;
-    const height = canvas.height;
+    const width = cssW;
+    const height = cssH;
 
-    ctx.fillStyle = VOID;
+    ctx.fillStyle = SPACE;
     ctx.fillRect(0, 0, width, height);
 
     // The Hunt widened the map (9 chunks each way, was 5) so a sweep's wedge
@@ -52,14 +77,14 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
     // into a shape - and the dark around it is the point.
     if (hunt?.charted?.length) {
       const w = CHUNK_SIZE * scale;
-      ctx.fillStyle = '#16203a';
+      ctx.fillStyle = CHARTED;
       for (const [cx, cy] of hunt.charted) {
         const [x, y] = chunkPx(cx, cy);
         ctx.fillRect(x, y, w + 0.5, w + 0.5);
       }
     }
 
-    ctx.strokeStyle = LINE;
+    ctx.strokeStyle = HAIR;
     ctx.lineWidth = 1;
     for (let x = -viewRadius; x <= viewRadius; x++) {
       for (let y = -viewRadius; y <= viewRadius; y++) {
@@ -74,94 +99,82 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
       Object.values(loadedChunks).forEach((chunk) => {
         const [x, y] = chunkPx(chunk.chunkX, chunk.chunkY);
         const w = CHUNK_SIZE * scale;
-
-        ctx.fillStyle = LINE;
-        ctx.globalAlpha = 0.35;
-        ctx.fillRect(x, y, w, w);
-        ctx.globalAlpha = 1;
-
-        ctx.strokeStyle = LINE_BRIGHT;
+        ctx.strokeStyle = HAIR_BRIGHT;
         ctx.lineWidth = 1;
         ctx.strokeRect(x, y, w, w);
       });
     }
 
+    // Sealed tears: a faint starlight ring where something was mended.
     if (resolvedAnomalies) {
       resolvedAnomalies.forEach((anomaly) => {
         const ax = centerX + (anomaly.x - player.x) * scale;
         const ay = centerY + (anomaly.y - player.y) * scale;
-
-        ctx.strokeStyle = GOOD;
+        ctx.strokeStyle = PALETTE.star3;
         ctx.lineWidth = 1.5;
-        ctx.globalAlpha = 0.6;
         ctx.beginPath();
         ctx.arc(ax, ay, 4, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.globalAlpha = 1;
       });
     }
 
+    // Open tears: critical ones filled halpha, minor ones a halpha ring.
     if (anomalies) {
       anomalies.forEach((anomaly) => {
         const ax = centerX + (anomaly.x - player.x) * scale;
         const ay = centerY + (anomaly.y - player.y) * scale;
-        const color = anomaly.isBackend ? WARN : '#565a72';
 
-        ctx.fillStyle = color;
-        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = PALETTE.halpha;
+        ctx.globalAlpha = anomaly.isBackend ? 0.25 : 0.12;
         ctx.beginPath();
-        ctx.arc(ax, ay, 8, 0, Math.PI * 2);
+        ctx.arc(ax, ay, 9, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
 
-        ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(ax, ay, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(ax, ay, 5, 0, Math.PI * 2);
-        ctx.stroke();
+        if (anomaly.isBackend) {
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = PALETTE.halpha;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
       });
     }
 
-    // Civilization beacons - diamonds, colored by Kardashev type
+    // Peoples - diamonds in life's colour, sized by Kardashev type.
     if (civs) {
       civs.forEach((civ) => {
         const cx = centerX + (civ.x - player.x) * scale;
         const cy = centerY + (civ.y - player.y) * scale;
-        const color = CIV_COLORS[civ.type] || CIV_COLORS.Type0;
+        const s = CIV_SIZE[civ.type] || CIV_SIZE.Type0;
 
-        ctx.fillStyle = color;
+        ctx.fillStyle = PALETTE.oiii;
         ctx.beginPath();
-        ctx.moveTo(cx, cy - 6);
-        ctx.lineTo(cx + 5, cy);
-        ctx.lineTo(cx, cy + 6);
-        ctx.lineTo(cx - 5, cy);
+        ctx.moveTo(cx, cy - s * 1.2);
+        ctx.lineTo(cx + s, cy);
+        ctx.lineTo(cx, cy + s * 1.2);
+        ctx.lineTo(cx - s, cy);
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = PALETTE.oiii;
+        ctx.globalAlpha = 0.3;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+        ctx.arc(cx, cy, s + 6, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
       });
     }
 
-    // Live cosmic events: labeled pulsing markers
+    // Live cosmic events: a four-point star, labelled. The size breathes
+    // with the redraw - it marks something that won't wait.
     if (events) {
-      const EVENT_STYLE = {
-        supernova: { color: '#e0824a', label: 'DYING STAR' },
-        comet: { color: '#4ec9e0', label: 'COMET' },
-        derelict: { color: '#9497ad', label: 'DERELICT' },
-        lifeComet: { color: '#7fffd4', label: 'LIFE COMET' },
-      };
       const pulse = 1 + Math.sin(Date.now() / 180) * 0.3;
+      ctx.font = LABEL;
+      ctx.textAlign = 'center';
       events.forEach((ev) => {
         const style = EVENT_STYLE[ev.kind] || EVENT_STYLE.derelict;
         const ex = centerX + (ev.x - player.x) * scale;
@@ -181,10 +194,7 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
         ctx.closePath();
         ctx.fill();
 
-        ctx.font = '9px "IBM Plex Mono", monospace';
-        ctx.fillStyle = style.color;
-        ctx.textAlign = 'center';
-        ctx.fillText(style.label, ex, ey - 12);
+        ctx.fillText(style.label, ex, ey - 13);
       });
     }
 
@@ -199,9 +209,9 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
       const outer = Math.min(BANDS[i]?.max ?? viewEdge, viewEdge * 1.5);
       const sx = centerX + (s.x - player.x) * scale;
       const sy = centerY + (s.y - player.y) * scale;
-      const color = s.trend === 'warmer' ? '#f5cf7a' : s.trend === 'colder' ? '#5b8dd9' : '#4ec9e0';
+      const color = TREND_COLOR[s.trend] || PALETTE.star2;
       ctx.fillStyle = color;
-      ctx.globalAlpha = 0.14;
+      ctx.globalAlpha = 0.12;
       ctx.beginPath();
       ctx.arc(sx, sy, outer * scale, s.angle - s.cone, s.angle + s.cone);
       ctx.arc(sx, sy, inner * scale, s.angle + s.cone, s.angle - s.cone, true);
@@ -220,13 +230,12 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
     // Wonder itself. Leads usually sit past the map's edge, so those get a
     // marker on the rim pointing the way, with the distance to the circle.
     if (hunt?.leads?.length) {
-      ctx.font = '9px "IBM Plex Mono", monospace';
       ctx.textAlign = 'center';
-      const pad = 34;
+      const pad = 40;
       hunt.leads.forEach((l) => {
         // Legacy echoes (EchoSystem) ride the same layer in their own colour.
-        const color = l.color ?? ACCENT;
-        const label = l.label ?? 'LEAD';
+        const color = l.color ?? PALETTE.curator;
+        const label = sentence(l.label) ?? 'Lead';
         const lx = centerX + (l.x - player.x) * scale;
         const ly = centerY + (l.y - player.y) * scale;
         const r = l.r * scale;
@@ -245,10 +254,10 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
           ctx.setLineDash([]);
           ctx.globalAlpha = 1;
           ctx.fillStyle = color;
-          ctx.font = '600 16px "IBM Plex Mono", monospace';
-          ctx.fillText('?', lx, ly + 5);
-          ctx.font = '9px "IBM Plex Mono", monospace';
-          ctx.fillText(label, lx, ly - 12);
+          ctx.font = `italic 300 20px ${FONTS.serif}`;
+          ctx.fillText('?', lx, ly + 6);
+          ctx.font = LABEL;
+          ctx.fillText(label, lx, ly - 13);
           return;
         }
         // Off-map: clamp the bearing onto the canvas rim.
@@ -272,27 +281,41 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
         ctx.restore();
         const sectors = Math.max(0, Math.round((Math.hypot(l.x - player.x, l.y - player.y) - l.r) / CHUNK_SIZE));
         ctx.fillStyle = color;
+        ctx.font = LABEL;
         // Distance is time now (travel is the clock): say what the trip costs.
-        ctx.fillText(`${label} · ${sectors} · ${stepsFor(sectors * CHUNK_SIZE)} steps`, ex - Math.cos(a) * 22, ey - Math.sin(a) * 22 + 3);
+        // On a side edge the label sits inboard of the arrow, aligned away from
+        // it; on the top or bottom edge it sits just inside, centred and kept
+        // within the canvas. Either way it never covers the arrow it explains.
+        const text = `${label}, ${sectors} sectors, ${stepsFor(sectors * CHUNK_SIZE)} steps`;
+        const cos = Math.cos(a);
+        const sin = Math.sin(a);
+        if (Math.abs(cos) >= Math.abs(sin)) {
+          ctx.textAlign = cos > 0 ? 'right' : 'left';
+          ctx.fillText(text, ex - Math.sign(cos) * 20, Math.min(height - 12, Math.max(20, ey + 4)));
+        } else {
+          const half = ctx.measureText(text).width / 2;
+          ctx.fillText(text, Math.min(width - half - 12, Math.max(half + 12, ex)), ey - Math.sign(sin) * 22 + 4);
+        }
+        ctx.textAlign = 'center';
       });
     }
 
-    // Wonders you've found: gold, labeled, permanent. The trophy wall.
+    // Wonders you've found: sodium, labelled, permanent. The trophy wall.
     if (hunt?.wonders?.length) {
-      ctx.font = '9px "IBM Plex Mono", monospace';
+      ctx.font = LABEL_STRONG;
       ctx.textAlign = 'center';
       hunt.wonders.forEach((w) => {
         const wx = centerX + (w.x - player.x) * scale;
         const wy = centerY + (w.y - player.y) * scale;
         if (wx < -40 || wy < -40 || wx > width + 40 || wy > height + 40) return;
-        ctx.strokeStyle = ACCENT;
+        ctx.strokeStyle = PALETTE.sodium;
         ctx.globalAlpha = 0.35;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(wx, wy, 11, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = ACCENT;
+        ctx.fillStyle = PALETTE.sodium;
         ctx.beginPath();
         for (let k = 0; k < 10; k++) {
           const r = k % 2 === 0 ? 7 : 3;
@@ -301,15 +324,16 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
         }
         ctx.closePath();
         ctx.fill();
-        ctx.fillText((wonderKind(w.kind)?.label ?? 'WONDER').toUpperCase(), wx, wy - 15);
+        ctx.fillText(wonderKind(w.kind)?.label ?? 'Wonder', wx, wy - 16);
       });
     }
 
+    // You: the ship in starlight, ringed.
     if (player) {
       ctx.save();
       ctx.translate(centerX, centerY);
       ctx.rotate(player.rotation || 0);
-      ctx.fillStyle = GOOD;
+      ctx.fillStyle = PALETTE.star;
       ctx.beginPath();
       ctx.moveTo(0, -10);
       ctx.lineTo(-7, 7);
@@ -319,7 +343,7 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
       ctx.fill();
       ctx.restore();
 
-      ctx.strokeStyle = LINE_BRIGHT;
+      ctx.strokeStyle = HAIR_BRIGHT;
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -331,87 +355,55 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
 
   if (!isOpen) return null;
 
+  const hunt = fullMapData?.hunt;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void/85 backdrop-blur-sm">
-      <div className="relative w-[90vw] h-[85vh] max-w-6xl bg-void border border-line overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 bg-gradient-to-b from-void to-transparent p-4 z-10 pointer-events-none">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-sans text-ink font-medium text-lg tracking-wide">Full Map</h2>
-              <p className="text-ink-faint text-[10px] font-mono tracking-wider uppercase">Galactic Navigation</p>
-              {fullMapData?.hunt && (
-                <p className="mt-1 text-[10px] font-mono tracking-wider uppercase tabular-nums">
-                  <span className="text-ink-dim">Charted {fullMapData.hunt.chartedCount.toLocaleString()} sectors</span>
-                  <span className="text-ink-faint"> · </span>
-                  <span className="text-accent">Wonders {fullMapData.hunt.wonderKinds}/{fullMapData.hunt.wonderTotal}</span>
-                </p>
-              )}
-            </div>
-            <button
-              onClick={onClose}
-              className="pointer-events-auto font-mono text-[11px] tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-3 py-1.5 transition-colors"
-            >
-              CLOSE [M]
-            </button>
-          </div>
+    <div className="fixed inset-0 z-40 bg-space text-star">
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+
+      {/* Header: unboxed, over a soft shade like the HUD. */}
+      <div className="hud-text absolute top-0 inset-x-0 flex items-start justify-between px-10 pt-8 pointer-events-none">
+        <div className="hud-shade" style={{ left: -80, top: -80, width: 620, height: 300 }} />
+        <div className="relative">
+          <h2 className="font-serif font-light text-[40px] leading-none">The map</h2>
+          {hunt && (
+            <p className="mt-2 text-[15px] tabular-nums">
+              <span className="text-star-2">{hunt.chartedCount.toLocaleString()} sectors charted</span>
+              <span className="text-sodium ml-4">{hunt.wonderKinds} of {hunt.wonderTotal} Wonders</span>
+            </p>
+          )}
         </div>
-
-        <canvas ref={canvasRef} width={1200} height={800} className="w-full h-full" />
-
-        <div className="absolute bottom-4 left-4 bg-void-raised/80 backdrop-blur-sm border border-line p-3 font-mono">
-          <div className="text-accent text-[9px] tracking-wider uppercase mb-2">Legend</div>
-          <div className="space-y-1.5 text-[10px] text-ink-dim">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-warn" />
-              Critical anomaly
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-ink-faint" />
-              Minor anomaly
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full border border-good" />
-              Resolved
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rotate-45 bg-accent" />
-              Civilization
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-accent text-[10px] leading-none">★</span>
-              Wonder found
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full border border-dashed border-accent" />
-              Lead — a Wonder is inside
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 border border-dashed border-[#4ec9e0]" />
-              Last Deep Sweep [E]
-            </div>
-            <div className="flex items-center gap-2 pt-1 border-t border-line">
-              <span className="w-2 h-2 bg-[#16203a]" />
-              Charted
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 border border-line-bright" />
-              Loaded chunk
-            </div>
-            <div className="pt-1 border-t border-line text-ink-faint">
-              {SECTORS_PER_STEP} sectors = 1 step = {Math.round(yearsPerStep(difficulty) / 1e6)} Myr
-            </div>
-          </div>
-        </div>
-
-        {fullMapData?.player && (
-          <div className="absolute bottom-4 right-4 bg-void-raised/80 backdrop-blur-sm border border-line p-3 font-mono">
-            <div className="text-accent text-[9px] tracking-wider uppercase mb-2">Position</div>
-            <div className="text-[12px] tabular-nums text-ink">
-              {Math.floor(fullMapData.player.x)}, {Math.floor(fullMapData.player.y)}
-            </div>
-          </div>
-        )}
+        <button type="button" onClick={onClose} className="relative pointer-events-auto text-[14px] text-star-2 hover:text-star">
+          Close<Key>M</Key>
+        </button>
       </div>
+
+      {/* Legend: the mark, then what it means. */}
+      <div className="hud-text absolute bottom-7 left-10 text-[14px] text-star-2">
+        <div className="hud-shade" style={{ left: -100, bottom: -80, width: 480, height: 460 }} />
+        <div className="relative grid grid-cols-[16px_auto] gap-x-2.5 gap-y-1.5 items-center">
+          <span className="w-2.5 h-2.5 rounded-full bg-halpha justify-self-center" /><span>Critical tear</span>
+          <span className="w-2.5 h-2.5 rounded-full border-[1.5px] border-halpha justify-self-center" /><span>Minor tear</span>
+          <span className="w-2.5 h-2.5 rounded-full border-[1.5px] border-star-3 justify-self-center" /><span>Sealed</span>
+          <span className="w-2 h-2 rotate-45 bg-oiii justify-self-center" /><span>A people</span>
+          <span className="text-sodium text-[13px] leading-none justify-self-center">★</span><span>Wonder found</span>
+          <span className="w-2.5 h-2.5 rounded-full border border-dashed border-curator justify-self-center" /><span>Lead: a Wonder is inside</span>
+          <span className="w-2.5 h-2.5 border border-dashed border-star-2 justify-self-center" /><span>Last deep sweep <Key>E</Key></span>
+          <span className="w-2.5 h-2.5 bg-hbeta/20 justify-self-center" /><span>Charted</span>
+        </div>
+        <div className="relative mt-2.5 text-star-3">
+          {SECTORS_PER_STEP} sectors make 1 step, {Math.round(yearsPerStep(difficulty) / 1e6)} million years
+        </div>
+      </div>
+
+      {fullMapData?.player && (
+        <div className="hud-text absolute bottom-7 right-10 text-right">
+          <div className="text-[14px] text-star-2">You are at</div>
+          <div className="text-[18px] tabular-nums text-star">
+            {Math.floor(fullMapData.player.x)}, {Math.floor(fullMapData.player.y)}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

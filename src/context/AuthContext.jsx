@@ -118,16 +118,16 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider value={{ user, login, logout, offline: IS_OFFLINE }}>
       {ready ? children : (
-        <div className="flex flex-col items-center justify-center gap-4 min-h-screen bg-void">
-          <p className={`font-mono text-[11px] uppercase tracking-[0.3em] ${offlineError ? "text-ink-dim" : "text-ink-faint animate-pulse"}`}>
+        <div className="flex flex-col items-center justify-center gap-4 min-h-screen bg-space">
+          <p className={`font-serif italic text-[18px] ${offlineError ? "text-star" : "text-star-2 animate-pulse"}`}>
             {offlineError ? "Could not open your saves" : "Opening your saves…"}
           </p>
           {offlineError && (
             <>
-              <p className="font-mono text-xs text-ink-faint max-w-md text-center">{offlineError}</p>
+              <p className="font-cond text-[15px] text-star-2 max-w-md text-center">{offlineError}</p>
               <button
                 onClick={startOffline}
-                className="px-4 py-2 font-mono text-xs border border-line text-ink hover:border-accent"
+                className="px-4 py-2 rounded font-cond text-[16px] font-medium border border-star/20 text-star hover:border-hbeta focus-visible:outline focus-visible:outline-1 focus-visible:outline-hbeta"
               >
                 Try again
               </button>

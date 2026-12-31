@@ -13,25 +13,25 @@
 // that get culled as a simulation runs, which is exactly why chronicles exist.
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Button, Eyebrow } from '../../ui/primitives';
+import { Button } from '../../ui/primitives';
 import { sceneFor } from '../content/universeEnds';
+import { echoHex } from '../world/echoes';
 import { downloadDeathCard } from './deathCard';
+import { countWords } from './hudCopy';
 import { getSeedLeaderboard } from '../../../api/universeApi';
 
-const Row = ({ label, value, tone = 'text-ink' }) => (
-  <div className="flex justify-between gap-6">
-    <span className="text-ink-faint shrink-0">{label}</span>
-    <span className={`${tone} tabular-nums text-right`}>{value}</span>
+const Row = ({ label, value, tone = 'text-star' }) => (
+  <div className="flex justify-between items-baseline gap-6 py-[3px] text-[16px]">
+    <span className="text-star-2 shrink-0">{label}</span>
+    <span className={`${tone} font-medium tabular-nums text-right`}>{value}</span>
   </div>
 );
 
 const Group = ({ title, children }) => (
-  <div className="space-y-2 py-3 first:pt-0 last:pb-0 border-b border-line/40 last:border-0">
-    <div className="font-mono text-[9px] uppercase tracking-[0.28em] text-ink-faint/70">
-      {title}
-    </div>
+  <section className="mt-6 first:mt-0">
+    <h3 className="font-serif text-[22px] leading-tight text-star mb-1.5">{title}</h3>
     {children}
-  </div>
+  </section>
 );
 
 /** Read the frozen chronicle, or reconstruct what we can from the document. */
@@ -73,13 +73,8 @@ function summarise(universe) {
   };
 }
 
-const big = (n) => {
-  if (!n) return '0';
-  if (n >= 1e12) return `${(n / 1e12).toFixed(2)} trillion`;
-  if (n >= 1e9) return `${(n / 1e9).toFixed(2)} billion`;
-  if (n >= 1e6) return `${(n / 1e6).toFixed(2)} million`;
-  return Math.round(n).toLocaleString();
-};
+// Counts as words; past a trillion too (star counts reach 1e20+).
+const big = countWords;
 
 /** "3rd" - the word the player actually reads. */
 const ordinal = (n) => {
@@ -108,50 +103,56 @@ export const UniverseEndPanel = ({ universe, onReturn }) => {
   const myPlace = board.find((r) => r.isYou)?.place ?? null;
 
   return (
-    <div className="w-full h-full bg-void flex items-center justify-center overflow-y-auto py-10">
+    <div className="w-full h-full bg-space text-star overflow-y-auto">
       <motion.div
-        className="text-center max-w-md px-4"
+        className="min-h-full max-w-[1180px] mx-auto px-10 py-14 grid gap-x-20 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] items-start"
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.9, ease: 'easeOut' }}
       >
-        <Eyebrow className="justify-center flex mb-3 text-critical">Universe Ended</Eyebrow>
+        {/* Left: the epitaph itself, and the way out. */}
+        <div>
+          <div className="text-[15px] text-halpha mb-3">This universe has ended</div>
 
-        {/* The cinematic's title, so the card names the same death the player
-            just watched rather than echoing a kebab-case enum at them. */}
-        <h2 className="font-sans text-2xl text-ink font-light tracking-wide mb-2">
-          {scene.title}
-        </h2>
-        <p className="text-ink-dim mb-3 font-mono text-xs leading-relaxed">
-          {universe?.endReason || universe?.endCondition?.replace(/-/g, ' ') || 'Unknown end condition'}
-        </p>
-        {/* Legacy echoes: an ended universe becomes an elegy - a findable site
-            - in the player's next one (backend utils/echoes.js). */}
-        <p className="mb-8 font-mono text-[10px] italic leading-relaxed" style={{ color: '#ff9db8' }}>
-          Its last light will reach your next universe. Go and find it.
-        </p>
+          {/* The cinematic's title, so the card names the same death the player
+              just watched rather than echoing a kebab-case enum at them. */}
+          <h2 className="font-serif font-light text-[64px] leading-[1.02] text-star mb-4">{scene.title}</h2>
+          <p className="font-serif text-[19px] leading-relaxed text-star-2 max-w-[520px] mb-3">
+            {universe?.endReason || universe?.endCondition?.replace(/-/g, ' ') || 'It ended without a recorded cause.'}
+          </p>
+          {/* Legacy echoes: an ended universe becomes an elegy - a findable site
+              - in the player's next one (backend utils/echoes.js). */}
+          <p className="font-serif italic text-[17px] leading-relaxed max-w-[520px]" style={{ color: echoHex('elegy') }}>
+            Its last light will reach your next universe. Go and find it.
+          </p>
 
-        {/* What ascended comes FIRST and by name. It's the only thing that was
-            ever meant to outlast the universe it happened in - burying it under
-            galaxy counts was telling the player it mattered least. */}
-        {c.ascended?.length > 0 && (
-          <div className="mb-6 border border-accent/40 bg-accent/5 p-5 text-left">
-            <div className="font-mono text-[9px] uppercase tracking-[0.28em] text-accent/80 mb-2.5">
-              {c.ascended.length === 1 ? 'A people outlived it' : 'Peoples outlived it'}
-            </div>
-            {c.ascended.map((a) => (
-              <div key={a.civId} className="font-sans text-[15px] text-ink leading-snug">
-                {a.designation || a.civId}
+          {/* What ascended comes FIRST and by name. It's the only thing that was
+              ever meant to outlast the universe it happened in - burying it under
+              galaxy counts was telling the player it mattered least. */}
+          {c.ascended?.length > 0 && (
+            <div className="mt-8 border-l-2 border-oiii pl-5 max-w-[520px]">
+              <div className="text-[15px] text-oiii mb-1">
+                {c.ascended.length === 1 ? 'A people outlived it' : 'Peoples outlived it'}
               </div>
-            ))}
-            <p className="font-mono text-[10px] text-ink-faint mt-2.5 leading-relaxed">
-              They reached the stars while you were keeping this place. That
-              does not unhappen.
-            </p>
-          </div>
-        )}
+              {c.ascended.map((a) => (
+                <div key={a.civId} className="font-serif text-[26px] leading-snug text-star">
+                  {a.designation || a.civId}
+                </div>
+              ))}
+              <p className="font-serif text-[16px] text-star-2 mt-1.5 leading-relaxed">
+                They reached the stars while you were keeping this place. That does not unhappen.
+              </p>
+            </div>
+          )}
 
-        <div className="mb-8 font-mono text-sm text-left border border-line bg-void-raised px-5 py-2">
+          <div className="mt-10 flex flex-wrap gap-3">
+            <Button onClick={onReturn}>Return to the dashboard</Button>
+            <Button variant="secondary" onClick={() => downloadDeathCard(universe)}>Save the death card</Button>
+          </div>
+        </div>
+
+        {/* Right: the readings, the board, and the code to hand over. */}
+        <div>
           <Group title="The cosmos">
             <Row label="Final age" value={`${c.finalAgeGyr} Gyr`} />
             <Row label="Galaxies" value={big(c.galaxies)} />
@@ -163,125 +164,95 @@ export const UniverseEndPanel = ({ universe, onReturn }) => {
             <Row
               label="Lost on your watch"
               value={c.civilizationsLost ?? 0}
-              tone={c.civilizationsLost ? 'text-critical' : 'text-ink'}
+              tone={c.civilizationsLost ? 'text-halpha' : 'text-star'}
             />
             <Row
               label="Saved by your hand"
               value={c.civilizationsRescued ?? 0}
-              tone={c.civilizationsRescued ? 'text-good' : 'text-ink'}
+              tone={c.civilizationsRescued ? 'text-oiii' : 'text-star'}
             />
           </Group>
 
           <Group title="Your work">
-            <Row label="Anomalies contained" value={c.anomaliesResolved ?? 0} tone="text-accent" />
-            <Row label="Interventions" value={c.interventions ?? 0} tone="text-good" />
+            <Row label="Anomalies contained" value={c.anomaliesResolved ?? 0} />
+            <Row label="Interventions" value={c.interventions ?? 0} />
             <Row label="Discoveries" value={c.discoveries ?? 0} />
-            <Row label="Research earned" value={(c.researchEarned ?? 0).toLocaleString()} />
+            <Row label="Research earned" value={(c.researchEarned ?? 0).toLocaleString()} tone="text-sodium" />
           </Group>
-        </div>
 
-        {/* Same cosmos, different wardens. Only rendered when someone else has
-            actually played this seed - a board of one is just your own row,
-            and showing it would make the feature feel empty rather than new. */}
-        {board.length > 1 && (
-          <div className="mb-6 border border-line bg-void-raised text-left">
-            <div className="px-4 py-2.5 border-b border-line">
-              <div className="font-mono text-[9px] uppercase tracking-[0.28em] text-ink-faint">
-                Wardens of {c.shareCode}
-              </div>
+          {/* Same cosmos, different wardens. Only rendered when someone else has
+              actually played this seed - a board of one is just your own row,
+              and showing it would make the feature feel empty rather than new. */}
+          {board.length > 1 && (
+            <Group title={`Wardens of ${c.shareCode}`}>
               {myPlace && (
-                <div className="font-mono text-[11px] text-accent mt-0.5">
-                  You placed {ordinal(myPlace)} of {board.length}
-                </div>
+                <div className="text-[15px] text-sodium mb-1">You placed {ordinal(myPlace)} of {board.length}</div>
               )}
-            </div>
-            {board.slice(0, 5).map((r) => (
-              <div
-                key={r.universeId}
-                className={`flex items-center gap-3 px-4 py-2 border-b border-line/40 last:border-0 font-mono text-[11px] ${
-                  r.isYou ? 'bg-accent/10' : ''
-                }`}
-              >
-                <span className="w-6 text-ink-faint tabular-nums">{r.place}</span>
-                <span className={`flex-1 truncate ${r.isYou ? 'text-accent' : 'text-ink'}`}>
-                  {r.username}
-                </span>
-                <span className="text-ink-dim tabular-nums shrink-0">
-                  {r.ascensions > 0 && <span className="text-good">{r.ascensions}↑ </span>}
-                  {r.rescued > 0 && <span className="text-good">{r.rescued} saved · </span>}
-                  {r.finalAgeGyr} Gyr
-                </span>
+              {board.slice(0, 5).map((r) => (
+                <div
+                  key={r.universeId}
+                  className={`flex items-baseline gap-3 py-1.5 border-t border-star/[0.07] first-of-type:border-t-0 text-[15px] ${
+                    r.isYou ? 'border-l-2 border-l-sodium pl-2' : ''
+                  }`}
+                >
+                  <span className="w-6 text-star-3 tabular-nums">{r.place}</span>
+                  <span className={`flex-1 truncate ${r.isYou ? 'text-sodium' : 'text-star'}`}>{r.username}</span>
+                  <span className="text-star-2 tabular-nums shrink-0">
+                    {r.ascensions > 0 && <span className="text-oiii mr-3">{r.ascensions} ascended</span>}
+                    {r.rescued > 0 && <span className="text-oiii mr-3">{r.rescued} saved</span>}
+                    {r.finalAgeGyr} Gyr
+                  </span>
+                </div>
+              ))}
+              <p className="font-serif text-[14px] text-star-3 mt-2 leading-relaxed">
+                Ranked by peoples raised to Type III, then worlds saved, then how long you held it together.
+              </p>
+            </Group>
+          )}
+
+          {/* The invitation. A universe nobody can replay is a story that ends
+              with you; a code turns it into something you can hand over. */}
+          {/* A code that cannot rebuild its universe must not LOOK like one that
+              can. Presenting both the same way - big accent number, copy button,
+              only the small print differing - is why a legacy code reads as
+              broken: you hand it over, it builds a different cosmos, and nothing
+              warned you loudly enough. Legacy codes get no copy button at all. */}
+          {c.shareCode && c.shareCodeReproducible !== false && (
+            <Group title="Hand it on">
+              <div className="flex items-center gap-4">
+                <span className="font-cond font-medium text-[30px] text-sodium tabular-nums">{c.shareCode}</span>
+                <Button
+                  variant="secondary"
+                  className="!px-3 !py-1.5"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(c.shareCode);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  }}
+                >
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
               </div>
-            ))}
-            <div className="px-4 py-2 font-mono text-[9px] text-ink-faint leading-relaxed">
-              Ranked by species raised to Type III, then worlds saved, then how
-              long you held it together.
-            </div>
-          </div>
-        )}
+              {/* Says what a code actually reproduces. It rebuilds the COSMOS -
+                  the same galaxies in the same places - not this universe at the
+                  age you left it. Someone expecting their friend's 24-Gyr ruin
+                  and getting a young one thinks the code failed. */}
+              <p className="font-serif text-[15px] text-star-2 mt-1.5 leading-relaxed">
+                Anyone who starts a universe with this code gets the same cosmos: the same galaxies, in the same
+                places, young again as you first found it.
+              </p>
+            </Group>
+          )}
 
-        {/* The invitation. A universe nobody can replay is a story that ends
-            with you; a code turns it into something you can hand over. */}
-        {/* A code that cannot rebuild its universe must not LOOK like one that
-            can. Presenting both the same way - big accent number, copy button,
-            only the small print differing - is why a legacy code reads as
-            broken: you hand it over, it builds a different cosmos, and nothing
-            warned you loudly enough. Legacy codes get no copy button at all. */}
-        {c.shareCode && c.shareCodeReproducible !== false && (
-          <div className="mb-6 border border-accent/40 bg-accent/5 p-4">
-            <div className="font-mono text-[9px] uppercase tracking-[0.28em] text-accent/80 mb-1.5">
-              This universe
-            </div>
-            <div className="flex items-center justify-center gap-3">
-              <span className="font-mono text-2xl text-accent tracking-[0.15em]">
-                {c.shareCode}
-              </span>
-              <button
-                onClick={() => {
-                  navigator.clipboard?.writeText(c.shareCode);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1800);
-                }}
-                className="font-mono text-[10px] uppercase tracking-wider text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-2.5 py-1 transition-colors"
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            {/* Says what a code actually reproduces. It rebuilds the COSMOS -
-                the same galaxies in the same places - not this universe at the
-                age you left it. Someone expecting their friend's 24-Gyr ruin
-                and getting a young one thinks the code failed. */}
-            <p className="font-mono text-[10px] text-ink-faint mt-2 leading-relaxed">
-              Anyone who starts a universe with this code gets the same cosmos —
-              the same galaxies, in the same places, young again as you first
-              found it.
-            </p>
-          </div>
-        )}
-
-        {c.shareCode && c.shareCodeReproducible === false && (
-          <div className="mb-6 border border-line bg-void-raised p-4">
-            <div className="font-mono text-[9px] uppercase tracking-[0.28em] text-ink-faint mb-1.5">
-              This universe
-            </div>
-            <div className="font-mono text-lg text-ink-dim tracking-[0.15em]">
-              {c.shareCode}
-            </div>
-            <p className="font-mono text-[10px] text-ink-faint mt-2 leading-relaxed">
-              A name, not a key. This universe was made before share codes, so
-              nothing can rebuild it — it was only ever yours.
-            </p>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2.5">
-          <Button onClick={onReturn}>Return to Dashboard</Button>
-          <button
-            onClick={() => downloadDeathCard(universe)}
-            className="font-mono text-[11px] tracking-wider uppercase text-ink-dim hover:text-ink border border-line-bright hover:border-accent px-4 py-2 transition-colors"
-          >
-            Save death card
-          </button>
+          {c.shareCode && c.shareCodeReproducible === false && (
+            <Group title="Its name">
+              <div className="font-cond text-[24px] text-star-2 tabular-nums">{c.shareCode}</div>
+              <p className="font-serif text-[15px] text-star-3 mt-1.5 leading-relaxed">
+                A name, not a key. This universe was made before share codes, so nothing can rebuild it. It was
+                only ever yours.
+              </p>
+            </Group>
+          )}
         </div>
       </motion.div>
     </div>

@@ -12,6 +12,7 @@ import { musicCue } from "../../music.js";
 import { narrate, pick, CURATOR } from "../../narrator.js";
 
 
+import { FONTS, HEX, PALETTE } from '../../ui/theme.js';
 export const shipLossMethods = {
   /**
    * Hull reached zero (HazardSystem). Staged detonation - white-hot core
@@ -122,7 +123,7 @@ export const shipLossMethods = {
     // burst reads as expanding rather than one flat pulse
     [{ color: 0xffffff, scale: 5, dur: 380, delay: 0, width: 3 },
      { color: 0xf5cf7a, scale: 8, dur: 560, delay: 90, width: 2.5 },
-     { color: 0xe0524a, scale: 12, dur: 820, delay: 200, width: 2 }].forEach((cfg) => {
+     { color: HEX.halpha, scale: 12, dur: 820, delay: 200, width: 2 }].forEach((cfg) => {
       const ring = this.add.graphics({ x, y }).setDepth(1998);
       ring.lineStyle(cfg.width, cfg.color, 0.9);
       ring.strokeCircle(0, 0, 20);
@@ -135,7 +136,7 @@ export const shipLossMethods = {
 
     // Shattered hull-plate debris - irregular polygons, not rectangles,
     // tumbling outward with rotational overshoot for weight
-    const shardColors = [0xf5cf7a, 0xe0824a, 0x9497ad, 0xffffff, 0x8b7bd8];
+    const shardColors = [0xf5cf7a, HEX.sodium, HEX.star2, 0xffffff, 0x8b7bd8];
     for (let i = 0; i < 20; i++) {
       const angle = (i / 20) * Math.PI * 2 + Math.random() * 0.4;
       const dist = 100 + Math.random() * 220;
@@ -167,7 +168,7 @@ export const shipLossMethods = {
       quantity: 34,
       angle: { min: 0, max: 360 },
       blendMode: "ADD",
-      tint: [0xffe2b0, 0xe0824a, 0xffffff],
+      tint: [0xffe2b0, HEX.sodium, 0xffffff],
     });
     this.time.delayedCall(850, () => sparks.destroy());
 
@@ -182,7 +183,7 @@ export const shipLossMethods = {
         angle: { min: 0, max: 360 },
         gravityY: 40,
         blendMode: "ADD",
-        tint: [0xe0824a, 0xffe2b0],
+        tint: [HEX.sodium, 0xffe2b0],
       });
       this.time.delayedCall(1700, () => embers.destroy());
     });
@@ -200,8 +201,8 @@ export const shipLossMethods = {
     // fades, so the moment reads as "something was destroyed here" rather
     // than an instant clean reset
     const wreckDrift = { x: 0, y: 0 };
-    const wreck = this.add.circle(x, y, 4, 0xe0824a, 0.9).setDepth(1997).setBlendMode(Phaser.BlendModes.ADD);
-    const wreckLight = this.lights.addLight(x, y, 90, 0xe0824a, 1.2);
+    const wreck = this.add.circle(x, y, 4, HEX.sodium, 0.9).setDepth(1997).setBlendMode(Phaser.BlendModes.ADD);
+    const wreckLight = this.lights.addLight(x, y, 90, HEX.sodium, 1.2);
     this.tweens.add({
       targets: wreckDrift,
       x: (Math.random() - 0.5) * 140,
@@ -221,9 +222,9 @@ export const shipLossMethods = {
     // Notice, then recovery
     const notice = this.add.text(x, y - 70,
       'VESSEL DESTROYED\nEMERGENCY RECOVERY INITIATED', {
-        fontFamily: '"IBM Plex Mono", monospace',
+        fontFamily: FONTS.cond,
         fontSize: '14px',
-        color: '#e0524a',
+        color: PALETTE.halpha,
         align: 'center',
       }).setOrigin(0.5).setAlpha(0).setDepth(2000);
     this.tweens.add({ targets: notice, alpha: 1, y: y - 84, duration: 350, delay: 300 });
@@ -250,14 +251,14 @@ export const shipLossMethods = {
 
       // Recovery ring imploding onto the ship + arrival flash + blink
       const arrival = this.add.graphics({ x: 0, y: 0 }).setDepth(1998);
-      arrival.lineStyle(2, 0x4fd1a5, 0.9);
+      arrival.lineStyle(2, HEX.oiii, 0.9);
       arrival.strokeCircle(0, 0, 90);
       this.tweens.add({
         targets: arrival, scaleX: 0.1, scaleY: 0.1, alpha: 0,
         duration: 450, ease: 'Cubic.easeIn',
         onComplete: () => arrival.destroy(),
       });
-      const arrivalFlash = this.add.circle(0, 0, 4, 0x4fd1a5, 1).setDepth(1999).setBlendMode(Phaser.BlendModes.ADD);
+      const arrivalFlash = this.add.circle(0, 0, 4, HEX.oiii, 1).setDepth(1999).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({
         targets: arrivalFlash, scale: 12, alpha: 0, duration: 350, ease: 'Cubic.easeOut',
         onComplete: () => arrivalFlash.destroy(),

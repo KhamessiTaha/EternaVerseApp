@@ -1,10 +1,11 @@
 // src/components/game/ui/ResearchCounter.jsx
 //
 // Research Points - the game's main currency - as a permanent headline
-// readout in the top-left corner. RP is earned by cataloging the cosmos,
-// tribute and knowledge trades, and event rewards; it's spent on ship
+// readout at the top of the HUD's left column. RP is earned by cataloging the
+// cosmos, tribute and knowledge trades, and event rewards; it's spent on ship
 // upgrades and petition interventions. A currency that drives two sinks
-// belongs on the main screen, not buried in a panel.
+// belongs on the main screen, not buried in a panel. Sodium yellow is its
+// colour everywhere.
 //
 // Gains float a brief "+N" so the player can always see WHAT paid - the
 // feedback that teaches the economy without a tutorial.
@@ -32,19 +33,16 @@ export const ResearchCounter = ({ universe }) => {
   if (!universe) return null;
 
   return (
-    <div className="relative w-64 font-mono pointer-events-auto">
-      <div className="flex items-center justify-between border border-accent/30 bg-void/70 backdrop-blur-sm px-3 py-1.5">
-        <span className="text-[9px] tracking-[0.28em] uppercase text-accent">◈ Research</span>
-        <span className="text-[15px] tabular-nums text-ink leading-none">
-          {points.toLocaleString()}
-          <span className="text-[10px] text-ink-faint ml-1">RP</span>
-        </span>
+    <div className="relative w-fit pointer-events-auto">
+      <div className="flex items-baseline gap-1.5 text-[15px] text-star-2">
+        <span className="text-[21px] font-semibold tabular-nums text-sodium leading-none">{points.toLocaleString()}</span>
+        research
       </div>
 
       {gain && (
         <span
           key={gain.id}
-          className="absolute -top-1 right-2 text-[12px] tabular-nums text-good pointer-events-none"
+          className="absolute -top-3 -right-10 text-[14px] font-medium tabular-nums text-oiii pointer-events-none"
           style={{ animation: 'rp-gain 1.4s ease-out forwards' }}
         >
           +{gain.amount.toLocaleString()}

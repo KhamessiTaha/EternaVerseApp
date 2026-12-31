@@ -1,10 +1,13 @@
 // src/components/game/ui/EchoReveal.jsx
 //
-// The payoff of finding a legacy echo (world/echoes.js): a card in the middle
-// of the screen, like a Wonder's, but about the player's OWN past - who they
-// raised, what they built, which universe they lost. A remnant carries the
-// note they wrote on it, word for word: the most personal line in the game.
+// The payoff of finding a legacy echo (world/echoes.js): the middle of the
+// screen, like a Wonder's, but about the player's OWN past - who they raised,
+// what they built, which universe they lost. A remnant carries the note they
+// wrote on it, word for word: the most personal line in the game.
 // Click-through and short, so it never costs control of the ship.
+//
+// Spectral lines: no card. The title is set in Spectral over a soft shade,
+// lit in the echo's own colour; the note is the one italic quote.
 import { useEffect, useState } from 'react';
 import {
   echoKind, echoHex, echoTitle, echoSubtitle, echoLore, materialsText, ECHO_REVEAL_MS as REVEAL_MS,
@@ -29,45 +32,35 @@ export const EchoReveal = ({ reveal }) => {
   const mats = materialsText(echo?.materials);
 
   return (
-    <div key={reveal.key} className="pointer-events-none absolute inset-x-0 top-[20%] z-30 flex justify-center">
+    <div key={reveal.key} className="hud-text pointer-events-none absolute inset-x-0 top-[20%] z-30 flex justify-center">
       <style>{`
-        @keyframes echo-in { 0% { opacity: 0; transform: translateY(10px); filter: blur(6px); letter-spacing: .6em }
-                             100% { opacity: 1; transform: none; filter: none; letter-spacing: .35em } }
+        @keyframes echo-in { 0% { opacity: 0; transform: translateY(10px); filter: blur(6px) }
+                             100% { opacity: 1; transform: none; filter: none } }
         @keyframes echo-out { 0%, 86% { opacity: 1 } 100% { opacity: 0 } }
       `}</style>
       <div
-        className="text-center font-mono px-10 py-6 bg-void/75 backdrop-blur-sm border"
-        style={{
-          borderColor: `${hex}66`,
-          boxShadow: `0 0 70px ${hex}33`,
-          animation: `echo-in 1s cubic-bezier(.2,.8,.2,1), echo-out ${REVEAL_MS / 1000}s linear forwards`,
-        }}
+        className="relative text-center px-10"
+        style={{ animation: `echo-in 1s cubic-bezier(.2,.8,.2,1), echo-out ${REVEAL_MS / 1000}s linear forwards` }}
       >
-        <div className="text-[10px] uppercase tracking-[0.35em]" style={{ color: hex }}>
-          {kind?.kicker ?? 'Echo found'}
-        </div>
-        <div className="mt-2 font-sans text-[32px] leading-none text-ink" style={{ textShadow: `0 0 24px ${hex}` }}>
-          {echo ? echoTitle(echo) : discovery.name}
-        </div>
-        {echo && (
-          <div className="mt-1.5 text-[11px] tracking-[0.25em] uppercase text-ink-dim">{echoSubtitle(echo)}</div>
-        )}
-        {echo && (
-          <p className="mt-3 max-w-md mx-auto text-[12px] leading-relaxed text-ink-dim font-sans">{echoLore(echo)}</p>
-        )}
-        {note && (
-          <p className="mt-3 max-w-md mx-auto text-[13px] italic font-sans" style={{ color: hex }}>
-            &ldquo;{note}&rdquo;
-          </p>
-        )}
-        <div className="mt-4 flex items-center justify-center gap-4 text-[11px] tabular-nums">
-          <span style={{ color: hex }}>+{discovery.research} RP</span>
-          {mats && (
-            <>
-              <span className="text-ink-faint">·</span>
-              <span className="text-ink">{mats}</span>
-            </>
+        <div className="hud-shade" style={{ left: '50%', top: '50%', width: 820, height: 460, transform: 'translate(-50%,-50%)' }} />
+        <div className="relative">
+          <div className="text-[15px]" style={{ color: hex }}>{kind?.kicker ?? 'Echo found'}</div>
+          <div className="mt-2 font-serif font-light text-[52px] leading-none text-star" style={{ textShadow: `0 0 28px ${hex}, 0 1px 2px rgba(0,0,0,.9)` }}>
+            {echo ? echoTitle(echo) : discovery.name}
+          </div>
+          {echo && <div className="mt-2 text-[15px] text-star-2">{echoSubtitle(echo)}</div>}
+          {echo && (
+            <p className="mt-3 max-w-md mx-auto font-serif text-[16px] leading-relaxed text-star-2">{echoLore(echo)}</p>
           )}
+          {note && (
+            <p className="mt-3 max-w-md mx-auto font-serif italic text-[19px]" style={{ color: hex }}>
+              &ldquo;{note}&rdquo;
+            </p>
+          )}
+          <div className="mt-4 flex items-baseline justify-center gap-6 text-[15px] tabular-nums">
+            <span className="text-sodium">+{discovery.research} research</span>
+            {mats && <span className="text-star">{mats}</span>}
+          </div>
         </div>
       </div>
     </div>
