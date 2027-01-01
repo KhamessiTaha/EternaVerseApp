@@ -1,7 +1,7 @@
 // src/version.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { versionLabel, isNewerVersion, isUpdateAvailable } from "./version.js";
+import { versionLabel, isNewerVersion, isUpdateAvailable, updateNoticeSpot } from "./version.js";
 import { cleanVersion } from "../scripts/appVersion.js";
 
 test("labels", () => {
@@ -32,4 +32,11 @@ test("update offered for a newer deploy only", () => {
 test("fallback builds compare by commit", () => {
   assert.equal(isUpdateAvailable({ version: "dev-bbb", commit: "bbb" }, { version: "dev-aaa", commit: "aaa" }), true);
   assert.equal(isUpdateAvailable({ version: "dev-aaa", commit: "aaa" }, { version: "dev-aaa", commit: "aaa" }), false);
+});
+
+test("the update notice sits by the menu's version line, else in the header band", () => {
+  assert.equal(updateNoticeSpot("/menu"), "menu");
+  assert.equal(updateNoticeSpot("/gameplay/abc"), "header");
+  assert.equal(updateNoticeSpot("/"), "header");
+  assert.equal(updateNoticeSpot(undefined), "header");
 });

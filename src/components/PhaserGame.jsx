@@ -325,14 +325,21 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
     || isChronicleOpen || !!contactCivId || isMissionsOpen || isAchievementsOpen
     || isHangarOpen || isDevOpen || isFullMapOpen || isLocatorOpen || isCuratorLogOpen
     || isMaterialsOpen;
+  const scenePausedRef = useRef(false);
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene?.pauseGame) return;
     if (anyPanelOpen && !scene.inputSystem?.isMinigameActive) scene.pauseGame();
     else scene.resumeGame();
-    // The Curator pauses with the game: no lines typing behind a menu.
-    setNarratorPaused(!!scene.paused);
+    scenePausedRef.current = !!scene.paused;
   }, [anyPanelOpen]);
+  // The Curator pauses with the game (no lines typing behind a menu) and
+  // during a minigame, where the Eye is hidden: a line on screen keeps its
+  // time and new ones wait, instead of running out unseen.
+  const minigameActive = !!hudData?.minigame;
+  useEffect(() => {
+    setNarratorPaused(scenePausedRef.current || minigameActive);
+  }, [anyPanelOpen, minigameActive]);
   // Leaving the game with a menu open must not leave the Curator frozen.
   useEffect(() => () => setNarratorPaused(false), []);
 

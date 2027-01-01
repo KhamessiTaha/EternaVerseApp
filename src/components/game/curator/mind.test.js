@@ -131,9 +131,16 @@ test("pokes escalate", () => {
   assert.deepEqual(pokeReply(2), {});
 });
 
+test("diffWorld: a page load is not a new universe; a different one than last time is", () => {
+  const a = W();
+  assert.deepEqual(diffWorld(null, a), []);
+  assert.deepEqual(diffWorld(null, a, { lastSeen: "u1" }), []);
+  assert.deepEqual(diffWorld(null, a, { lastSeen: "u0" }).map((e) => e.kind), ["reset"]);
+  assert.deepEqual(diffWorld(null, W({ universeId: null }), { lastSeen: "u0" }), []);
+});
+
 test("diffWorld", () => {
   const a = W();
-  assert.deepEqual(diffWorld(null, a).map((e) => e.kind), ["reset"]);
   assert.deepEqual(diffWorld(a, W({ universeId: "u2", people: P({ id: "z" }) })).map((e) => e.kind), ["reset"]);
   assert.deepEqual(diffWorld(W({ people: { state: "none" } }), a).map((e) => e.kind), ["choose"]);
   const climb = diffWorld(W({ people: P({ tier: 0 }) }), a);

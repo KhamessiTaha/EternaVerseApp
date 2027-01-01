@@ -4,7 +4,7 @@ import PhaserGame from "../components/PhaserGame";
 import { dlog } from "../devLog";
 import { flushPending, queued } from "../components/game/discoveryRetry";
 import { getUniverse, resolveAnomaly, cleanupAnomalies, submitDiscoveries } from "../api/universeApi";
-import { classifyResolveError } from "./gameplay/resolveErrors.js";
+import { classifyResolveError, sealRetryDelay } from "./gameplay/resolveErrors.js";
 import { Button } from "../components/ui/primitives";
 import { FadeFromColor } from "../components/ui/ScreenFlash";
 import { useToast } from "../components/ui/ToastProvider";
@@ -134,37 +134,63 @@ const GameplayPage = () => {
       // One path for every anomaly: the server tells field, flare and surge
       // apart by id (utils/resolveAnomaly.js) and says which it was.
       dlog(`🎯 Resolving anomaly ${anomaly.id} (${anomaly.type}, severity ${anomaly.severity}), game ${anomaly.gameResult?.status}`);
-      try {
-        const data = await resolveAnomaly(id, anomaly.id, anomaly.gameResult?.accuracy);
-        if (data.ok && data.universe) {
-          // Mark as resolved in this session to prevent double-resolution
-          resolvedAnomaliesRef.current.add(anomaly.id);
-          setUniverse(data.universe);
-          applyDaily(data.daily);
-          announceAchievements(data.newAchievements);
-          // A flare is a rumour's best source; field seals and surge tears
-          // only sometimes point somewhere.
-          const origin = data.anomaly?.origin ?? 'flare';
-          if (origin === 'flare' || Math.random() < 0.25) setLeadGrant({ source: 'anomaly', key: Date.now() });
-          dlog(`✅ Anomaly resolved (${origin}${data.anomaly?.awake ? ', awake' : ''})`);
-        } else {
-          console.error("❌ Backend returned not ok:", data);
-        }
-      } catch (apiErr) {
-        const kind = classifyResolveError(apiErr.response?.status, apiErr.response?.data);
-        if (kind === 'gone' || kind === 'duplicate') {
-          // Already settled server-side (sealed, expired or never there).
-          resolvedAnomaliesRef.current.add(anomaly.id);
-        } else {
-          console.error("❌ Failed to resolve anomaly:", apiErr.response?.data?.error || apiErr.message);
-        }
-      }
+      await sendSeal(anomaly, 0);
     } catch (err) {
       console.error("❌ Unhandled error in anomaly resolution:", err);
-    } finally {
-      // Only remove from currently-resolving set, not from resolved set
       resolvingAnomaliesRef.current.delete(anomaly.id);
     }
+  };
+
+  // Send one seal. On a transient failure (a 5xx, a dropped connection, the
+  // idle database waking) it tries again on its own, backing off for about
+  // two minutes: the player won the game, so the seal must not be lost. The
+  // id stays in resolvingAnomaliesRef until the last try, so a repeat can't
+  // start a second send meanwhile.
+  const sealTimersRef = useRef(new Set());
+  useEffect(() => () => {
+    for (const t of sealTimersRef.current) clearTimeout(t);
+    sealTimersRef.current.clear();
+  }, []);
+
+  const sendSeal = async (anomaly, failures) => {
+    try {
+      const data = await resolveAnomaly(id, anomaly.id, anomaly.gameResult?.accuracy);
+      if (data.ok && data.universe) {
+        // Mark as resolved in this session to prevent double-resolution
+        resolvedAnomaliesRef.current.add(anomaly.id);
+        setUniverse(data.universe);
+        applyDaily(data.daily);
+        announceAchievements(data.newAchievements);
+        // A flare is a rumour's best source; field seals and surge tears
+        // only sometimes point somewhere.
+        const origin = data.anomaly?.origin ?? 'flare';
+        if (origin === 'flare' || Math.random() < 0.25) setLeadGrant({ source: 'anomaly', key: Date.now() });
+        dlog(`✅ Anomaly resolved (${origin}${data.anomaly?.awake ? ', awake' : ''})${failures ? ` after ${failures} retries` : ''}`);
+      } else {
+        console.error("❌ Backend returned not ok:", data);
+      }
+    } catch (apiErr) {
+      const kind = classifyResolveError(apiErr.response?.status, apiErr.response?.data);
+      if (kind === 'gone' || kind === 'duplicate') {
+        // Already settled server-side (sealed, expired, or an earlier try
+        // that landed although its answer never reached us).
+        resolvedAnomaliesRef.current.add(anomaly.id);
+      } else {
+        const delay = kind === 'retry' ? sealRetryDelay(failures + 1) : null;
+        if (delay != null) {
+          dlog(`⏳ Seal of ${anomaly.id} failed (${apiErr.response?.status ?? 'no answer'}), retrying in ${delay / 1000}s`);
+          const t = setTimeout(() => {
+            sealTimersRef.current.delete(t);
+            sendSeal(anomaly, failures + 1);
+          }, delay);
+          sealTimersRef.current.add(t);
+          return; // still resolving
+        }
+        console.error("❌ Failed to resolve anomaly:", apiErr.response?.data?.error || apiErr.message);
+      }
+    }
+    // Only remove from currently-resolving set, not from resolved set
+    resolvingAnomaliesRef.current.delete(anomaly.id);
   };
 
   // Handle scan discoveries from the Phaser scene. The client-side

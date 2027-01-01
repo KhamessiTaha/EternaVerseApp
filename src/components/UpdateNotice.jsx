@@ -10,7 +10,17 @@
 // release on GitHub, once at launch and every 6 hours, and the notice links
 // to its download page.
 import { useEffect, useState } from 'react';
-import { APP_VERSION, APP_COMMIT, IS_DEV_SERVER, desktopInfo, isNewerVersion, isUpdateAvailable, versionLabel } from '../version';
+import { useLocation } from 'react-router-dom';
+import { APP_VERSION, APP_COMMIT, IS_DEV_SERVER, desktopInfo, isNewerVersion, isUpdateAvailable, versionLabel, updateNoticeSpot } from '../version';
+
+// In the header band's empty middle: below it is the game's top-centre HUD
+// column (the spectrum of what you know), which it must never cover. On the
+// main menu the top belongs to the Eye's ring of Wonders, so it sits above
+// the menu's own version line instead.
+const SPOT_CLASS = {
+  header: 'top-2.5 left-1/2 -translate-x-1/2',
+  menu: 'bottom-24 right-16',
+};
 import { DESKTOP_RELEASES_API as DESKTOP_RELEASES } from '../download';
 
 const WEB_POLL_MS = 10 * 60 * 1000;
@@ -37,6 +47,7 @@ async function checkDesktop(current) {
 export const UpdateNotice = () => {
   const [update, setUpdate] = useState(null);
   const [dismissed, setDismissed] = useState(null);
+  const spot = updateNoticeSpot(useLocation().pathname);
 
   useEffect(() => {
     if (IS_DEV_SERVER) return undefined;
@@ -60,9 +71,7 @@ export const UpdateNotice = () => {
   if (!update || dismissed === update.version) return null;
 
   return (
-    // In the header band's empty middle: below it is the game's top-centre
-    // HUD column (the spectrum of what you know), which it must never cover.
-    <div role="status" className="fixed top-2.5 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-4 font-cond text-[15px] bg-ground border-l-2 border-sodium pl-4 pr-3 py-2.5">
+    <div role="status" className={`fixed ${SPOT_CLASS[spot]} z-[70] flex items-center gap-4 font-cond text-[15px] bg-ground border-l-2 border-sodium pl-4 pr-3 py-2.5`}>
       <span className="text-star">
         <span className="text-sodium">EternaVerse {versionLabel(update.version)}</span>
         {update.kind === 'desktop' ? ' is out for desktop' : ' is out'}

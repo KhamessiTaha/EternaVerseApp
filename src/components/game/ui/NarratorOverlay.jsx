@@ -28,6 +28,11 @@ import { session, wakeUp } from './curatorSession';
 const SLEEPY_MS = 9000;           // mind.baseMood: still this long and it dozes
 const STILL_LINE_MS = SLEEPY_MS + 16000;
 
+// The universe the Curator last watched, so a reload isn't "a new one".
+const LAST_WATCHED_KEY = 'ev:curator-last-universe';
+const readLastWatched = () => { try { return localStorage.getItem(LAST_WATCHED_KEY); } catch { return null; } };
+const writeLastWatched = (id) => { try { if (id) localStorage.setItem(LAST_WATCHED_KEY, id); } catch { /* private mode */ } };
+
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -102,7 +107,9 @@ export const NarratorOverlay = ({ universe, hudData, onOpenLog }) => {
       directive: tr.directive,
       nameOf: civDesignation,
     });
-    const events = diffWorld(worldRef.current, world);
+    const first = !worldRef.current;
+    const events = diffWorld(worldRef.current, world, first ? { lastSeen: readLastWatched() } : undefined);
+    if (first || worldRef.current.universeId !== world.universeId) writeLastWatched(world.universeId);
     worldRef.current = world;
     for (const ev of events) {
       if (ev.kind === 'reset') tr.lostAt = null;

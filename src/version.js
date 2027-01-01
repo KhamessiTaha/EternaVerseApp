@@ -41,3 +41,12 @@ export function isUpdateAvailable(deployed, running = { version: APP_VERSION, co
   if (parse(deployed.version) && parse(running.version)) return isNewerVersion(deployed.version, running.version);
   return !!deployed.commit && !!running.commit && deployed.commit !== running.commit;
 }
+
+/**
+ * Where the update notice goes. On the main menu, beside the version line in
+ * the bottom-right corner (the top of the menu is the Eye's ring of Wonder
+ * labels). Everywhere else, the header band's empty middle.
+ */
+export function updateNoticeSpot(pathname) {
+  return typeof pathname === "string" && pathname.startsWith("/menu") ? "menu" : "header";
+}

@@ -71,9 +71,15 @@ export function buildCuratorWorld(universe, hudData, extra = {}) {
   };
 }
 
-/** What happened between two looks at the world. */
-export function diffWorld(prev, next) {
-  if (!prev || prev.universeId !== next.universeId) return [{ kind: "reset" }];
+/**
+ * What happened between two looks at the world. The first look of a page
+ * load (no `prev`) is only a new universe ("reset") if the Curator last
+ * watched a different one (`lastSeen`, kept on the device); otherwise it
+ * would startle at every reload.
+ */
+export function diffWorld(prev, next, { lastSeen = null } = {}) {
+  if (!prev) return lastSeen && next.universeId && lastSeen !== next.universeId ? [{ kind: "reset" }] : [];
+  if (prev.universeId !== next.universeId) return [{ kind: "reset" }];
   const out = [];
   const a = prev.people, b = next.people;
   const wasLiving = LIVING.has(a.state), isLiving = LIVING.has(b.state);
