@@ -2,7 +2,7 @@
 //
 // Rumours in the running game (pure logic in world/rumours.js).
 //
-// The loop: find a Wonder (or seal a critical tear, or finish the Daily
+// The loop: find a Wonder (or seal an awake tear, or finish the Daily
 // Survey) -> the Curator passes on a lead beyond sweep range -> it's a circle
 // on the full map and a bearing on the HUD -> fly there -> "this is where it
 // pointed" -> Deep Sweep finishes the hunt -> finding it earns the next lead.

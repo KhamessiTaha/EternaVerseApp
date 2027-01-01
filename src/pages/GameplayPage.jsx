@@ -3,7 +3,8 @@ import { useEffect, useState, useRef } from "react";
 import PhaserGame from "../components/PhaserGame";
 import { dlog } from "../devLog";
 import { flushPending, queued } from "../components/game/discoveryRetry";
-import { getUniverse, resolveAnomaly, cleanupAnomalies, submitDiscoveries, resolveMinorAnomaly } from "../api/universeApi";
+import { getUniverse, resolveAnomaly, cleanupAnomalies, submitDiscoveries } from "../api/universeApi";
+import { classifyResolveError } from "./gameplay/resolveErrors.js";
 import { Button } from "../components/ui/primitives";
 import { FadeFromColor } from "../components/ui/ScreenFlash";
 import { useToast } from "../components/ui/ToastProvider";
@@ -62,11 +63,11 @@ const GameplayPage = () => {
   const { petition, setPetition, dismissedPetitionsRef } = usePetitions({ universe, toast });
   const { handleWarStrike, handleBombardment } = useCombatReports({ id, setUniverse, toast, applySelfResult });
   const {
-    handlePurchaseUpgrade, handleContactAction, handlePetitionResponse, handleClaimMission, handleEventReward, handleSeedLife, handleSetDoctrine, handleVesselLost, handleHarvest, handleBuildArtifact, handleDevAction,
+    handlePurchaseUpgrade, handleContactAction, handlePetitionResponse, handleClaimMission, handleEventReward, handleSeedLife, handleSetDoctrine, handleVesselLost, handleHarvest, handleBuildArtifact, handleDevAction, handleRequestSurge,
   } = universeActions({ id, setUniverse, toast, announceAchievements });
 
-  // Rumours earned by resolving anomalies. A critical tear always earns a
-  // lead; a minor one sometimes - they're common, and leads should stay worth
+  // Rumours earned by resolving anomalies. An awake flare always earns a
+  // lead; field seals and surge tears sometimes - they're common, and leads should stay worth
   // something. The scene (RumourSystem) decides whether it can give one.
   const [leadGrant, setLeadGrant] = useState(null);
 
@@ -130,68 +131,32 @@ const GameplayPage = () => {
       // an act of Mastery, whichever tier of anomaly it was.
       applySelfResult(recordAxis('mastery', MASTERY_RESOLVE));
 
-      // Check if it's a backend anomaly (has proper UUID format from backend)
-      // Backend anomaly IDs look like: "673ab123_1234567890_123456"
-      // Procedural anomaly IDs look like: "chunkX:chunkY:index" (e.g., "0:0:0")
-      const isBackendAnomaly = anomaly.id && !anomaly.id.includes(":");
-
-      dlog(`🎯 Resolving ${isBackendAnomaly ? 'BACKEND' : 'procedural'} anomaly`);
-      dlog(`   ID: ${anomaly.id}`);
-      dlog(`   Type: ${anomaly.type}`);
-      dlog(`   Severity: ${anomaly.severity}`);
-      dlog(`   Game result: ${anomaly.gameResult?.status}, Score: ${anomaly.gameResult?.score}`);
-
-      if (isBackendAnomaly) {
-        // Sync with backend for physics-based anomalies
-        try {
-          const data = await resolveAnomaly(id, anomaly.id, anomaly.gameResult?.accuracy);
-
-          if (data.ok) {
-            // Mark as resolved in this session to prevent double-resolution
-            resolvedAnomaliesRef.current.add(anomaly.id);
-
-            setUniverse(data.universe);
-            applyDaily(data.daily);
-            setLeadGrant({ source: 'anomaly', key: Date.now() });
-            dlog(`✅ Backend anomaly resolved!`);
-            dlog(`   Stability boost: +${(data.stabilityBoost * 100).toFixed(2)}%`);
-            dlog(`   New stability: ${(data.universe.currentState.stabilityIndex * 100).toFixed(1)}%`);
-          } else {
-            console.error("❌ Backend returned not ok:", data);
-          }
-        } catch (apiErr) {
-          const errorMsg = apiErr.response?.data?.error || apiErr.message;
-
-          // If anomaly is already resolved, mark it as such locally
-          if (errorMsg && errorMsg.includes('already resolved')) {
-            dlog(`✓ Anomaly was already resolved on backend`);
-            resolvedAnomaliesRef.current.add(anomaly.id);
-          } else {
-            console.error("❌ Failed to resolve backend anomaly:", errorMsg);
-            throw apiErr;
-          }
+      // One path for every anomaly: the server tells field, flare and surge
+      // apart by id (utils/resolveAnomaly.js) and says which it was.
+      dlog(`🎯 Resolving anomaly ${anomaly.id} (${anomaly.type}, severity ${anomaly.severity}), game ${anomaly.gameResult?.status}`);
+      try {
+        const data = await resolveAnomaly(id, anomaly.id, anomaly.gameResult?.accuracy);
+        if (data.ok && data.universe) {
+          // Mark as resolved in this session to prevent double-resolution
+          resolvedAnomaliesRef.current.add(anomaly.id);
+          setUniverse(data.universe);
+          applyDaily(data.daily);
+          announceAchievements(data.newAchievements);
+          // A flare is a rumour's best source; field seals and surge tears
+          // only sometimes point somewhere.
+          const origin = data.anomaly?.origin ?? 'flare';
+          if (origin === 'flare' || Math.random() < 0.25) setLeadGrant({ source: 'anomaly', key: Date.now() });
+          dlog(`✅ Anomaly resolved (${origin}${data.anomaly?.awake ? ', awake' : ''})`);
+        } else {
+          console.error("❌ Backend returned not ok:", data);
         }
-      } else {
-        // MINOR anomaly (chunk-seeded). Server-validated like discoveries:
-        // real RP, real stability, real mission credit, persistent dedup -
-        // no longer a client-side illusion that respawned on reload.
-        resolvedAnomaliesRef.current.add(anomaly.id);
-        try {
-          const data = await resolveMinorAnomaly(
-            id, anomaly.id, anomaly.severity, anomaly.gameResult?.accuracy ?? 70
-          );
-          if (data.ok && data.universe) {
-            setUniverse(data.universe);
-            announceAchievements(data.newAchievements);
-            applyDaily(data.daily);
-            if (Math.random() < 0.25) setLeadGrant({ source: 'anomaly', key: Date.now() });
-            dlog(`✅ Minor anomaly resolved (+${data.reward} RP)`);
-          }
-        } catch (apiErr) {
-          const errorMsg = apiErr.response?.data?.error || apiErr.message;
-          if (!errorMsg?.includes('already resolved')) {
-            console.error("❌ Failed to resolve minor anomaly:", errorMsg);
-          }
+      } catch (apiErr) {
+        const kind = classifyResolveError(apiErr.response?.status, apiErr.response?.data);
+        if (kind === 'gone' || kind === 'duplicate') {
+          // Already settled server-side (sealed, expired or never there).
+          resolvedAnomaliesRef.current.add(anomaly.id);
+        } else {
+          console.error("❌ Failed to resolve anomaly:", apiErr.response?.data?.error || apiErr.message);
         }
       }
     } catch (err) {
@@ -424,6 +389,7 @@ const GameplayPage = () => {
         onBombardment={handleBombardment}
         onPreviewEnding={setPreviewEnd}
         onHarvest={handleHarvest}
+        onRequestSurge={handleRequestSurge}
         onBuildArtifact={handleBuildArtifact}
         daily={daily}
         dailyCelebration={dailyCelebration}

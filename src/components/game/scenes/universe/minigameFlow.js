@@ -77,12 +77,7 @@ export const minigameFlowMethods = {
 
   playAnomalyDestructionEffect(anomaly) {
     try {
-      // Backend anomalies are wrapped ({...data, visual}) in a Map keyed
-      // by id; procedural anomalies live directly inside their chunk's
-      // anomalies[] array and ARE the visual object.
-      const visual = anomaly.isBackend
-        ? this.anomalySystem.backendAnomalies.get(anomaly.id)?.visual
-        : this.anomalySystem.findProceduralAnomaly(anomaly.id, this.chunkSystem.loadedChunks);
+      const visual = this.anomalySystem.visualFor(anomaly.id, this.chunkSystem.loadedChunks);
 
       if (!visual) {
         console.warn('⚠️ Could not find visual anomaly for destruction effect:', anomaly.id);
@@ -109,8 +104,10 @@ export const minigameFlowMethods = {
       // Destroy the visual anomaly
       this.anomalySystem.destroyAnomalyVisual(visual);
 
-      if (anomaly.isBackend) {
-        this.anomalySystem.backendAnomalies.delete(anomaly.id);
+      // A stored (awake) anomaly leaves the roster; a field one stays in its
+      // chunk, marked resolved (the server's sealedField keeps it sealed).
+      if (visual.awake) {
+        this.anomalySystem.stored.delete(anomaly.id);
       } else {
         visual.resolved = true;
       }

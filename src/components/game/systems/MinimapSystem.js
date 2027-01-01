@@ -3,7 +3,7 @@ export class MinimapSystem {
     this.scene = scene;
   }
 
-  update(player, currentChunk, loadedChunks, backendAnomalies, civMarkers = [], eventMarkers = []) {
+  update(player, currentChunk, loadedChunks, anomalySystem, civMarkers = [], eventMarkers = []) {
     if (this.scene.onMinimapUpdate) {
       this.scene.onMinimapUpdate({
         player: {
@@ -16,7 +16,7 @@ export class MinimapSystem {
           chunkY: currentChunk.chunkY
         },
         loadedChunks: this.formatLoadedChunks(loadedChunks),
-        anomalies: this.formatAnomalies(loadedChunks, backendAnomalies),
+        anomalies: this.formatAnomalies(loadedChunks, anomalySystem),
         civs: civMarkers,
         events: eventMarkers
         // Radar pixel size is a device setting rendered client-side by
@@ -39,42 +39,11 @@ export class MinimapSystem {
     return formatted;
   }
 
-  formatAnomalies(loadedChunks, backendAnomalies) {
-    const allAnomalies = [];
-    
-    // Collect procedural anomalies from loaded chunks
-    if (loadedChunks) {
-      loadedChunks.forEach((chunk) => {
-        if (chunk.anomalies && Array.isArray(chunk.anomalies)) {
-          chunk.anomalies.forEach(anomaly => {
-            if (!anomaly.resolved) {
-              allAnomalies.push({
-                x: anomaly.x,
-                y: anomaly.y,
-                isBackend: false
-              });
-            }
-          });
-        }
-      });
-    }
-    
-    // Collect backend anomalies
-    if (backendAnomalies) {
-      backendAnomalies.forEach((backendAnomaly) => {
-        if (backendAnomaly.visual && !backendAnomaly.visual.resolved) {
-          allAnomalies.push({
-            x: backendAnomaly.location?.x || backendAnomaly.visual.x,
-            y: backendAnomaly.location?.y || backendAnomaly.visual.y,
-            isBackend: true
-          });
-        }
-      });
-    }
-    
-    return allAnomalies;
+  formatAnomalies(loadedChunks, anomalySystem) {
+    return (anomalySystem?.all(loadedChunks) ?? [])
+      .filter((a) => a.visual)
+      .map(({ x, y, severity, awake }) => ({ x, y, severity, awake }));
   }
-
   updatePosition(x, y) {
   }
 

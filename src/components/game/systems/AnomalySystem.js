@@ -4,57 +4,68 @@ import { getChunkCoords, getChunkKey } from '../utils';
 import { getSettings } from '../settings.js';
 import { dangerRadius } from './HazardSystem.js';
 import { drawAnomalyGlyph } from '../graphics/anomalyGlyph.js';
-
+import { anomalyLabel, anomalyScale, AWAKE_RING } from '../world/anomalyLook.js';
+import { visibleStored } from '../world/surgeModel.js';
+
 import { FONTS, HEX } from '../ui/theme.js';
+
+const hexToInt = (hex) => parseInt(hex.slice(1), 16);
+
+// One collection of anomalies, whatever their origin. Field anomalies
+// (dormant) live inside their chunk's anomalies[] and ARE their visual;
+// stored anomalies (flares and surge tears, awake) come from
+// universe.anomalies and are wrapped ({...data, visual}) in `stored`.
+// all() / visualFor() / has() hide that split from everyone else.
 export class AnomalySystem {
   constructor(scene) {
     this.scene = scene;
     this.discoveredAnomalies = new Set();
     this.resolvedAnomalies = new Set();
-    this.backendAnomalies = new Map();
+    // Stored anomalies that left without being sealed (a surge tear expired):
+    // never shown again, but not counted as sealed either (SurgeSystem's tally).
+    this.goneAnomalies = new Set();
+    this.stored = new Map();
   }
 
-  syncBackendAnomalies() {
-    if (!this.scene.universe?.anomalies) return;
+  // Returns true when an anomaly appeared or went, so a caller polling on the
+  // clock (reserve tears reveal, surge tears expire) can skip the redraw.
+  syncStored(nowMs = Date.now()) {
+    if (!this.scene.universe?.anomalies) return false;
 
-    const activeBackendAnomalies = this.scene.universe.anomalies.filter(a => !a.resolved);
-    const activeIds = new Set(activeBackendAnomalies.map(a => a.id));
+    const visible = visibleStored(this.scene.universe.anomalies, nowMs);
+    const visibleIds = new Set(visible.map((a) => a.id));
+    let changed = false;
 
-    // Add or update backend anomalies
-    for (const backendAnomaly of activeBackendAnomalies) {
-      if (!this.backendAnomalies.has(backendAnomaly.id)) {
-        this.backendAnomalies.set(backendAnomaly.id, {
-          ...backendAnomaly,
-          visual: null
-        });
-        
-        if (!this.discoveredAnomalies.has(backendAnomaly.id)) {
-          this.discoveredAnomalies.add(backendAnomaly.id);
-          this.scene.setStats?.((prev) => ({ 
-            ...prev, 
-            discovered: (prev.discovered || 0) + 1 
-          }));
-        }
+    for (const data of visible) {
+      if (this.stored.has(data.id) || this.resolvedAnomalies.has(data.id) || this.goneAnomalies.has(data.id)) continue;
+      changed = true;
+      this.stored.set(data.id, { ...data, visual: null });
+      if (!this.discoveredAnomalies.has(data.id)) {
+        this.discoveredAnomalies.add(data.id);
+        this.scene.setStats?.((prev) => ({
+          ...prev,
+          discovered: (prev.discovered || 0) + 1,
+        }));
       }
     }
 
-    // Remove resolved backend anomalies
-    for (const [id, anomaly] of this.backendAnomalies.entries()) {
-      if (!activeIds.has(id)) {
-        if (anomaly.visual) {
-          this.destroyAnomalyVisual(anomaly.visual);
-        }
-        this.backendAnomalies.delete(id);
-        this.resolvedAnomalies.add(id);
-      }
+    // Sealed (the server says resolved), or expired / otherwise gone.
+    const sealed = new Set(this.scene.universe.anomalies.filter((a) => a?.resolved).map((a) => a.id));
+    for (const [id, anomaly] of this.stored.entries()) {
+      if (visibleIds.has(id)) continue;
+      changed = true;
+      if (anomaly.visual) this.destroyAnomalyVisual(anomaly.visual);
+      this.stored.delete(id);
+      (sealed.has(id) ? this.resolvedAnomalies : this.goneAnomalies).add(id);
     }
+    return changed;
   }
 
-  // Destroy all backend-anomaly visuals (leaving their data intact) - used
+  // Destroy all stored-anomaly visuals (leaving their data intact) - used
   // when descending a cosmic scale, where galactic anomalies don't belong.
-  // renderBackendAnomalies recreates them when back at the galactic scale.
-  clearBackendVisuals() {
-    for (const anomaly of this.backendAnomalies.values()) {
+  // renderStored recreates them when back at the galactic scale.
+  clearStoredVisuals() {
+    for (const anomaly of this.stored.values()) {
       if (anomaly.visual) {
         this.destroyAnomalyVisual(anomaly.visual);
         anomaly.visual = null;
@@ -62,29 +73,60 @@ export class AnomalySystem {
     }
   }
 
-  renderBackendAnomalies(loadedChunks) {
-    for (const [id, backendAnomaly] of this.backendAnomalies.entries()) {
-      if (backendAnomaly.visual || this.resolvedAnomalies.has(id)) continue;
+  renderStored(loadedChunks) {
+    for (const [id, data] of this.stored.entries()) {
+      if (data.visual || this.resolvedAnomalies.has(id)) continue;
 
-      const x = backendAnomaly.location?.x || 0;
-      const y = backendAnomaly.location?.y || 0;
+      const x = data.location?.x || 0;
+      const y = data.location?.y || 0;
       const chunk = getChunkCoords(x, y);
-      const isLoaded = loadedChunks.has(getChunkKey(chunk.chunkX, chunk.chunkY));
+      if (!loadedChunks.has(getChunkKey(chunk.chunkX, chunk.chunkY))) continue;
 
-      if (isLoaded) {
-        const typeConfig = ANOMALY_TYPE_MAP[backendAnomaly.type] || ANOMALY_TYPE_MAP.quantumFluctuation;
-        backendAnomaly.visual = this.createAnomaly(
-          x, y, typeConfig, backendAnomaly.severity, backendAnomaly.id, true
-        );
-      }
+      const type = ANOMALY_TYPE_MAP[data.type] ? data.type : 'quantumFluctuation';
+      data.visual = this.createAnomaly(x, y, { ...ANOMALY_TYPE_MAP[type], type }, data.severity, id, true);
     }
   }
 
-  createAnomaly(x, y, typeObj, severity, id, isBackend = false) {
-    const radius = typeObj.baseRadius + severity * 2;
-    const ringAlpha = isBackend ? 0.95 : 0.65;
-    const glowAlpha = isBackend ? 0.24 : 0.16;
-    const lineWidth = isBackend ? 1.75 : 1.2;
+  /**
+   * Every unresolved anomaly, field and stored, in one shape. Stored ones are
+   * listed even when their chunk isn't loaded (visual: null); field ones only
+   * exist in loaded chunks.
+   */
+  all(loadedChunks) {
+    const out = [];
+    loadedChunks?.forEach((chunk) => {
+      for (const v of chunk.anomalies) {
+        if (v.resolved) continue;
+        out.push({ id: v.id, type: v.type, category: v.category, severity: v.severity, x: v.x, y: v.y, awake: false, origin: 'field', visual: v });
+      }
+    });
+    for (const data of this.stored.values()) {
+      if (typeof data.location?.x !== 'number' || typeof data.location?.y !== 'number') continue;
+      if (data.visual?.resolved) continue;
+      out.push({
+        id: data.id, type: data.type, category: data.category ?? ANOMALY_TYPE_MAP[data.type]?.category,
+        severity: data.severity, x: data.location.x, y: data.location.y,
+        awake: true, origin: data.origin || 'flare', visual: data.visual,
+      });
+    }
+    return out;
+  }
+
+  visualFor(id, loadedChunks) {
+    return this.stored.get(id)?.visual ?? this.findProceduralAnomaly(id, loadedChunks);
+  }
+
+  has(id, loadedChunks) {
+    if (this.stored.has(id)) return true;
+    const v = this.findProceduralAnomaly(id, loadedChunks);
+    return !!v && !v.resolved;
+  }
+
+  createAnomaly(x, y, typeObj, severity, id, awake = false) {
+    const radius = anomalyScale(typeObj.baseRadius, severity);
+    const ringAlpha = awake ? 0.95 : 0.65;
+    const glowAlpha = awake ? 0.24 : 0.16;
+    const lineWidth = awake ? 1.75 : 1.2;
 
     // Soft halo + ambient bloom for the anomaly. This is the main visual
     // signature players will track through the world.
@@ -125,7 +167,7 @@ export class AnomalySystem {
     // Danger ring: hull damage inside this radius (HazardSystem) - faint,
     // but a player who's been burned once learns to read it.
     const danger = this.scene.add.graphics({ x, y })
-      .lineStyle(1, HEX.halpha, isBackend ? 0.32 : 0.26)
+      .lineStyle(1, HEX.halpha, awake ? 0.32 : 0.26)
       .strokeCircle(0, 0, dangerRadius(severity))
       .setDepth(7);
 
@@ -151,11 +193,12 @@ export class AnomalySystem {
       ease: "Sine.easeInOut",
     });
 
+    // Dormant anomalies are quiet: their accent only turns, slowly.
     if (accent) {
       this.scene.tweens.add({
         targets: accent,
         rotation: Math.PI * 2,
-        duration: 6800 + severity * 220,
+        duration: (6800 + severity * 220) * (awake ? 1 : 2.2),
         repeat: -1,
         ease: "Linear",
       });
@@ -172,8 +215,45 @@ export class AnomalySystem {
       ease: "Sine.easeInOut",
     });
 
+    // Awake anomalies (they drain stability) add a breathing H-alpha ring and
+    // throw the odd spark; dormant ones have neither.
+    let awakeRing = null, sparks = null;
+    if (awake) {
+      awakeRing = this.scene.add.graphics({ x, y })
+        .lineStyle(1.5, hexToInt(AWAKE_RING.color), 1)
+        .strokeCircle(0, 0, radius * 1.9)
+        .setAlpha(0.6)
+        .setDepth(9);
+      this.scene.tweens.add({
+        targets: awakeRing,
+        scaleX: { from: 1, to: 1.25 },
+        scaleY: { from: 1, to: 1.25 },
+        alpha: { from: 0.6, to: 0.15 },
+        duration: AWAKE_RING.periodMs / 2,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+      if (!isLowQuality && this.scene.textures.exists("evtex:spark")) {
+        const emitter = this.scene.add.particles(x, y, "evtex:spark", {
+          speed: { min: 20, max: 70 },
+          scale: { start: 0.3, end: 0 },
+          lifespan: { min: 400, max: 800 },
+          emitting: false,
+          blendMode: "ADD",
+          tint: [typeObj.color, hexToInt(AWAKE_RING.color)],
+        }).setDepth(9);
+        sparks = { emitter, timer: null };
+        const spit = () => {
+          emitter.explode(2 + Math.floor(Math.random() * 3));
+          sparks.timer = this.scene.time.delayedCall(600 + Math.random() * 800, spit);
+        };
+        sparks.timer = this.scene.time.delayedCall(600 + Math.random() * 800, spit);
+      }
+    }
+
     // Light source
-    const baseIntensity = isBackend ? 1.3 : 0.8;
+    const baseIntensity = awake ? 1.3 : 0.8;
     const light = isLowQuality ? null : this.scene.lights.addLight(x, y, radius * 12, typeObj.color, baseIntensity);
     const lightProxy = light ? { i: baseIntensity } : null;
 
@@ -193,12 +273,7 @@ export class AnomalySystem {
 
     // Interaction label - instrument tag, monospace, no solid neon-on-black box
     const hexColor = `#${typeObj.color.toString(16).padStart(6, "0")}`;
-    // The tier IS the fiction: CRITICAL anomalies are physics-engine events
-    // with real consequences; MINOR ones are ambient field turbulence -
-    // smaller but still real rewards
-    const labelText = isBackend
-      ? `${typeObj.label}\nCritical, severity ${severity}. F to resolve`
-      : `${typeObj.label}\nMinor. F to resolve`;
+    const labelText = anomalyLabel(typeObj.label, severity, awake);
 
     const interactionText = this.scene.add
       .text(x, y - radius - 26, labelText, {
@@ -219,18 +294,18 @@ export class AnomalySystem {
       category: typeObj.category,
       color: typeObj.color,
       severity, radius,
-      entity, pulse, halo, accent, danger, light, lightProxy,
+      entity, pulse, halo, accent, danger, light, lightProxy, awakeRing, sparks,
       interactionText,
       inRange: false,
       resolved: false,
-      isBackend,
+      awake,
     };
   }
 
   /**
-   * Locate a procedural anomaly's visual object by id across loaded chunks.
-   * Procedural anomalies live directly inside chunk.anomalies[] (no separate
-   * id-indexed map the way backend anomalies have), so this is a linear scan.
+   * Locate a field anomaly's visual object by id across loaded chunks.
+   * Field anomalies live directly inside chunk.anomalies[] (no separate
+   * id-indexed map the way stored anomalies have), so this is a linear scan.
    */
   findProceduralAnomaly(id, loadedChunks) {
     if (!loadedChunks) return null;
@@ -243,7 +318,7 @@ export class AnomalySystem {
 
   destroyAnomalyVisual(anomaly) {
     // Stop all tweens targeting this anomaly's graphics
-    [anomaly.entity, anomaly.pulse, anomaly.halo, anomaly.accent, anomaly.danger, anomaly.lightProxy].forEach((target) => {
+    [anomaly.entity, anomaly.pulse, anomaly.halo, anomaly.accent, anomaly.danger, anomaly.lightProxy, anomaly.awakeRing].forEach((target) => {
       if (target) {
         this.scene.tweens.getTweensOf(target).forEach((tween) => tween.stop());
       }
@@ -255,6 +330,12 @@ export class AnomalySystem {
     anomaly.halo?.destroy();
     anomaly.accent?.destroy();
     anomaly.danger?.destroy();
+    anomaly.awakeRing?.destroy();
+    if (anomaly.sparks) {
+      anomaly.sparks.timer?.remove();
+      anomaly.sparks.emitter.destroy();
+      anomaly.sparks = null;
+    }
     if (anomaly.light) this.scene.lights.removeLight(anomaly.light);
     anomaly.interactionText?.destroy();
   }
@@ -278,16 +359,14 @@ export class AnomalySystem {
       }
     };
 
-    // Check procedural anomalies
+    // Check field anomalies
     loadedChunks.forEach((chunk) => {
       chunk.anomalies.forEach(checkAnomaly);
     });
 
-    // Check backend anomalies
-    this.backendAnomalies.forEach((backendAnomaly) => {
-      if (backendAnomaly.visual) {
-        checkAnomaly(backendAnomaly.visual);
-      }
+    // Check stored anomalies
+    this.stored.forEach((data) => {
+      if (data.visual) checkAnomaly(data.visual);
     });
 
     // F key handling moved to InputSystem for minigame triggering
@@ -313,7 +392,7 @@ export class AnomalySystem {
         type: anomaly.type,
         severity: anomaly.severity,
         location: { x: anomaly.x, y: anomaly.y },
-        isBackend: anomaly.isBackend
+        awake: anomaly.awake
       });
     }
   }

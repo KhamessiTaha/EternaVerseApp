@@ -97,7 +97,7 @@ export const scaleNavigationMethods = {
   // Rebuild the world at the current scale and drop the player at (x,y).
   _enterScale(x, y) {
     // Galactic-only entities must not linger at deeper scales.
-    this.anomalySystem.clearBackendVisuals();
+    this.anomalySystem.clearStoredVisuals();
     this.civilizationSystem.clearVisuals();
     this.cosmicEventSystem.clear();
     this.riftSpawnSystem.clear();
@@ -129,7 +129,7 @@ export const scaleNavigationMethods = {
     // Anomalies stay galactic; civs render at every scale (they're placed by
     // Kardashev type - Cosmic Scales Phase 2).
     if (this.world.scale === "galactic") {
-      this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
+      this.anomalySystem.renderStored(this.chunkSystem.loadedChunks);
     }
     this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
     this.artifactSystem.sync();

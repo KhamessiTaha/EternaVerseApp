@@ -144,7 +144,7 @@ export function pickTarget(origin, targets, { range = ASSIST_RANGE, coneRad = AS
 
 // --- Rift-spawn ------------------------------------------------------------
 
-// The escort a Critical anomaly fields, by severity. Below 4 the fabric
+// The escort an anomaly fields, by severity. Below 4 the fabric
 // hasn't torn far enough to crawl out of.
 export function siegeCompositionFor(severity) {
   const sev = Math.floor(severity || 0);

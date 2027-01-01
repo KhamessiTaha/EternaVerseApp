@@ -11,6 +11,7 @@ import { CHUNK_SIZE } from '../constants';
 import { BANDS, wonderKind } from '../world/wonders';
 import { SECTORS_PER_STEP, stepsFor, yearsPerStep } from '../world/travelConfig';
 import { PALETTE, FONTS } from './theme';
+import { mapMark, AWAKE_RING } from '../world/anomalyLook.js';
 import { Key } from './primitives';
 
 const SPACE = '#05060B';
@@ -118,22 +119,25 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
       });
     }
 
-    // Open tears: critical ones filled halpha, minor ones a halpha ring.
+    // Open tears: awake ones filled and pulsing, dormant ones a hollow ring;
+    // the mark grows with severity (world/anomalyLook.js).
     if (anomalies) {
+      const beat = 0.5 + 0.5 * Math.sin(performance.now() / (AWAKE_RING.periodMs / (2 * Math.PI)));
       anomalies.forEach((anomaly) => {
         const ax = centerX + (anomaly.x - player.x) * scale;
         const ay = centerY + (anomaly.y - player.y) * scale;
+        const mark = mapMark(anomaly);
 
         ctx.fillStyle = PALETTE.halpha;
-        ctx.globalAlpha = anomaly.isBackend ? 0.25 : 0.12;
+        ctx.globalAlpha = mark.pulse ? 0.15 + 0.2 * beat : 0.12;
         ctx.beginPath();
-        ctx.arc(ax, ay, 9, 0, Math.PI * 2);
+        ctx.arc(ax, ay, mark.r + 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
 
         ctx.beginPath();
-        ctx.arc(ax, ay, 4, 0, Math.PI * 2);
-        if (anomaly.isBackend) {
+        ctx.arc(ax, ay, mark.r, 0, Math.PI * 2);
+        if (mark.filled) {
           ctx.fill();
         } else {
           ctx.strokeStyle = PALETTE.halpha;
@@ -382,8 +386,8 @@ export const FullMapPanel = ({ isOpen, onClose, fullMapData, difficulty }) => {
       <div className="hud-text absolute bottom-7 left-10 text-[14px] text-star-2">
         <div className="hud-shade" style={{ left: -100, bottom: -80, width: 480, height: 460 }} />
         <div className="relative grid grid-cols-[16px_auto] gap-x-2.5 gap-y-1.5 items-center">
-          <span className="w-2.5 h-2.5 rounded-full bg-halpha justify-self-center" /><span>Critical tear</span>
-          <span className="w-2.5 h-2.5 rounded-full border-[1.5px] border-halpha justify-self-center" /><span>Minor tear</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-halpha justify-self-center" /><span>Awake tear</span>
+          <span className="w-2.5 h-2.5 rounded-full border-[1.5px] border-halpha justify-self-center" /><span>Dormant tear</span>
           <span className="w-2.5 h-2.5 rounded-full border-[1.5px] border-star-3 justify-self-center" /><span>Sealed</span>
           <span className="w-2 h-2 rotate-45 bg-oiii justify-self-center" /><span>A people</span>
           <span className="text-sodium text-[13px] leading-none justify-self-center">★</span><span>Wonder found</span>

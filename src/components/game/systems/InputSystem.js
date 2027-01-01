@@ -9,6 +9,7 @@ import { narrateOnce, pick, CURATOR, curatorReact } from "../narrator.js";
 import { markBeat } from "../firstSession.js";
 import { releaseAction } from "../world/lifeComet.js";
 import { dlog } from "../../../devLog.js";
+import { sceneForType } from "../content/anomalyCatalog.js";
 
 // Movement key presets, selected via the settings menu. AZERTY (ZQSD) is the
 // game's original binding; QWERTY gives the standard WASD cluster.
@@ -216,9 +217,8 @@ export class InputSystem {
       }
 
       // Verify the anomaly is still available (it might have been resolved
-      // between checks) - only backend anomalies have a fast map lookup;
-      // procedural ones were already filtered to unresolved in the scan above
-      if (nearestAnomaly.isBackend && !this.scene.anomalySystem.backendAnomalies.has(nearestAnomaly.id)) {
+      // between checks)
+      if (!this.scene.anomalySystem.has(nearestAnomaly.id, this.scene.chunkSystem?.loadedChunks)) {
         dlog('[Input] Anomaly no longer available (already resolved)');
         return;
       }
@@ -244,8 +244,8 @@ export class InputSystem {
       // Emit minigame start event (this will pause movement)
       this.scene.events.emit('minigame:start', { anomaly: nearestAnomaly });
 
-      // Map anomaly category to minigame scene
-      const gameScene = this.mapAnomalyToGame(nearestAnomaly.category);
+      // Each anomaly type has its own minigame (content/anomalyCatalog.js).
+      const gameScene = this.mapAnomalyToGame(nearestAnomaly.type);
 
       // Start minigame scene (this pauses the current scene)
       this.scene.scene.launch(gameScene, { anomaly: nearestAnomaly });
@@ -260,27 +260,16 @@ export class InputSystem {
   }
 
   /**
-   * Map anomaly category to minigame scene key. Any unrecognized/future
-   * category falls back to the generic timing game.
+   * Map an anomaly type to its minigame scene key. An unknown type throws:
+   * the catalog is the one list of kinds, so there is no generic fallback.
    */
-  mapAnomalyToGame(category) {
-    const mapping = {
-      gravitational: 'GravityWellScene',
-      stellar: 'CascadeReactionScene',
-      quantum: 'WaveformCollapseScene',
-      cosmological: 'ExpansionContainmentScene',
-      structural: 'StructuralRealignmentScene',
-      electromagnetic: 'PolarityBalanceScene',
-    };
-    return mapping[category] || 'QuantumStabilizerScene';
+  mapAnomalyToGame(type) {
+    return sceneForType(type);
   }
 
   /**
-   * Find the nearest interactable anomaly within range, across BOTH backend
-   * anomalies (this.scene.anomalySystem.backendAnomalies) and procedural
-   * anomalies (living inside loaded chunks) - normalized to a common shape
-   * so the rest of the interaction/minigame pipeline doesn't need to care
-   * which source an anomaly came from.
+   * Find the nearest anomaly within range, field or stored alike
+   * (AnomalySystem.all), in the shape the minigame pipeline expects.
    */
   findNearestAnomaly() {
     const INTERACTION_RANGE = 300; // World units
@@ -288,12 +277,8 @@ export class InputSystem {
     let nearest = null;
     let nearestDistance = INTERACTION_RANGE;
 
-    for (const anomaly of this.scene.anomalySystem.backendAnomalies.values()) {
-      if (!anomaly.location || typeof anomaly.location.x !== 'number' || typeof anomaly.location.y !== 'number') {
-        continue;
-      }
-
-      const distance = Phaser.Math.Distance.Between(player.x, player.y, anomaly.location.x, anomaly.location.y);
+    for (const anomaly of this.scene.anomalySystem.all(this.scene.chunkSystem?.loadedChunks)) {
+      const distance = Phaser.Math.Distance.Between(player.x, player.y, anomaly.x, anomaly.y);
       if (distance < nearestDistance) {
         nearestDistance = distance;
         nearest = {
@@ -301,31 +286,11 @@ export class InputSystem {
           type: anomaly.type,
           category: anomaly.category,
           severity: anomaly.severity,
-          location: { x: anomaly.location.x, y: anomaly.location.y },
-          isBackend: true,
+          location: { x: anomaly.x, y: anomaly.y },
+          awake: anomaly.awake,
+          origin: anomaly.origin,
         };
       }
-    }
-
-    if (this.scene.chunkSystem?.loadedChunks) {
-      this.scene.chunkSystem.loadedChunks.forEach((chunk) => {
-        chunk.anomalies.forEach((anomaly) => {
-          if (anomaly.resolved) return;
-
-          const distance = Phaser.Math.Distance.Between(player.x, player.y, anomaly.x, anomaly.y);
-          if (distance < nearestDistance) {
-            nearestDistance = distance;
-            nearest = {
-              id: anomaly.id,
-              type: anomaly.type,
-              category: anomaly.category,
-              severity: anomaly.severity,
-              location: { x: anomaly.x, y: anomaly.y },
-              isBackend: false,
-            };
-          }
-        });
-      });
     }
 
     if (nearest) {

@@ -30,7 +30,7 @@ export const firstLightMethods = {
     try { done = localStorage.getItem(this._firstLightKey()) === "done"; } catch { /* ignore */ }
     if (!fresh || done) return;
 
-    this.firstLightId = "0:0:9990";
+    this.firstLightId = "first-light"; // the server pays it once (sealedField)
     this.chunkSystem.forcedAnomaly = {
       chunkX: 0, chunkY: 0, x: 380, y: 300, id: this.firstLightId, severity: 1,
     };

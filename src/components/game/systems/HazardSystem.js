@@ -60,14 +60,9 @@ export class HazardSystem {
       }
     };
 
-    this.scene.chunkSystem.loadedChunks.forEach((chunk) => {
-      chunk.anomalies.forEach((a) => applyAnomaly(a.x, a.y, a.severity, a.category, a.resolved));
-    });
-    this.scene.anomalySystem.backendAnomalies.forEach((a) => {
-      if (typeof a.location?.x === "number") {
-        applyAnomaly(a.location.x, a.location.y, a.severity, a.category, false);
-      }
-    });
+    for (const a of this.scene.anomalySystem.all(this.scene.chunkSystem.loadedChunks)) {
+      applyAnomaly(a.x, a.y, a.severity, a.category, false);
+    }
 
     // Cap the SUMMED force so stacked anomalies can never out-pull thrust
     const total = Math.sqrt(fx * fx + fy * fy);

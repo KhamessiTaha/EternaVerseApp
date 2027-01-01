@@ -462,7 +462,7 @@ export const pick = (lines) =>
 // The Solar 2 signature: sometimes the entity simply talks. Shuffle-bag so
 // nothing repeats until the whole pool has been heard.
 
-const MUSINGS = [
+export const MUSINGS = [
   "{awe}Every atom in your hull was forged inside a dying star.{p}{dry} Try to bring them back in one piece.",
   "I've watched fourteen universes end.{p}{curious} This one is...{p} promising.{p}{amused} Don't quote me.",
   "Dark matter outweighs everything you can see five to one. Your people named it 'dark matter' and moved on. Remarkable.",
@@ -491,18 +491,18 @@ const MUSINGS = [
 
 // Mechanic teachings in the same voice - the Curator as reluctant tutor.
 // Interleaved with musings so idle chatter also quietly teaches the game.
-const TIPS = [
+export const TIPS = [
   "When two civilizations go to war, visit either one [G]. Arm a side, or make them stop. Both choices are remembered. Differently.",
   "Those amber shards drifting about are salvage. Fly through them; your hull mends. The universe litters, you profit.",
   "Hulls matter. The Bastion shrugs off anomaly exposure; the Tachyon is made of speed and regret. Choose in the Hangar.",
   "Your ship has one special ability on [SPACE]. Each hull's is different. The cooldown is not a suggestion.",
   "Treat a young civilization kindly and they may start worshipping you. Worshippers pay tribute. Gods have income streams.",
   "Objectives escalate: finish one and its successor asks more and pays more. The board never empties. I see to that.",
-  "MINOR anomalies are field turbulence - small, honest work. CRITICAL ones bend the universe's actual numbers. Hunt accordingly.",
+  "Dormant anomalies are field turbulence - small, honest work. The awake ones, ringed in red, are draining the universe as we speak. Hunt accordingly.",
   "That gamma readout by your velocity? Lorentz factor. Past 1.3, your engines fight your own mass. Einstein wins every argument.",
   "The universe keeps simulating while you're gone. Leave. Come back. Read what happened. Some call that neglect; I call it delegation.",
   "Uplifting an aggressive species can backfire in proportion to the aggression meter. It says so right on the panel. Read panels.",
-  "Critical anomalies pull. Gravitational ones drag you in; dark energy pushes you out. Your thrusters outmuscle both - barely.",
+  "Anomalies pull. Gravitational ones drag you in; dark energy pushes you out. Your thrusters outmuscle both, barely.",
   "New ships unlock through achievements. The locked ones in the Hangar tell you exactly what they want from you. Ambition, itemized.",
 ];
 

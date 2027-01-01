@@ -242,7 +242,7 @@ export function markBeat(id) {
 /** Derive the state beats from the live universe (called on every refresh). */
 export function syncUniverse(universe) {
   if (!state.active || !universe) return;
-  if ((universe.metrics?.anomaliesResolved || 0) > 0 || (universe.resolvedMinorAnomalies || []).length > 0) {
+  if ((universe.metrics?.anomaliesResolved || 0) > 0 || (universe.sealedField || []).length > 0) {
     markBeat('seal');
   }
   if ((universe.discoveries || []).length > 0) markBeat('scan');

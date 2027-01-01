@@ -117,12 +117,16 @@ const ENDINGS = [
 // Launch any anomaly minigame directly at a chosen severity - feel/difficulty
 // testing without hunting a matching anomaly. No server resolve (no reward).
 const MINIGAMES = [
-  { label: 'Gravity well (orbital)', key: 'GravityWellScene' },
-  { label: 'Waveform collapse (quantum)', key: 'WaveformCollapseScene' },
-  { label: 'Cascade reaction (stellar)', key: 'CascadeReactionScene' },
-  { label: 'Polarity balance (electromagnetic)', key: 'PolarityBalanceScene' },
-  { label: 'Expansion containment (cosmological)', key: 'ExpansionContainmentScene' },
-  { label: 'Structural realignment (structural)', key: 'StructuralRealignmentScene' },
+  { label: 'Gravity well (black hole merger)', key: 'GravityWellScene' },
+  { label: 'Einstein ring (dark matter, cosmic string)', key: 'EinsteinRingScene' },
+  { label: 'Cascade reaction (supernova chain)', key: 'CascadeReactionScene' },
+  { label: 'Waveform collapse (quantum fluctuation, tunneling)', key: 'WaveformCollapseScene' },
+  { label: 'Expansion containment (dark energy surge)', key: 'ExpansionContainmentScene' },
+  { label: 'Structural realignment (galactic collision)', key: 'StructuralRealignmentScene' },
+  { label: 'Polarity balance (magnetic reversal)', key: 'PolarityBalanceScene' },
+  { label: 'Fast radio burst (cosmic void)', key: 'FastRadioBurstScene' },
+  { label: 'Pulsar glitch', key: 'PulsarGlitchScene' },
+  { label: 'Strange matter (strangelet)', key: 'StrangeMatterScene' },
 ];
 
 // One action per line, plain text: this is a tool list, not a menu to admire.

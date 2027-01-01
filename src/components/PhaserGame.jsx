@@ -4,13 +4,7 @@ import { AuthContext } from "../context/AuthContext";
 import { getSettings, onSettingsChange } from "./game/settings.js";
 import { useToast } from "./ui/ToastProvider";
 import { UniverseSceneFactory } from "./game/scenes/UniverseScene";
-import { QuantumStabilizerScene } from "./game/scenes/QuantumStabilizerScene";
-import { GravityWellScene } from "./game/scenes/GravityWellScene";
-import { CascadeReactionScene } from "./game/scenes/CascadeReactionScene";
-import { WaveformCollapseScene } from "./game/scenes/WaveformCollapseScene";
-import { ExpansionContainmentScene } from "./game/scenes/ExpansionContainmentScene";
-import { StructuralRealignmentScene } from "./game/scenes/StructuralRealignmentScene";
-import { PolarityBalanceScene } from "./game/scenes/PolarityBalanceScene";
+import { SIM_SCENES } from "./game/scenes/simScenes";
 import SpeedLinesOverlay from "./game/ui/SpeedLinesOverlay";
 import { FullMapPanel } from "./game/ui/FullMapPanel";
 import { CodexPanel } from "./game/ui/CodexPanel";
@@ -51,7 +45,7 @@ import { stopMusic } from "./game/music";
 import { fontsReady } from "./game/ui/theme";
 import { setCurrentUniverse } from "./game/universeScope";
 
-const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onSeedLife, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, daily, dailyCelebration, setCelebration, leadGrant }) => {
+const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, onPurchaseUpgrade, onContactAction, onDevAction, onClaimMission, onEventReward, onSeedLife, onVesselLost, onSetDoctrine, onWarStrike, onBombardment, onPreviewEnding, onHarvest, onBuildArtifact, onRequestSurge, daily, dailyCelebration, setCelebration, leadGrant }) => {
   // Per-universe stores (opened markers, the Long Directive, lit spectrum
   // lines) key on this universe. Set during render - idempotent - so it is in
   // place before any effect below reads or writes them; cleared on the way out.
@@ -180,7 +174,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   };
 
   // Rumours (systems/RumourSystem.js) earned outside the scene: a sealed
-  // critical tear (leadGrant, from GameplayPage) and a finished Daily Survey.
+  // awake tear (leadGrant, from GameplayPage) and a finished Daily Survey.
   // The scene queues a grant itself if you're inside a galaxy right now.
   useEffect(() => {
     if (leadGrant) sceneRef.current?.grantRumour?.(leadGrant.source);
@@ -463,6 +457,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       onWarStrike,
       onBombardment,
       onHarvest,
+      onRequestSurge,
     });
 
     const container = document.getElementById("phaser-container");
@@ -487,13 +482,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       },
       scene: [
         SceneClass,
-        QuantumStabilizerScene,
-        GravityWellScene,
-        CascadeReactionScene,
-        WaveformCollapseScene,
-        ExpansionContainmentScene,
-        StructuralRealignmentScene,
-        PolarityBalanceScene,
+        ...SIM_SCENES,
       ]
     };
 

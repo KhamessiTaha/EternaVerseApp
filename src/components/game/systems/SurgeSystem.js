@@ -7,39 +7,45 @@
 // (full boost, a flourish, the Curator's rare approval). This is the rhythm
 // that keeps hours from blurring: calm -> alarm -> engage -> relief.
 //
-// Surge anomalies are just minor anomalies pushed into the loaded chunks, so
-// interaction / hazards / scanning all handle them with zero new plumbing; the
-// system tracks their ids to know when the cluster is contained.
-import { getChunkCoords, getChunkKey } from "../utils";
-import { ANOMALY_TYPES } from "../constants";
+// The server issues every surge (backend utils/surges.js): this system keeps
+// the rhythm and asks for one; the tears come back as awake stored anomalies,
+// so interaction, hazards, maps and scanning handle them like any other. The
+// server also stores two hidden reserve tears per surge; they surface after
+// 34 s if the surge is still open (world/surgeModel.js visibleStored), and that
+// reveal is the escalation. Spec: docs/superpowers/specs/2027-01-01-anomalies-design.md
 import { playSfx } from "../audio.js";
 import { musicCue } from "../music.js";
 import { narrate, pick, CURATOR } from "../narrator.js";
-import { surgeAnomalyId } from "../world/surgeIds.js";
+import { surgeRefused, tallySurge, clampSurgeCount } from "../world/surgeModel.js";
 
 const FIRST_SURGE_DELAY = 95000; // ms of settle time before the first surge
 const CALM_MIN = 80000;          // base calm between surges (scaled by stability)
 const CALM_MAX = 150000;
-const ESCALATE_AFTER = 34000;    // unresolved this long -> the tears spread
 const ABANDON_AFTER = 105000;    // give-up window if the player just leaves
 const CHECK_INTERVAL = 500;      // ms between (cheap) containment checks
-
-let surgeSeq = 0; // per-spawn counter, folded into the id (world/surgeIds.js)
 
 export class SurgeSystem {
   constructor(scene) {
     this.scene = scene;
-    this.active = null; // { ids:[], total, startedAt, escalated }
+    // { ids, reserveIds, surgeId, total, startedAt, escalated } once the
+    // server has opened it; { pending: true, total, ... } while a Cascade's
+    // request is in flight (so the Director reads it as running, not lost).
+    this.active = null;
+    this.pending = false; // an ambient request in flight
     this.nextAt = FIRST_SURGE_DELAY;
     this._lastCheck = 0;
     this.contained = 0;
     // How the last surge ended ("contained" | "fizzled"), null while one
     // runs: a Cascade Failure is only won by containing its surge.
     this.lastOutcome = null;
+    this._destroyed = false;
   }
 
   getSurge() {
     if (!this.active) return { active: false };
+    if (this.active.pending) {
+      return { active: true, total: this.active.total, resolved: 0, remaining: this.active.total, escalated: false };
+    }
     const { resolved, present } = this._tally();
     return { active: true, total: this.active.total, resolved, remaining: present, escalated: this.active.escalated };
   }
@@ -50,10 +56,11 @@ export class SurgeSystem {
 
   update(time) {
     if (this.active) {
+      if (this.active.pending) return;
       if (time - this._lastCheck > CHECK_INTERVAL) { this._lastCheck = time; this._tick(time); }
       return;
     }
-    if (time < this.nextAt) return;
+    if (this.pending || time < this.nextAt) return;
     if (!this._canSurge()) { this.nextAt = time + 15000; return; }
     this._begin(time);
   }
@@ -68,113 +75,103 @@ export class SurgeSystem {
       && this.scene.time.now > (s.player.invulnerableUntil || 0);
   }
 
+  // Ask the server for a surge around the player. Resolves to the response,
+  // or { ok: false } - never rejects (GameplayPage's handler swallows errors).
+  _request(extra = {}) {
+    const p = this.scene.player;
+    const ask = this.scene.onRequestSurge;
+    if (!ask || !p) return Promise.resolve({ ok: false });
+    return Promise.resolve(ask({ x: p.x, y: p.y, ...extra })).catch(() => ({ ok: false }));
+  }
+
   /**
    * Stage a surge on demand, larger than the ambient ones, for
-   * SituationDirector. Returns the spawned ids (empty if no loaded chunk was
-   * near enough to hold them, which the caller treats as "couldn't stage").
+   * SituationDirector. Returns how many live tears it asked for (the server
+   * opens exactly that many), or 0 if it can't stage one now.
    *
    * Kept separate from _begin so the ambient rhythm keeps its own cadence and
    * its own narration - a Cascade Failure is announced by the Director with a
-   * deadline, not by the routine surge line.
+   * deadline, not by the routine surge line. If the server refuses, the surge
+   * reads as fizzled (the Cascade is lost) with no narration.
    */
   forceSurge(count) {
-    if (this.active || !this._canSurge()) return [];
-    const stability = this._stability();
-    const ids = [];
-    for (let i = 0; i < count; i++) {
-      const id = this._spawnOne(stability);
-      if (id) ids.push(id);
-    }
-    if (ids.length === 0) return [];
-
-    this.active = { ids, total: ids.length, startedAt: this.scene.time.now, escalated: false };
+    if (this.active || this.pending || !this._canSurge()) return 0;
+    const n = clampSurgeCount(count);
+    const now = this.scene.time.now;
+    this.active = { pending: true, ids: [], reserveIds: [], total: n, startedAt: now, escalated: false };
     this.lastOutcome = null;
     // Push the next ambient surge out so the player isn't fighting two.
-    this.nextAt = this.scene.time.now + CALM_MAX;
-    return ids;
+    this.nextAt = now + CALM_MAX;
+    this._request({ count: n, reason: "cascade" }).then((data) => {
+      if (this._destroyed || !this.active?.pending) return;
+      if (!data?.ok || !data.tears?.length) {
+        this.active = null;
+        this.lastOutcome = "fizzled";
+        return;
+      }
+      this._open(data);
+    });
+    return n;
   }
 
   _begin(time) {
-    const stability = this._stability();
-    const count = 3 + Math.floor((1 - stability) * 3); // 3..6, worse when unstable
-    const ids = [];
-    for (let i = 0; i < count; i++) {
-      const id = this._spawnOne(stability);
-      if (id) ids.push(id);
-    }
-    if (ids.length === 0) { this.nextAt = time + 20000; return; } // no loaded chunk near - retry soon
-
-    this.active = { ids, total: ids.length, startedAt: time, escalated: false };
-    this.lastOutcome = null;
-    playSfx("surgeAlarm");
-    this.scene.cameras.main.flash(260, 90, 30, 40, false);
-    narrate(pick(CURATOR.surge.start), "warning");
-  }
-
-  // Spawn one surge anomaly in a ring around the player, pushed into its chunk.
-  _spawnOne(stability) {
-    const p = this.scene.player;
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 420 + Math.random() * 440;
-    const x = p.x + Math.cos(angle) * dist;
-    const y = p.y + Math.sin(angle) * dist;
-
-    const { chunkX, chunkY } = getChunkCoords(x, y);
-    const chunk = this.scene.chunkSystem.loadedChunks.get(getChunkKey(chunkX, chunkY));
-    if (!chunk) return null;
-
-    const type = ANOMALY_TYPES[Math.floor(Math.random() * ANOMALY_TYPES.length)];
-    // Higher severity when the universe is already unstable.
-    const roll = Math.random() + (1 - stability) * 0.6;
-    const severity = roll > 1.1 ? 3 : roll > 0.65 ? 2 : 1;
-    const id = surgeAnomalyId(chunkX, chunkY, Date.now(), surgeSeq++);
-
-    const anomaly = this.scene.anomalySystem.createAnomaly(x, y, type, severity, id, false);
-    anomaly.surge = true;
-    chunk.anomalies.push(anomaly);
-    this.scene.anomalySystem.discoveredAnomalies.add(id);
-    return id;
-  }
-
-  // How many of the surge's anomalies are resolved vs still present in-world.
-  _tally() {
-    const resolvedSet = this.scene.anomalySystem.resolvedAnomalies;
-    let resolved = 0;
-    let present = 0;
-    const live = new Set();
-    this.scene.chunkSystem.loadedChunks.forEach((chunk) => {
-      for (const a of chunk.anomalies) if (a.surge && !a.resolved) live.add(a.id);
+    this.pending = true;
+    this._request().then((data) => {
+      if (this._destroyed) return;
+      this.pending = false;
+      if (this.active) return; // a Cascade got there first
+      if (!data?.ok || !data.tears?.length) { this.nextAt = surgeRefused(this.scene.time.now ?? time); return; }
+      this._open(data);
+      playSfx("surgeAlarm");
+      this.scene.cameras.main.flash(260, 90, 30, 40, false);
+      narrate(pick(CURATOR.surge.start), "warning");
     });
-    for (const id of this.active.ids) {
-      if (resolvedSet.has(id)) resolved += 1;
-      else if (live.has(id)) present += 1;
-      // else: fled/unloaded - counts as neither
-    }
-    return { resolved, present };
+  }
+
+  // The server opened a surge: track its tears and show them now (not on the
+  // next React render), so the first containment check already sees them.
+  _open(data) {
+    const live = data.tears.filter((t) => !t.reserve).map((t) => t.id);
+    this.active = {
+      ids: live,
+      reserveIds: data.tears.filter((t) => t.reserve).map((t) => t.id),
+      surgeId: data.surgeId,
+      total: live.length,
+      startedAt: this.scene.time.now,
+      escalated: false,
+    };
+    this.lastOutcome = null;
+    if (data.universe) this.scene.updateFromUniverse?.(data.universe);
+  }
+
+  // How many of the surge's tears are sealed vs still out there.
+  _tally() {
+    const anomalies = this.scene.anomalySystem;
+    return tallySurge(this.active.ids, anomalies.resolvedAnomalies, new Set(anomalies.stored.keys()));
   }
 
   _tick(time) {
-    const { resolved, present } = this._tally();
+    // The reserve tears surfacing is the escalation: count them in, sound it.
+    if (!this.active.escalated) {
+      const stored = this.scene.anomalySystem.stored;
+      const revealed = this.active.reserveIds.filter((id) => stored.has(id));
+      if (revealed.length > 0) {
+        this.active.escalated = true;
+        this.active.ids.push(...revealed);
+        this.active.total += revealed.length;
+        playSfx("surgeAlarm");
+        narrate(pick(CURATOR.surge.escalate), "warning");
+      }
+    }
 
+    const { resolved, present } = this._tally();
     if (present === 0) {
       // No tears left in-world: contained if the player sealed them all.
       if (resolved >= this.active.total) this._contain();
       else this._fizzle();
       return;
     }
-
-    if (!this.active.escalated && time - this.active.startedAt > ESCALATE_AFTER) {
-      this.active.escalated = true;
-      const stability = this._stability();
-      for (let i = 0; i < 2; i++) {
-        const id = this._spawnOne(stability);
-        if (id) { this.active.ids.push(id); this.active.total += 1; }
-      }
-      playSfx("surgeAlarm");
-      narrate(pick(CURATOR.surge.escalate), "warning");
-    } else if (time - this.active.startedAt > ABANDON_AFTER) {
-      this._fizzle();
-    }
+    if (time - this.active.startedAt > ABANDON_AFTER) this._fizzle();
   }
 
   _contain() {
@@ -202,5 +199,7 @@ export class SurgeSystem {
     this.nextAt = time + calm;
   }
 
-  destroy() {}
+  destroy() {
+    this._destroyed = true;
+  }
 }

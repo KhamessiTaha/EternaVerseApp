@@ -31,8 +31,8 @@ test("morph subtype lists cover exactly the galaxy classes", () => {
 });
 
 test("KNOWN_CLASS_COUNT includes anomaly types", () => {
-  // 19 object classes + 10 anomaly types from ANOMALY_TYPE_MAP
-  assert.equal(KNOWN_CLASS_COUNT, 29);
+  // 19 object classes + 12 anomaly types from ANOMALY_TYPE_MAP
+  assert.equal(KNOWN_CLASS_COUNT, 31);
 });
 
 test("getClassInfo returns entry or null", () => {

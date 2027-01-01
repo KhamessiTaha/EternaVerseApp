@@ -161,12 +161,13 @@ export class SituationDirector {
   _stage_cascade(def) {
     const stability = this.scene.universe?.currentState?.stabilityIndex ?? 1;
     const tears = def.tearsFor(stability);
-    const ids = this.scene.surgeSystem?.forceSurge?.(tears);
-    if (!ids || ids.length === 0) return null;
+    // The server opens the tears (it caps the count); n is what it will open.
+    const n = this.scene.surgeSystem?.forceSurge?.(tears);
+    if (!n) return null;
 
     const p = this.scene.player;
     return {
-      brief: def.brief(ids.length),
+      brief: def.brief(n),
       x: p.x,
       y: p.y,
       // The running count, so the banner can say 3/6 instead of restating the

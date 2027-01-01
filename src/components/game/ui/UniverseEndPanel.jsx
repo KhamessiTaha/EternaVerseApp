@@ -39,7 +39,7 @@ function summarise(universe) {
   if (universe?.chronicle) {
     // Heal one field. Chronicles written before the fix counted contained
     // anomalies by filtering universe.anomalies, which is pruned as the sim
-    // runs and never held minor anomalies at all - so they froze a 0 for
+    // runs and never held field anomalies at all - so they froze a 0 for
     // players who had contained dozens. metrics.anomaliesResolved is monotonic
     // and still on the document, so an already-ended universe can be repaired
     // at read time instead of needing a migration.
@@ -64,7 +64,7 @@ function summarise(universe) {
       civId: l.civId, designation: l.designation,
     })),
     // metrics, not a filter over universe.anomalies: resolved anomalies get
-    // pruned as the sim runs, and minor anomalies never enter that array at
+    // pruned as the sim runs, and field anomalies never enter that array at
     // all. Filtering it reported 0 to players who had contained dozens.
     anomaliesResolved: universe?.metrics?.anomaliesResolved || 0,
     interventions: universe?.metrics?.playerInterventions || 0,

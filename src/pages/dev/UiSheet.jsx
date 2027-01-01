@@ -210,7 +210,7 @@ const VIEWS = {
         <SectionTitle>Readings</SectionTitle>
         <StatLine label="Galaxies" value="1.2 billion" />
         <StatLine label="Peoples alive" value="3, one yours" />
-        <StatLine label="Critical tears" value="2 open" valueClass="text-halpha" />
+        <StatLine label="Awake tears" value="2" valueClass="text-halpha" />
         <div className="mt-6"><Meter label="Ascension" value={42} color="sodium" /></div>
         <div className="mt-6 flex gap-3 items-center">
           <StatusPill label="Running" color="oiii" /><StatusPill label="Paused" color="sodium" /><StatusPill label="Ended" color="halpha" />

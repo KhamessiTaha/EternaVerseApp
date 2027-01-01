@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHUNK_SIZE } from '../constants';
 import { getSettings, onSettingsChange, MINIMAP_SIZES } from '../settings.js';
 import { PALETTE } from './theme';
+import { mapMark, AWAKE_RING } from '../world/anomalyLook.js';
 import { Key } from './primitives';
 
 // The radar in the Spectral lines palette: starlight on near-black, tears in
@@ -79,18 +80,28 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
         const ax = centerX + (anomaly.x - player.x) * scale;
         const ay = centerY + (anomaly.y - player.y) * scale;
         if (ax < 0 || ax > size || ay < 0 || ay > size) return;
+        // Awake: filled and pulsing. Dormant: hollow. Size from severity.
+        const mark = mapMark(anomaly);
+        const r = mark.r * 0.7;
 
-        ctx.fillStyle = anomaly.isBackend ? PALETTE.halpha : PALETTE.star3;
         ctx.beginPath();
-        ctx.arc(ax, ay, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(ax, ay, r, 0, Math.PI * 2);
+        if (mark.filled) {
+          ctx.fillStyle = PALETTE.halpha;
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = PALETTE.star3;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
 
-        if (anomaly.isBackend) {
+        if (mark.pulse) {
+          const beat = 0.5 + 0.5 * Math.sin(performance.now() / (AWAKE_RING.periodMs / (2 * Math.PI)));
           ctx.strokeStyle = PALETTE.halpha;
           ctx.lineWidth = 1;
-          ctx.globalAlpha = 0.5;
+          ctx.globalAlpha = 0.25 + 0.4 * beat;
           ctx.beginPath();
-          ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+          ctx.arc(ax, ay, r + 2 + beat * 1.5, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
@@ -179,7 +190,7 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
 
   if (!minimapData) return null;
 
-  const activeBackend = (minimapData.anomalies || []).filter((a) => a.isBackend).length;
+  const activeAwake = (minimapData.anomalies || []).filter((a) => a.awake).length;
 
   return (
     <div className="pointer-events-auto flex flex-col items-center">
@@ -187,9 +198,9 @@ export const MinimapPanel = ({ minimapData, onMapToggle }) => {
         <canvas ref={canvasRef} width={size} height={size} className="rounded-full" />
       </div>
       <div className="mt-2 flex items-center gap-3 font-cond text-[14px]">
-        {activeBackend > 0 && (
-          <span className="text-halpha tabular-nums" title="Critical tears in the fabric, marked red on the radar">
-            {activeBackend} {activeBackend === 1 ? 'tear' : 'tears'}
+        {activeAwake > 0 && (
+          <span className="text-halpha tabular-nums" title="Awake tears draining the fabric, filled red on the radar">
+            {activeAwake} awake
           </span>
         )}
         <button

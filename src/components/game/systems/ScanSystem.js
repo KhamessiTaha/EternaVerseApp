@@ -215,34 +215,29 @@ export class ScanSystem {
           },
         });
       }
-      for (const anom of chunk.anomalies) {
-        if (anom.resolved || this.scannedIds.has(`scan:${anom.id}`)) continue;
-        out.push(this._anomalyCandidate(anom.id, anom.x, anom.y, anom.type, anom.severity, false));
-      }
     });
 
-    this.scene.anomalySystem.backendAnomalies.forEach((anom) => {
-      if (!anom.visual || this.scannedIds.has(anom.id)) return;
-      out.push(this._anomalyCandidate(anom.id, anom.location.x, anom.location.y, anom.type, anom.severity, true));
-    });
+    for (const anom of this.scene.anomalySystem.all(this.scene.chunkSystem.loadedChunks)) {
+      if (!anom.visual) continue;
+      const c = this._anomalyCandidate(anom.id, anom.x, anom.y, anom.type, anom.severity, anom.awake);
+      if (!this.scannedIds.has(c.id)) out.push(c);
+    }
 
     return out;
   }
 
-  _anomalyCandidate(id, x, y, type, severity, isBackend) {
+  _anomalyCandidate(id, x, y, type, severity, awake) {
     const label = ANOMALY_TYPE_MAP[type]?.label ?? type;
-    // Procedural anomaly ids collide with nothing server-side but are never
-    // sent there anyway (GameplayPage routes them by the ":" convention);
-    // prefix their scan-tracking key so a resolved+rescanned chunk regen
-    // can't confuse them with object ids.
+    // Field anomalies regenerate with their chunk; prefix their scan-tracking
+    // key so a resealed and rescanned chunk can't confuse them with object ids.
     return {
-      id: isBackend ? id : `scan:${id}`, x, y,
+      id: awake ? id : `scan:${id}`, x, y,
       discovery: {
         id, name: `Anomaly · ${label}`, category: "anomaly",
         objectClass: type, rarity: severity >= 4 ? "rare" : severity >= 3 ? "uncommon" : "common",
         research: ANOMALY_SCAN_BASE * Math.max(1, Math.floor(severity || 1)),
         location: { x, y },
-        isBackend,
+        awake,
       },
     };
   }

@@ -157,6 +157,23 @@ const SFX = {
   minigameMiss: () => tone({ freq: 170, end: 90, type: "sawtooth", dur: 0.2, vol: 0.16 }),
   minigameWin: () => notes([523.25, 659.25, 783.99, 1046.5], { spacing: 0.1, vol: 0.18 }),
   minigameLose: () => notes([392, 311.13, 233.08], { spacing: 0.13, type: "sawtooth", vol: 0.12 }),
+  // The anomaly games' own sounds (minigames/, mapped by hostMath.sfxKey).
+  mgTick: () => { tone({ freq: 2100, type: "square", dur: 0.035, vol: 0.07 }); tone({ freq: 700, dur: 0.06, vol: 0.12 }); },
+  mgHit: () => { tone({ freq: 880, dur: 0.14, vol: 0.15 }); tone({ freq: 1320, dur: 0.2, vol: 0.07, at: 0.03 }); },
+  mgHit2: () => tone({ freq: 740, dur: 0.12, vol: 0.12 }),
+  mgThud: () => tone({ freq: 90, end: 45, dur: 0.3, vol: 0.24 }),
+  mgGlitch: () => { tone({ freq: 300, end: 1200, type: "square", dur: 0.25, vol: 0.07 }); tone({ freq: 1200, end: 240, type: "triangle", dur: 0.2, vol: 0.06, at: 0.05 }); },
+  mgSnap: () => { tone({ freq: 1568, type: "triangle", dur: 0.09, vol: 0.1 }); tone({ freq: 2093, dur: 0.14, vol: 0.07, at: 0.04 }); },
+  mgQuench: () => tone({ freq: 520, end: 980, type: "triangle", dur: 0.1, vol: 0.1 }),
+  mgSpore: () => tone({ freq: 240, end: 620, dur: 0.5, vol: 0.09 }),
+  mgBurn: () => { tone({ freq: 70 + Math.random() * 20, type: "sawtooth", dur: 0.16, vol: 0.04 }); tone({ freq: 140, type: "triangle", dur: 0.08, vol: 0.03 }); },
+  mgLock: () => { tone({ freq: 660, dur: 0.18, vol: 0.1 }); tone({ freq: 990, dur: 0.3, vol: 0.07, at: 0.08 }); },
+  mgMilestone: () => notes([784, 988, 1175], { spacing: 0.05, dur: 0.22, type: "sine", vol: 0.09 }),
+  // A dispersed burst sweeps from high to low; the smear sets its length.
+  mgChirp: (dur = 0.2) => tone({ freq: 2400, end: 300, dur, vol: 0.1 }),
+  mgBuzz: () => tone({ freq: 120, type: "square", dur: 0.25, vol: 0.045 }),
+  mgReady: () => tone({ freq: 440, type: "triangle", dur: 0.12, vol: 0.07 }),
+  mgGo: () => { tone({ freq: 880, type: "triangle", dur: 0.16, vol: 0.09 }); tone({ freq: 1320, dur: 0.22, vol: 0.06, at: 0.05 }); },
   explosion: () => {
     burst({ dur: 0.5, vol: 0.28, filter: 420 });
     tone({ freq: 60, end: 34, dur: 0.5, vol: 0.3 });

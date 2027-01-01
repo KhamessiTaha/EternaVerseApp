@@ -105,8 +105,9 @@ export const reportTravelKeepalive = (universeId, playerPosition, travel) => {
   }
 };
 
-// Resolve a backend anomaly; accuracy (0-100) is the minigame performance
-// grade that scales the reward server-side.
+// Resolve any anomaly - field, flare or surge tear; the server tells them
+// apart by id. accuracy (0-100) is the minigame performance grade that
+// scales the reward server-side.
 export const resolveAnomaly = async (universeId, anomalyId, accuracy) => {
   try {
     const res = await axios.post(
@@ -143,19 +144,20 @@ export const submitDiscoveries = async (universeId, discoveries) => {
   }
 };
 
-// Resolve a MINOR (chunk-seeded) anomaly - server validates the
-// deterministic id, dedups, and computes rewards + mission credit.
-export const resolveMinorAnomaly = async (universeId, anomalyId, severity, accuracy) => {
+// Ask the server to open a surge (a ring of awake tears) around (x, y).
+// reason "cascade" (a Cascade Failure situation) skips the minute-long gap
+// between surges; "dev" does too, for admins. Throws when refused.
+export const requestSurge = async (universeId, { x, y, count, reason } = {}) => {
   try {
     const res = await axios.post(
-      `${API_URL}/${universeId}/resolve-minor`,
-      { anomalyId, severity, accuracy },
+      `${API_URL}/${universeId}/surge`,
+      { x, y, count, reason },
       getAuthHeaders()
     );
     return res.data;
   } catch (error) {
     console.error(
-      "Error resolving minor anomaly:",
+      "Error requesting surge:",
       error.response?.data || error.message
     );
     throw error;

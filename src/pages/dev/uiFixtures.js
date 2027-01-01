@@ -137,9 +137,9 @@ export const minimapData = {
   currentChunk: { chunkX: 0, chunkY: 0 },
   loadedChunks: {},
   anomalies: [
-    { x: -900, y: -1100, isBackend: true },
-    { x: 1200, y: 1000, isBackend: true },
-    { x: -300, y: 500, isBackend: false },
+    { x: -900, y: -1100, severity: 4, awake: true },
+    { x: 1200, y: 1000, severity: 2, awake: true },
+    { x: -300, y: 500, severity: 1, awake: false },
   ],
   civs: [{ x: 1400, y: -700, type: 'Type1' }],
   events: [{ x: -400, y: 300, kind: 'lifeComet' }],
@@ -205,9 +205,9 @@ export const fullMapData = {
     a: { chunkX: -1, chunkY: -1 }, b: { chunkX: 0, chunkY: -1 }, c: { chunkX: -1, chunkY: 0 }, d: { chunkX: 0, chunkY: 0 },
   },
   anomalies: [
-    { x: 2600, y: -1400, isBackend: true },
-    { x: -3200, y: 900, isBackend: false },
-    { x: 1200, y: 2800, isBackend: false },
+    { x: 2600, y: -1400, severity: 5, awake: true },
+    { x: -3200, y: 900, severity: 2, awake: false },
+    { x: 1200, y: 2800, severity: 3, awake: false },
   ],
   resolvedAnomalies: [{ x: -900, y: -2400 }, { x: 3600, y: 1800 }],
   civs: [

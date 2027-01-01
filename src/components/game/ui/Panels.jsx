@@ -8,6 +8,7 @@ import { hintRows } from '../teach/hintRows.js';
 import { useGenesis } from './useGenesis';
 import { stabilityWord } from './theme';
 import { eraLine, ageParts, travelLine, countWords } from './hudCopy';
+import { visibleStored } from '../world/surgeModel.js';
 
 const STATUS_COLOR = { running: 'oiii', paused: 'sodium', ended: 'halpha' };
 
@@ -24,7 +25,7 @@ const ascensionProgress = (civ) => {
 // The ambient half of the unified anomaly model: as the universe's stability
 // falls, the fabric frays and more field anomalies spawn around the player
 // (ChunkSystem turbulence). This turns the raw stability number into the same
-// language as the "Critical" (authored) anomalies - one threat, two tiers.
+// language as the awake anomalies that drain it - one threat, two states.
 // The word is the stability meter's own; its colour is what it means.
 const FABRIC_COLOR = { holding: 'text-hbeta', rippling: 'text-star', fraying: 'text-sodium', tearing: 'text-halpha' };
 const fabricState = (stabilityIndex) => {
@@ -102,7 +103,8 @@ export const Console = ({ universe, stats }) => {
   const advancedCivs = civs.filter((c) => !c.extinct && c.type !== 'Type0').length;
   const civsCreated = cs.civilizationsCreated || 0;
   const civsExtinct = cs.civilizationsExtinct || 0;
-  const activeBackendAnomalies = universe?.anomalies?.filter((a) => !a.resolved).length || 0;
+  // Awake tears: the stored ones the scene shows (reserve tears only once due).
+  const awakeTears = visibleStored(universe?.anomalies, Date.now()).length;
 
   const chosen = civs.find((c) => c.id === universe?.chosenCivId && !c.extinct);
   const fabric = fabricState(cs.stabilityIndex);
@@ -158,14 +160,14 @@ export const Console = ({ universe, stats }) => {
 
       {/* Research lives in the headline ResearchCounter (top-left) - the
           currency gets one authoritative readout, not two. */}
-      {stats && (stats.discovered > 0 || activeBackendAnomalies > 0) && (
+      {stats && (stats.discovered > 0 || awakeTears > 0) && (
         <ConsoleSection title="Mission">
           <StatLine label="Discovered" value={stats.discovered} />
           <StatLine label="Resolved" value={stats.resolved} />
           <StatLine
-            label="Tears open"
-            value={activeBackendAnomalies}
-            valueClass={activeBackendAnomalies > 0 ? 'text-halpha' : 'text-star-2'}
+            label="Awake tears"
+            value={awakeTears}
+            valueClass={awakeTears > 0 ? 'text-halpha' : 'text-star-2'}
           />
           <StatLine label="Fabric" value={fabric.label} valueClass={fabric.cls} />
         </ConsoleSection>

@@ -17,7 +17,7 @@ export const mapLayersMethods = {
       this.player,
       this.currentChunk,
       this.chunkSystem.loadedChunks,
-      this.anomalySystem.backendAnomalies,
+      this.anomalySystem,
       this.anomalySystem.resolvedAnomalies,
       this.civilizationSystem.getMapMarkers(),
       // Works go on the map too - a beacon you raised an hour ago is only

@@ -142,7 +142,7 @@ const WondersTab = ({ found, leads }) => {
         </h4>
         {leads.length === 0 ? (
           <p className="mt-2 font-serif text-[15px] leading-relaxed text-star-2">
-            No leads right now. The Curator passes one on when you find a Wonder, seal a critical tear or finish the
+            No leads right now. The Curator passes one on when you find a Wonder, seal an awake tear or finish the
             Daily Survey.
           </p>
         ) : (

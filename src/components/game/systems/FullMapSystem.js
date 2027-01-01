@@ -3,7 +3,7 @@ export class FullMapSystem {
     this.scene = scene;
   }
 
-  render(player, currentChunk, loadedChunks, backendAnomalies, resolvedAnomalies, civMarkers = [], eventMarkers = [], hunt = null) {
+  render(player, currentChunk, loadedChunks, anomalySystem, resolvedAnomalies, civMarkers = [], eventMarkers = [], hunt = null) {
     // Just send data to React
     if (this.scene.onFullMapUpdate) {
       this.scene.onFullMapUpdate({
@@ -17,7 +17,7 @@ export class FullMapSystem {
           chunkY: currentChunk.chunkY
         },
         loadedChunks: this.formatLoadedChunks(loadedChunks),
-        anomalies: this.formatActiveAnomalies(loadedChunks, backendAnomalies),
+        anomalies: this.formatActiveAnomalies(loadedChunks, anomalySystem),
         resolvedAnomalies: this.formatResolvedAnomalies(loadedChunks, resolvedAnomalies),
         civs: civMarkers,
         events: eventMarkers,
@@ -40,46 +40,17 @@ export class FullMapSystem {
     return formatted;
   }
 
-  formatActiveAnomalies(loadedChunks, backendAnomalies) {
-    const allAnomalies = [];
-    
-    // Collect procedural anomalies from loaded chunks
-    if (loadedChunks) {
-      loadedChunks.forEach((chunk) => {
-        if (chunk.anomalies && Array.isArray(chunk.anomalies)) {
-          chunk.anomalies.forEach(anomaly => {
-            if (!anomaly.resolved) {
-              allAnomalies.push({
-                x: anomaly.x,
-                y: anomaly.y,
-                isBackend: false
-              });
-            }
-          });
-        }
-      });
-    }
-    
-    // Collect backend anomalies
-    if (backendAnomalies) {
-      backendAnomalies.forEach((backendAnomaly) => {
-        if (backendAnomaly.visual && !backendAnomaly.visual.resolved) {
-          allAnomalies.push({
-            x: backendAnomaly.location?.x || backendAnomaly.visual.x,
-            y: backendAnomaly.location?.y || backendAnomaly.visual.y,
-            isBackend: true
-          });
-        }
-      });
-    }
-    
-    return allAnomalies;
+  // Every anomaly the player could see: field ones in loaded chunks, stored
+  // ones whose chunk is loaded (AnomalySystem.all).
+  formatActiveAnomalies(loadedChunks, anomalySystem) {
+    return (anomalySystem?.all(loadedChunks) ?? [])
+      .filter((a) => a.visual)
+      .map(({ x, y, severity, awake }) => ({ x, y, severity, awake }));
   }
-
   formatResolvedAnomalies(loadedChunks, resolvedAnomalies) {
     const resolved = [];
     
-    // Collect resolved procedural anomalies from loaded chunks
+    // Collect sealed field anomalies from loaded chunks
     if (loadedChunks) {
       loadedChunks.forEach((chunk) => {
         if (chunk.anomalies && Array.isArray(chunk.anomalies)) {
@@ -88,7 +59,8 @@ export class FullMapSystem {
               resolved.push({
                 x: anomaly.x,
                 y: anomaly.y,
-                isBackend: false
+                severity: anomaly.severity,
+                awake: false
               });
             }
           });
@@ -96,8 +68,8 @@ export class FullMapSystem {
       });
     }
     
-    // Note: Backend resolved anomalies are already removed from backendAnomalies Map
-    // We'd need to track them separately if we want to show them on the map
+    // Stored (awake) anomalies leave the roster once sealed, so only field
+    // ones show as resolved marks.
     
     return resolved;
   }

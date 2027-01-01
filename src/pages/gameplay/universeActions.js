@@ -5,7 +5,7 @@
 // harvesting, building and dev actions. Plain functions, not a hook - built
 // fresh each render like the handlers they were.
 import { dlog } from "../../devLog";
-import { purchaseUpgrade, contactCivilization, respondPetition, devAction, claimMission, claimEventReward, seedLife, registerVesselLost, setDoctrine, reportHarvest, placeArtifact } from "../../api/universeApi";
+import { purchaseUpgrade, contactCivilization, respondPetition, devAction, claimMission, claimEventReward, seedLife, registerVesselLost, setDoctrine, reportHarvest, placeArtifact, requestSurge } from "../../api/universeApi";
 import { materialById } from "../../components/game/world/materials";
 import { artifactById } from "../../components/game/content/artifacts";
 import { playSfx } from "../../components/game/audio";
@@ -196,6 +196,19 @@ export function universeActions({ id, setUniverse, toast, announceAchievements }
     return data;
   };
 
+  // SurgeSystem asks the server to open a surge around the ship. Never throws:
+  // a refusal (one is already open, or the last was under a minute ago) comes
+  // back as { ok: false } and the scene retries later.
+  const handleRequestSurge = async (payload) => {
+    try {
+      const data = await requestSurge(id, payload);
+      if (data.ok && data.universe) setUniverse(data.universe);
+      return data;
+    } catch (err) {
+      return { ok: false, status: err.response?.status, error: err.response?.data?.error };
+    }
+  };
+
   // Admin dev/test actions - server re-validates the admin flag per request
   const handleDevAction = async (action, payload) => {
     try {
@@ -221,5 +234,6 @@ export function universeActions({ id, setUniverse, toast, announceAchievements }
     handleHarvest,
     handleBuildArtifact,
     handleDevAction,
+    handleRequestSurge,
   };
 }

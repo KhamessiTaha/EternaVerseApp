@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import seedrandom from 'seedrandom';
-import { CHUNK_SIZE, ANOMALY_SPAWN_CHANCE, ANOMALIES_PER_CHUNK, ANOMALY_TYPES } from '../constants';
+import { CHUNK_SIZE, ANOMALY_TYPES, ANOMALY_TYPE_MAP } from '../constants';
+import { fieldChunk, fieldPresent } from '../world/fieldAnomalies.js';
 import { getChunkKey } from '../utils';
 import { generateScaleObjects } from '../world/worldScales.js';
 import { cosmicProfile } from '../world/cosmicProfile.js';
@@ -112,15 +113,14 @@ export class ChunkSystem {
 
     this.generateSalvage(chunk, chunkX, chunkY, seed);
 
-    // Procedural anomalies only at the galactic scale for now - their ids are
-    // "chunkX:chunkY:index" and would collide across scales (Cosmic Scales
-    // Phase 1 keeps anomaly/civ gameplay at the top scale). Ambient turbulence
-    // scales inversely with the universe's stability: a failing cosmos frays
-    // and spawns more field anomalies around the player.
-    const chunkSeed = seed + getChunkKey(chunkX, chunkY);
-    const rng = seedrandom(chunkSeed);
-    if (scale === "galactic" && rng() < Math.min(0.95, ANOMALY_SPAWN_CHANCE * cp.turbulence)) {
-      this.generateProceduralAnomalies(chunk, chunkX, chunkY, rng);
+    // Field anomalies only at the galactic scale (Cosmic Scales keeps
+    // anomaly/civ gameplay at the top scale). They come from the universe seed
+    // on their own stream (world/fieldAnomalies.js), which the server re-derives
+    // to verify a seal. Turbulence scales inversely with the universe's
+    // stability: a failing cosmos frays and shows more of them.
+    if (scale === "galactic") {
+      const field = fieldChunk(seed, chunkX, chunkY);
+      if (fieldPresent(field.presence, cp.turbulence)) this.generateProceduralAnomalies(chunk, field.anomalies);
     }
 
     // Scripted First Light anomaly: a guaranteed gentle tear right by spawn so a
@@ -308,19 +308,11 @@ export class ChunkSystem {
     return entry;
   }
 
-  generateProceduralAnomalies(chunk, chunkX, chunkY, rng) {
-    const anomalyCount = Math.floor(rng() * ANOMALIES_PER_CHUNK) + 1;
-
-    for (let i = 0; i < anomalyCount; i++) {
-      const type = ANOMALY_TYPES[Math.floor(rng() * ANOMALY_TYPES.length)];
-      const severity = Math.floor(rng() * 3) + 1;
-      const x = chunkX * CHUNK_SIZE + rng() * CHUNK_SIZE;
-      const y = chunkY * CHUNK_SIZE + rng() * CHUNK_SIZE;
-      const anomalyId = `${chunkX}:${chunkY}:${i}`;
-
+  generateProceduralAnomalies(chunk, fieldAnomalies) {
+    for (const { id: anomalyId, type, severity, x, y } of fieldAnomalies) {
       if (this.anomalySystem.resolvedAnomalies.has(anomalyId)) continue;
 
-      const anomaly = this.anomalySystem.createAnomaly(x, y, type, severity, anomalyId, false);
+      const anomaly = this.anomalySystem.createAnomaly(x, y, { ...ANOMALY_TYPE_MAP[type], type }, severity, anomalyId, false);
       chunk.anomalies.push(anomaly);
 
       if (!this.anomalySystem.discoveredAnomalies.has(anomalyId)) {

@@ -1,6 +1,6 @@
 // src/components/game/systems/RiftSpawnSystem.js
 //
-// Rift sieges: severity-4+ Critical anomalies field an escort of rift-spawn -
+// Rift sieges: severity-4+ anomalies field an escort of rift-spawn -
 // the unraveling given motion. Stingers orbit until you close, then dart in
 // for contact damage; tethers hold their orbit and shell you with slow
 // dumb-fire bolts. While any guard lives, the anomaly can't be resolved
@@ -64,16 +64,17 @@ export class RiftSpawnSystem {
     if ((this.scene.world?.scale ?? "galactic") !== "galactic") return;
 
     const active = new Set();
-    this.scene.anomalySystem.backendAnomalies.forEach((anomaly, id) => {
-      if (this.clearedSieges.has(id)) return;
-      if (typeof anomaly.location?.x !== "number") return;
+    // Escorts follow severity, whatever the anomaly's origin.
+    for (const anomaly of this.scene.anomalySystem.all(this.scene.chunkSystem?.loadedChunks)) {
+      const id = anomaly.id;
+      if (this.clearedSieges.has(id)) continue;
       const composition = siegeCompositionFor(anomaly.severity);
-      if (composition.length === 0) return;
+      if (composition.length === 0) continue;
       active.add(id);
       if (!this.sieges.has(id)) {
         this.sieges.set(id, this._spawnSiege(id, anomaly, composition));
       }
-    });
+    }
 
     // Anomaly resolved/vanished: its siege dissolves with it
     for (const [id, siege] of this.sieges.entries()) {
@@ -86,7 +87,7 @@ export class RiftSpawnSystem {
 
   _spawnSiege(anomalyId, anomaly, composition) {
     const rng = seedrandom(`${anomalyId}#siege`);
-    const { x: ax, y: ay } = anomaly.location;
+    const { x: ax, y: ay } = anomaly;
     const entities = composition.map((kind, i) => {
       const stats = RIFT_STATS[kind];
       const angle = rng() * Math.PI * 2;

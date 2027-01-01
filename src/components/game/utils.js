@@ -35,7 +35,7 @@ export const lerpFactorByDelta = (perFrameLerpFactor, delta) =>
 
 // Minigame performance grading - single source of truth for accuracy -> grade
 // -> reward-multiplier, shared by MiniGameScene (display) and GameplayPage
-// (what actually gets sent to the backend / applied to procedural anomalies)
+// (what actually gets sent to the backend with every seal)
 // so a grade always means the same reward regardless of where it's computed.
 // The spread used to be S 1.3 vs B 1.0 - about three percentage points of
 // stability between flawless and adequate. Seven physics minigames existed and

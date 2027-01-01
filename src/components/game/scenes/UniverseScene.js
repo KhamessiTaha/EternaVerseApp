@@ -35,6 +35,7 @@ import { CosmicEventSystem } from "../systems/CosmicEventSystem";
 import { LifeCometSystem } from "../systems/LifeCometSystem.js";
 import { SignalSystem } from "../systems/SignalSystem";
 import { createChartedStore } from "../world/chartedStore.js";
+import { curatorBusy } from "../world/curatorBusy.js";
 import { createTravelStore } from "../world/travelStore.js";
 import {
   createOdometer, feedOdometer, startTotal, stepFraction, galacticPosition, resumePosition,
@@ -69,7 +70,7 @@ let canvasHintShown = false;
 const UI_PUSH_MS = 33;
 
 export const UniverseSceneFactory = (props) => {
-  const { onHUDUpdate, onMinimapUpdate, onFullMapUpdate, onDiscovery, onCivContact, onSceneReady, onEventReward, onSeedLife, onVesselLost, onWaypointArrive, onHint, onWarStrike, onBombardment, onHarvest } = props;
+  const { onHUDUpdate, onMinimapUpdate, onFullMapUpdate, onDiscovery, onCivContact, onSceneReady, onEventReward, onSeedLife, onVesselLost, onWaypointArrive, onHint, onWarStrike, onBombardment, onHarvest, onRequestSurge } = props;
 
   class UniverseScene extends Phaser.Scene {
     constructor() {
@@ -95,6 +96,9 @@ export const UniverseSceneFactory = (props) => {
       // Matter harvested from a cosmic source (materials.js). The server owns
       // the era gate, so this only reports WHERE the harvest happened.
       this.onHarvest = onHarvest;
+      // Ask the server to open a surge (SurgeSystem): resolves to its response
+      // or { ok: false }; never throws.
+      this.onRequestSurge = onRequestSurge;
     }
 
     init({ universe, onAnomalyResolved, setStats }) {
@@ -189,7 +193,7 @@ export const UniverseSceneFactory = (props) => {
       this.registerEvents();
 
       this.renderFullMap();
-      this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
+      this.anomalySystem.renderStored(this.chunkSystem.loadedChunks);
       this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
       this.artifactSystem.sync();
 
@@ -336,11 +340,11 @@ export const UniverseSceneFactory = (props) => {
       this.civFleetSystem.onBombard = (civId, runs, attackerCivId) =>
         this.onBombardment?.(civId, runs, attackerCivId);
 
-      this.anomalySystem.syncBackendAnomalies();
+      this.anomalySystem.syncStored();
       this.riftSpawnSystem.sync();
-      // Server-side dedup history: minor anomalies resolved in past sessions
+      // Server-side dedup history: field anomalies sealed in past sessions
       // must not re-render when their chunk regenerates
-      (this.universe.resolvedMinorAnomalies || []).forEach((id) =>
+      (this.universe.sealedField || []).forEach((id) =>
         this.anomalySystem.resolvedAnomalies.add(id)
       );
       this.civilizationSystem.sync();
@@ -495,9 +499,18 @@ export const UniverseSceneFactory = (props) => {
       // anything anchored in a chunk that just arrived is drawn now.
       if (this.chunkSystem.pump(1) > 0) {
         if (this.world.scale === "galactic") {
-          this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
+          this.anomalySystem.renderStored(this.chunkSystem.loadedChunks);
         }
         this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
+      }
+      // Stored tears change on the clock too: a surge's reserve tears reveal
+      // and unsealed tears expire between server fetches (world/surgeModel.js).
+      if (this.world.scale === "galactic" && time - (this._storedSyncAt ?? -Infinity) >= 1000) {
+        this._storedSyncAt = time;
+        if (this.anomalySystem.syncStored()) {
+          this.anomalySystem.renderStored(this.chunkSystem.loadedChunks);
+          this.riftSpawnSystem.sync();
+        }
       }
       this.objectBaker.update(); // a couple of ms of baking, nearest first
       this._updateScalePrompt(delta);
@@ -549,7 +562,7 @@ export const UniverseSceneFactory = (props) => {
           this.player,
           this.currentChunk,
           this.chunkSystem.loadedChunks,
-          this.anomalySystem.backendAnomalies,
+          this.anomalySystem,
           this.civilizationSystem.getMapMarkers(),
           // Works go on the map too - a beacon you raised an hour ago is only
           // permanent if you can still find it.
@@ -570,8 +583,12 @@ export const UniverseSceneFactory = (props) => {
      * wait, and so do teaching moments (HUD.getData's curatorBusy).
      */
     isCuratorBusy() {
-      return !!this.situationDirector?.active || !!this.surgeSystem?.getSurge()
-        || this.time.now - (this._lastHitAt ?? -1e9) < 10000;
+      return curatorBusy({
+        situationActive: this.situationDirector?.active,
+        surge: this.surgeSystem?.getSurge(),
+        now: this.time.now,
+        lastHitAt: this._lastHitAt,
+      });
     }
 
     /** Called from React when the full map opens or closes. */
@@ -592,10 +609,10 @@ export const UniverseSceneFactory = (props) => {
         this.currentChunk = nextChunk;
         this.chunkSystem.loadNearbyChunks(nextChunk.chunkX, nextChunk.chunkY);
         this._chartAround(nextChunk.chunkX, nextChunk.chunkY);
-        // Backend anomalies stay at the galactic scale; civilizations are
+        // Anomalies stay at the galactic scale; civilizations are
         // placed per-scale and render at whatever scale they inhabit.
         if (this.world.scale === "galactic") {
-          this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
+          this.anomalySystem.renderStored(this.chunkSystem.loadedChunks);
         }
         this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
       }
@@ -730,11 +747,13 @@ export const UniverseSceneFactory = (props) => {
       if (!this.respawning) {
         this._travelEpoch = Math.max(this._travelEpoch ?? 0, newUniverse?.travel?.epoch ?? 0);
       }
-      this.anomalySystem.syncBackendAnomalies();
-      this.anomalySystem.renderBackendAnomalies(this.chunkSystem.loadedChunks);
-      (newUniverse.resolvedMinorAnomalies || []).forEach((id) =>
+      (newUniverse.sealedField || []).forEach((id) =>
         this.anomalySystem.resolvedAnomalies.add(id)
       );
+      this.anomalySystem.syncStored();
+      if (this.world.scale === "galactic") {
+        this.anomalySystem.renderStored(this.chunkSystem.loadedChunks);
+      }
       this.scanSystem.seedScanned(this._scannedIds(newUniverse));
       this.civilizationSystem.sync();
       this.civilizationSystem.renderVisible(this.chunkSystem.loadedChunks);
@@ -762,17 +781,14 @@ export const UniverseSceneFactory = (props) => {
       this.objectBaker?.destroy(); // after the chunks released their images
       this.objectBaker = null;
 
-      // Clean up backend anomalies
-      if (this.anomalySystem && this.anomalySystem.backendAnomalies) {
-        this.anomalySystem.backendAnomalies.forEach((anomaly) => {
-          if (anomaly.visual) {
-            this.anomalySystem.destroyAnomalyVisual(anomaly.visual);
-          }
-        });
-        this.anomalySystem.backendAnomalies.clear();
+      // Clean up stored anomalies
+      if (this.anomalySystem?.stored) {
+        this.anomalySystem.clearStoredVisuals();
+        this.anomalySystem.stored.clear();
       }
       
       this.backgroundSystem?.destroy();
+      this.surgeSystem?.destroy(); // drops a surge request still in flight
       this.scanSystem?.destroy();
       this.signalSystem?.destroy();
       this.rumourSystem?.destroy();
