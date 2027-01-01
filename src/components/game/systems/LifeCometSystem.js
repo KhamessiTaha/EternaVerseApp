@@ -138,6 +138,18 @@ export class LifeCometSystem {
     this.nextAt = nextSpawnAt({ playMs: this.playMs, worldsSeeded: this._worldsSeeded(), firstOfSession: false });
   }
 
+  /**
+   * Call the next Life Comet in soon: the player has just found every
+   * ingredient of life in ordinary comets (content/cometChemistry.js). The
+   * cap and the seeding cooldown still apply (spawnBlocked). False when one
+   * is already out or the cap is reached.
+   */
+  hasten(inMs = 15000) {
+    if (this.state !== "idle" || this.nextAt === null) return false;
+    this.nextAt = Math.min(this.nextAt, this.playMs + inMs);
+    return true;
+  }
+
   _tryspawn() {
     if (this.nextAt === null || this.playMs < this.nextAt) return;
     if (this.scene.world?.scale !== "galactic") return;
@@ -316,8 +328,7 @@ export class LifeCometSystem {
 
     if (!canBearLife(planet.objectClass)) {
       // A dead world: a burst of steam, and nothing.
-      this.scene.anomalySystem?.playResolutionEffect?.(c.x, c.y, 0xdff6ff, 2);
-      playSfx("explosion");
+      this.scene.anomalySystem?.playResolutionEffect?.(c.x, c.y, 0xdff6ff, 2); // booms by itself
       narrate(pick(CURATOR.lifeComet.brokeUp));
       this.state = "idle";
       this._schedule();
@@ -373,7 +384,7 @@ export class LifeCometSystem {
     const s = this.scene;
     s.cameras.main.flash(260, 200, 255, 235, false);
     if (getSettings().cameraShake) s.cameras.main.shake(320, 0.004);
-    playSfx("explosion");
+    playSfx("boom", 2, 0.8);
   }
 
   _makeBirthFx(planet) {

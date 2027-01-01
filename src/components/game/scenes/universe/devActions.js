@@ -47,6 +47,20 @@ export const devActionsMethods = {
       return !!this.cosmicEventSystem?.forceEvent?.(kind);
     }
 
+    // Go straight inside a derelict: spawn one alongside, already docked.
+    if (action === 'board-derelict') {
+      const events = this.cosmicEventSystem;
+      if (!events) return false;
+      events.clear();
+      if (!events.forceEvent('derelict')) return false;
+      const e = events.active;
+      e.x = this.player.x + 80;
+      e.y = this.player.y;
+      e.docked = true;
+      e.progress = e.needed;
+      return events.board();
+    }
+
     switch (action) {
       case 'damage-hull': {
         const remaining = this.player.takeDamage(50);

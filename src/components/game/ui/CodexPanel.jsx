@@ -1,8 +1,9 @@
 // src/components/game/ui/CodexPanel.jsx
 //
 // Everything you've identified, the twelve Wonders and the principles behind
-// the game's physics. A sheet with three text tabs; the catalogue and the
-// principles are a list beside a reading, each scrolling on its own.
+// the game's physics. A sheet with four text tabs; the catalogue and the
+// principles are a list beside a reading, each scrolling on its own. Lore
+// (LoreTab) is what comets, dying stars and derelicts have told you.
 import { useMemo, useState } from 'react';
 import { KNOWN_CLASS_COUNT, getClassInfo } from '../world/researchValues.js';
 import { getScaleClassInfo } from '../world/worldScales.js';
@@ -14,6 +15,7 @@ import { setProgress, GRAND_SET } from '../world/wonderSets.js';
 import { RUMOUR_MAX } from '../world/rumours.js';
 import { echoKind, echoLore } from '../world/echoes.js';
 import { Sheet } from './Sheet';
+import { LoreTab } from './LoreTab';
 import { Key } from './primitives';
 
 // Rarity is a word in its colour, not a pill.
@@ -223,6 +225,7 @@ export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
           <TabButton active={tab === 'catalog'} onClick={() => setTab('catalog')}>Field catalogue</TabButton>
           <TabButton active={tab === 'wonders'} onClick={() => setTab('wonders')}>Wonders</TabButton>
           <TabButton active={tab === 'principles'} onClick={() => setTab('principles')}>Principles</TabButton>
+          <TabButton active={tab === 'lore'} onClick={() => setTab('lore')}>Lore</TabButton>
         </div>
 
         {tab === 'catalog' && (
@@ -296,6 +299,12 @@ export const CodexPanel = ({ isOpen, onClose, universe, getLeads }) => {
         {tab === 'wonders' && (
           <div className="flex-1 min-h-0 overflow-y-auto pt-4">
             <WondersTab found={wondersFound} leads={getLeads?.() ?? []} />
+          </div>
+        )}
+
+        {tab === 'lore' && (
+          <div className="flex-1 min-h-0 overflow-y-auto pt-4">
+            <LoreTab />
           </div>
         )}
 

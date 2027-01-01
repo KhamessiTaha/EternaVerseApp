@@ -91,7 +91,8 @@ export const shipLossMethods = {
   },
 
   detonateShip(x, y, baseZoom) {
-    playSfx('explosion');
+    // Your own ship: the biggest boom short of a star.
+    playSfx('boom', 3, 0.85);
     if (getSettings().cameraShake) {
       this.cameras.main.shake(550, 0.026);
     }

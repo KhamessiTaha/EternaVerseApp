@@ -151,6 +151,7 @@ export class TextureFactory {
     }
     TextureFactory.STARFIELD_KEYS.forEach((key, i) => this._generateStarfield(key, i));
     this._generateSpark();
+    this._generatePuff();
     this._generateStar();
     Object.entries(PLANET_CLASSES).forEach(([id, info]) => this._generatePlanet(id, info));
     HULL_CATALOG.forEach((hull) => this._generateHull(hull.id));
@@ -436,6 +437,34 @@ export class TextureFactory {
     ctx.ellipse(ccx * size, ccy * size, cr * size * 0.42, cr * size * 0.8, 0, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,255,255,0.16)";
     ctx.fill();
+
+    this.scene.textures.addCanvas(key, canvas);
+  }
+
+  /**
+   * A fireball or smoke puff for graphics/ExplosionFx.js: a broad, lumpy soft
+   * blob, white on transparent, tinted per particle. Lumpy (three offset
+   * lobes) so a cloud of them reads as billowing fire, not a stack of discs.
+   * Drawn once at load, like the spark.
+   */
+  _generatePuff() {
+    const key = "evtex:puff";
+    if (this.scene.textures.exists(key)) return;
+
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    const lobes = [[0.5, 0.5, 0.46, 0.75], [0.38, 0.44, 0.3, 0.45], [0.62, 0.58, 0.3, 0.45], [0.55, 0.36, 0.22, 0.35]];
+    for (const [cx, cy, r, a] of lobes) {
+      const g = ctx.createRadialGradient(cx * size, cy * size, 0, cx * size, cy * size, r * size);
+      g.addColorStop(0, `rgba(255,255,255,${a})`);
+      g.addColorStop(0.5, `rgba(255,255,255,${a * 0.45})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    }
 
     this.scene.textures.addCanvas(key, canvas);
   }

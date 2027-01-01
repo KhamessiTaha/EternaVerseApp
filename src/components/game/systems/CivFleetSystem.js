@@ -37,6 +37,7 @@ import {
   salvageFor,
 } from "../combat/fleetModel.js";
 import { ShipRenderer } from "../combat/shipRenderer.js";
+import { explode } from "../graphics/ExplosionFx.js";
 import { dropSalvage } from "../world/salvageDrop.js";
 import { CIV_TYPE_COLORS } from "./CivilizationSystem.js";
 
@@ -228,8 +229,7 @@ export class CivFleetSystem {
     if (ship.hp > 0) return false;
 
     ship.dead = true;
-    this.renderer.destroyShip(ship);
-    playSfx("explosion");
+    this.renderer.destroyShip(ship); // booms by distance (graphics/ExplosionFx.js)
     // Wreckage. Only the player's kills pay out - ships shooting each other
     // isn't a reward loop, it's a war happening near you.
     if (byPlayer) {
@@ -461,13 +461,8 @@ export class CivFleetSystem {
     ship.nextBombardAt = time + spec.bombardIntervalMs;
     this.renderer.bombardBeam(ship, target.x, target.y);
 
-    // Felt, not just seen - but only if you are close enough for it to be
-    // your problem. The scene decays the shake back down next frame.
-    const p = this.scene.player;
-    if (p && Phaser.Math.Distance.Between(p.x, p.y, ship.x, ship.y) < 1400) {
-      playSfx("explosion");
-      this.scene.cameraShakeIntensity = Math.max(this.scene.cameraShakeIntensity || 0, 0.005);
-    }
+    // The impact on the world: felt and heard by distance, like every blast.
+    explode(this.scene, target.x, target.y, "rift", { severity: 2, color: 0xff7a5c });
     this.onBombard?.(ship.battle, 1, ship.ownerId);
   }
 

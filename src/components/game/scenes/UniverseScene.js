@@ -70,7 +70,7 @@ let canvasHintShown = false;
 const UI_PUSH_MS = 33;
 
 export const UniverseSceneFactory = (props) => {
-  const { onHUDUpdate, onMinimapUpdate, onFullMapUpdate, onDiscovery, onCivContact, onSceneReady, onEventReward, onSeedLife, onVesselLost, onWaypointArrive, onHint, onWarStrike, onBombardment, onHarvest, onRequestSurge } = props;
+  const { onHUDUpdate, onMinimapUpdate, onFullMapUpdate, onDiscovery, onCivContact, onSceneReady, onEventReward, onSeedLife, onVesselLost, onWaypointArrive, onHint, onWarStrike, onBombardment, onHarvest, onRequestSurge, onLore } = props;
 
   class UniverseScene extends Phaser.Scene {
     constructor() {
@@ -99,6 +99,9 @@ export const UniverseSceneFactory = (props) => {
       // Ask the server to open a surge (SurgeSystem): resolves to its response
       // or { ok: false }; never throws.
       this.onRequestSurge = onRequestSurge;
+      // Something was learned from a lore object (CosmicEventSystem): a comet
+      // sample, a forged star, a boarded derelict. React shows the card.
+      this.onLore = onLore;
     }
 
     init({ universe, onAnomalyResolved, setStats }) {

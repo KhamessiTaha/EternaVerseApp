@@ -17,6 +17,7 @@
 //     instead of allocating an emitter per explosion
 //   * ships beyond cull distance have no display objects at all
 import Phaser from "phaser";
+import { explode } from "../graphics/ExplosionFx.js";
 import { SHIP_ROLES } from "./fleetModel.js";
 
 const TRAIL_LEN = 9;
@@ -224,32 +225,15 @@ export class ShipRenderer {
       });
     }
 
-    // Shock ring.
-    const ring = this.scene.add.graphics({ x, y }).setDepth(10)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    ring.lineStyle(3, 0xffe0a8, 1);
-    ring.strokeCircle(0, 0, spec.radius);
-    this.scene.tweens.add({
-      targets: ring,
-      scale: 3.4,
-      alpha: 0,
-      duration: 460,
-      ease: "Cubic.easeOut",
-      onComplete: () => ring.destroy(),
-    });
-
-    this.sparks.setParticleTint([color, 0xf5cf7a]);
-    this.sparks.emitParticleAt(x, y, 18);
+    // The blast itself (graphics/ExplosionFx.js): bigger hulls, bigger fire.
+    const severity = Phaser.Math.Clamp(Math.round(spec.radius / 6), 1, 5);
+    explode(this.scene, x, y, "ship", { severity, color });
 
     // Secondaries: something in there was still holding pressure.
     for (let i = 1; i <= 2; i++) {
       this.scene.time.delayedCall(140 * i + 90, () => {
         if (!this.sparks?.scene) return;
-        this.sparks.emitParticleAt(
-          x + Phaser.Math.Between(-18, 18),
-          y + Phaser.Math.Between(-18, 18),
-          6
-        );
+        explode(this.scene, x + Phaser.Math.Between(-18, 18) * scale, y + Phaser.Math.Between(-18, 18) * scale, "hit", { color, still: true });
       });
     }
 

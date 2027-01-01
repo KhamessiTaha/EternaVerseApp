@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ANOMALY_TYPE_MAP } from '../constants';
 import { getChunkCoords, getChunkKey } from '../utils';
-import { getSettings } from '../settings.js';
+import { explode } from '../graphics/ExplosionFx.js';
 import { dangerRadius } from './HazardSystem.js';
 import { drawAnomalyGlyph } from '../graphics/anomalyGlyph.js';
 import { anomalyLabel, anomalyScale, AWAKE_RING } from '../world/anomalyLook.js';
@@ -410,9 +410,7 @@ export class AnomalySystem {
     const scene = this.scene;
     const sev = Math.max(1, Math.min(5, severity || 1));
 
-    if (getSettings().cameraShake) {
-      scene.cameras.main.shake(180 + sev * 40, 0.004 + sev * 0.0015);
-    }
+    // The shake and the boom come with the blast (graphics/ExplosionFx.js).
     if (sev >= 4) {
       const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
       scene.cameras.main.flash(160, r, g, b, false);
@@ -438,28 +436,9 @@ export class AnomalySystem {
   _burstResolution(x, y, color, sev) {
     const scene = this.scene;
 
-    // White-hot core flash
-    const core = scene.add.circle(x, y, 6 + sev, 0xffffff, 1)
-      .setDepth(1502).setBlendMode(Phaser.BlendModes.ADD);
-    scene.tweens.add({
-      targets: core, scale: 5 + sev, alpha: 0,
-      duration: 260, ease: "Cubic.easeOut",
-      onComplete: () => core.destroy(),
-    });
-
-    // Dual shockwave rings - the anomaly's own color, then a brighter
-    // white-hot rim just behind it
-    [{ tint: color, scale: 4 + sev * 0.6, dur: 420, delay: 0 },
-     { tint: 0xffffff, scale: 6 + sev * 0.8, dur: 620, delay: 90 }].forEach((cfg) => {
-      const ring = scene.add.graphics({ x, y }).setDepth(1501);
-      ring.lineStyle(2, cfg.tint, 0.85);
-      ring.strokeCircle(0, 0, 14 + sev * 2);
-      scene.tweens.add({
-        targets: ring, scaleX: cfg.scale, scaleY: cfg.scale, alpha: 0,
-        duration: cfg.dur, delay: cfg.delay, ease: "Cubic.easeOut",
-        onComplete: () => ring.destroy(),
-      });
-    });
+    // The blast: flash, cooling fireball, rings in the anomaly's colour,
+    // debris, embers, smoke, light, shake and boom.
+    explode(scene, x, y, "seal", { severity: sev, color });
 
     // Radial energy spokes: pre-drawn full-length streaks scaled up from
     // the origin, reading as energy release rather than solid debris
@@ -480,26 +459,5 @@ export class AnomalySystem {
         onComplete: () => spoke.destroy(),
       });
     }
-
-    // Spark particles - tintable soft dots, not the ship sprite
-    const sparks = scene.add.particles(x, y, "evtex:spark", {
-      speed: { min: 60 + sev * 20, max: 200 + sev * 40 },
-      scale: { start: 0.45 + sev * 0.05, end: 0 },
-      lifespan: { min: 400, max: 900 },
-      quantity: 18 + sev * 6,
-      angle: { min: 0, max: 360 },
-      blendMode: "ADD",
-      tint: [color, 0xffffff],
-    });
-    scene.time.delayedCall(1000, () => sparks.destroy());
-
-    // Decaying light flare
-    const flare = scene.lights.addLight(x, y, 260 + sev * 40, color, 2.5 + sev * 0.4);
-    const proxy = { i: flare.intensity };
-    scene.tweens.add({
-      targets: proxy, i: 0, duration: 500 + sev * 60, ease: "Cubic.easeOut",
-      onUpdate: () => flare.setIntensity(proxy.i),
-      onComplete: () => scene.lights.removeLight(flare),
-    });
   }
 }

@@ -82,6 +82,8 @@ const CLIENT_GROUPS = [
       { label: 'Force a kilonova (gold, platinum, uranium; needs the r-process era)', action: 'force-event:merger' },
       { label: 'Force a supernova (iron)', action: 'force-event:supernova' },
       { label: 'Force a derelict', action: 'force-event:derelict' },
+      { label: 'Board a derelict now (the interior)', action: 'board-derelict' },
+      { label: 'Force a comet (sample its ices)', action: 'force-event:comet' },
       // Situations are 7 minutes to the first, then 15-20 apart.
       { label: 'Force situation: cascade failure', action: 'force-situation:cascade' },
       { label: 'Force situation: distress call (needs a live siege)', action: 'force-situation:distress' },

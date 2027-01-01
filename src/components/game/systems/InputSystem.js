@@ -121,6 +121,11 @@ export class InputSystem {
     // star system (an anomaly in range always wins; F is the anomaly key).
     this.scene.input.keyboard.on('keydown-F', () => {
       if (this.isMinigameActive || this.scene.paused) return;
+      // Docked alongside a derelict: F goes aboard (CosmicEventSystem).
+      if (this.scene.cosmicEventSystem?.canBoard?.()) {
+        this.scene.cosmicEventSystem.board();
+        return;
+      }
       const comet = this.scene.lifeCometSystem;
       const action = releaseAction({
         state: comet?.state ?? 'idle',

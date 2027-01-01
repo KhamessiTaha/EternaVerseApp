@@ -6,7 +6,6 @@
 // Methods, not functions: UniverseScene mixes these onto its prototype, so
 // `this` is the scene exactly as it was when they lived in the class body.
 import { dropSalvage } from "../../world/salvageDrop.js";
-import { playSfx } from "../../audio.js";
 import { narrate, narrateOnce, pick, CURATOR } from "../../narrator.js";
 import { markBeat } from "../../firstSession.js";
 import { dlog } from "../../../../devLog.js";
@@ -95,9 +94,8 @@ export const minigameFlowMethods = {
 
       dlog(`🎆 Playing anomaly destruction effect at (${x.toFixed(0)}, ${y.toFixed(0)})`);
 
-      playSfx('explosion');
-      // Cinematic containment-collapse burst (shake, shockwaves, spokes,
-      // sparks, flare) - visual.color was captured at creation time, more
+      // Cinematic containment-collapse burst (the blast booms and shakes by
+      // itself, graphics/ExplosionFx.js) - visual.color was captured at creation time, more
       // reliable than re-deriving it from anomaly.type here.
       this.anomalySystem.playResolutionEffect(x, y, visual.color, anomaly.severity ?? visual.severity);
 

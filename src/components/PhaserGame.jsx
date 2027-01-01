@@ -13,6 +13,8 @@ import { MaterialsPanel } from "./game/ui/MaterialsPanel";
 import { DiscoveryToast } from "./game/ui/DiscoveryToast";
 import { WonderReveal, SetCompleteBanner } from "./game/ui/WonderReveal";
 import { EchoReveal } from "./game/ui/EchoReveal";
+import { LoreReveal } from "./game/ui/LoreReveal";
+import { DerelictScene } from "./game/scenes/DerelictScene";
 import { ECHO_REVEAL_MS } from "./game/world/echoes";
 import { DailyCompleteBanner } from "./game/ui/DailySurveyCard";
 import { HudLayout } from "./game/ui/HudLayout";
@@ -69,6 +71,8 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   const [discoveryToast, setDiscoveryToast] = useState(null);
   const [wonderReveal, setWonderReveal] = useState(null);
   const [echoReveal, setEchoReveal] = useState(null);
+  // A comet sample, a forged star or a boarded derelict (CosmicEventSystem).
+  const [loreReveal, setLoreReveal] = useState(null);
   const [isCodexOpen, setIsCodexOpen] = useState(false);
   const [isSelfOpen, setIsSelfOpen] = useState(false);
   const [isMaterialsOpen, setIsMaterialsOpen] = useState(false);
@@ -458,6 +462,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       onBombardment,
       onHarvest,
       onRequestSurge,
+      onLore: (reveal) => setLoreReveal({ ...reveal, key: Date.now() }),
     });
 
     const container = document.getElementById("phaser-container");
@@ -483,6 +488,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       scene: [
         SceneClass,
         ...SIM_SCENES,
+        DerelictScene,
       ]
     };
 
@@ -596,6 +602,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
         delayMs={wonderReveal ? Math.max(0, wonderReveal.key + 6800 - Date.now()) : 0}
       />
       <EchoReveal reveal={echoReveal} />
+      <LoreReveal reveal={loreReveal} />
       <DailyCompleteBanner
         celebration={dailyCelebration}
         delayMs={Math.max(

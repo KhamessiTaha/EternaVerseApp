@@ -13,6 +13,7 @@
 import Phaser from "phaser";
 import seedrandom from "seedrandom";
 import { dropSalvage } from "../world/salvageDrop.js";
+import { explode } from "../graphics/ExplosionFx.js";
 import { playSfx } from "../audio.js";
 import { musicCue } from "../music.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
@@ -139,16 +140,7 @@ export class RiftSpawnSystem {
 
   _explode(entity) {
     this._destroyEntityGfx(entity);
-    const burst = this.scene.add.particles(entity.x, entity.y, "evtex:spark", {
-      speed: { min: 70, max: 190 },
-      scale: { start: 0.4, end: 0 },
-      lifespan: { min: 250, max: 520 },
-      quantity: 14,
-      blendMode: "ADD",
-      tint: [RIFT_STATS[entity.kind].color, 0xf5cf7a],
-    });
-    this.scene.time.delayedCall(600, () => burst.destroy());
-    playSfx("explosion");
+    explode(this.scene, entity.x, entity.y, "rift", { color: RIFT_STATS[entity.kind].color });
   }
 
   // Reward: salvage motes pushed into the entity's chunk (world/salvageDrop),

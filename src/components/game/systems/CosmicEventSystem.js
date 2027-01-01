@@ -13,13 +13,21 @@
 // bearing; active events ping on both maps.
 import Phaser from "phaser";
 import { playSfx } from "../audio.js";
-import { narrate, pick, CURATOR, curatorReact } from "../narrator.js";
+import { narrate, narrateOnce, pick, CURATOR, curatorReact } from "../narrator.js";
 import { getLoadoutLocal } from "../loadoutStore.js";
 import { HULL_STATS } from "../content/hullCatalog.js";
 import { TextureFactory } from "../graphics/TextureFactory.js";
 import { harvestableFrom } from "../world/materials.js";
 
 import { FONTS, HEX, PALETTE } from '../ui/theme.js';
+import { explode } from "../graphics/ExplosionFx.js";
+import { forgeReadout, shellsVisible, shockArrivalMs, blastDamage, FORGED, BLAST_RADIUS, SHOCK_SPEED, SHELLS } from "../content/forge.js";
+import { makeShells, updateShells, collapseShells, destroyShells, RemnantField } from "./events/forgeFx.js";
+import { cometSample, lifeProgress, LIFE_SET, LIFE_COMPLETE_LINE } from "../content/cometChemistry.js";
+import { addMolecules, addLog, addElements, getLore } from "../lore/loreStore.js";
+import { derelictLore } from "../lore/derelictLore.js";
+import { makeDerelictGame } from "../lore/derelictInterior.js";
+import { dropSalvage } from "../world/salvageDrop.js";
 const FIRST_EVENT_DELAY = [45000, 80000];
 const EVENT_INTERVAL = [70000, 130000];
 const SPAWN_DIST = [2000, 3500]; // world units from player
@@ -35,6 +43,10 @@ export class CosmicEventSystem {
     this.scene = scene;
     this.active = null;
     this.nextAt = scene.time.now + Phaser.Math.Between(...FIRST_EVENT_DELAY);
+    // What a supernova leaves: remnants to fly through, and its shock front,
+    // which outlives the event by a few seconds (damage lands when it arrives).
+    this.remnants = new RemnantField(scene);
+    this.shocks = [];
   }
 
   getMapMarkers() {
@@ -43,6 +55,8 @@ export class CosmicEventSystem {
 
   update(time, delta) {
     if (this.scene.respawning) return;
+    this.remnants.update(this.scene.player);
+    this._updateShocks(time);
     if (this.active) {
       this[`_update_${this.active.kind}`](time, delta * (this.scene.worldTimeScale ?? 1));
     } else if (time >= this.nextAt && !this.scene.inputSystem?.isMinigameActive) {
@@ -59,12 +73,44 @@ export class CosmicEventSystem {
   // change - a galactic-scale supernova/derelict must not linger when you
   // descend into a galaxy or system).
   clear() {
+    this.remnants.clear();
+    this.shocks = [];
     const e = this.active;
     if (!e) return;
+    // Never tear the hulk out from under a player who is aboard it.
+    if (e.kind === "derelict" && e.aboard) return;
     ["core", "glow", "head", "tail", "hulk", "ring", "label", "a", "b"].forEach((k) => e[k]?.destroy?.());
-    (e.motes || []).forEach((m) => m?.destroy?.());
+    (e.motes || []).forEach((m) => m?.gfx?.destroy?.());
+    destroyShells(e.shells);
     if (e.light) this.scene.lights.removeLight(e.light);
     this.active = null;
+  }
+
+  // The supernova's shock front: a ring moving at SHOCK_SPEED. It hurts you
+  // when it reaches you, at the strength for where you are THEN, so
+  // outrunning it works.
+  _updateShocks(time) {
+    if (!this.shocks.length) return;
+    const p = this.scene.player;
+    for (const s of this.shocks) {
+      const radius = ((time - s.t0) / 1000) * SHOCK_SPEED;
+      if (!s.hit && p) {
+        const dist = Phaser.Math.Distance.Between(p.x, p.y, s.x, s.y);
+        if (radius >= dist) {
+          s.hit = true;
+          if (this.scene.time.now >= (p.invulnerableUntil || 0)) {
+            const armor = HULL_STATS[getLoadoutLocal().hull]?.damageTaken ?? 1;
+            const dmg = blastDamage(dist, armor);
+            if (dmg > 0) {
+              const remaining = p.takeDamage(dmg);
+              if (remaining <= 0) this.scene.handleShipDestroyed();
+            }
+          }
+        }
+      }
+      if (radius > BLAST_RADIUS + 200) s.done = true;
+    }
+    this.shocks = this.shocks.filter((s) => !s.done);
   }
 
   /**
@@ -195,9 +241,10 @@ export class CosmicEventSystem {
 
   _detonateMerger() {
     const e = this.active;
-    // The kilonova itself: a hard blue-white flash, then gone.
+    // The kilonova itself: a hard blue-white flash and r-process fire that
+    // burns blue before it reddens (graphics/explosionRecipes.js).
     this.scene.cameras.main.flash(320, 190, 220, 255, false);
-    playSfx("explosion");
+    explode(this.scene, e.x, e.y, "kilonova");
     if (!e.captured) narrate(pick(CURATOR.events.mergerMissed), "grim");
 
     ["a", "b", "glow", "label"].forEach((k) => e[k]?.destroy?.());
@@ -218,10 +265,12 @@ export class CosmicEventSystem {
       .setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
     const light = lightIntensity > 0 ? this.scene.lights.addLight(x, y, 700, 0xffd9a0, lightIntensity) : null;
     const label = this._label(x, y, "", PALETTE.sodium);
+    // Its onion shells, shown as you come close (content/forge.js).
+    const shells = makeShells(this.scene, x, y);
 
     this.active = {
-      kind: "supernova", x, y, core, glow, light, label,
-      detonateAt: time + 90000, captured: false,
+      kind: "supernova", x, y, core, glow, light, label, shells,
+      detonateAt: time + 90000, captured: false, collapsing: false,
     };
     narrate(CURATOR.events.supernova(dir));
     curatorReact("supernova");
@@ -229,6 +278,7 @@ export class CosmicEventSystem {
 
   _update_supernova(time) {
     const e = this.active;
+    if (e.collapsing) return;
     const p = this.scene.player;
     const remaining = Math.max(0, Math.ceil((e.detonateAt - time) / 1000));
 
@@ -241,17 +291,24 @@ export class CosmicEventSystem {
       e.light.setIntensity(2 + panic * 3);
     }
 
+    // Up close the star opens into its shells, and the countdown is the iron
+    // core growing toward the mass it can't hold.
+    const dist = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y);
+    updateShells(e.shells, shellsVisible(dist), panic, time);
     e.label.setText(
-      `Dying star\n${remaining}s left${e.captured ? ", matter taken" : ", fly close to harvest"}`
+      `Dying star\n${forgeReadout(panic)}\n${remaining}s left${e.captured ? ", matter taken" : ", fly close to harvest"}`
     );
 
-    if (!e.captured && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 280) {
+    if (!e.captured && dist < 280) {
       e.captured = true;
       playSfx("scanComplete");
       narrate(pick(CURATOR.events.supernovaCaptured));
       this._claim("supernova");
       // A dying massive star is where iron comes from, and the only place.
       this.scene.onHarvest?.("supernova");
+      // What it forged, for the card and the Codex's Lore tab.
+      const fresh = addElements(FORGED.elements.map((x) => x.symbol));
+      this.scene.onLore?.({ kind: "forge", fresh });
     }
 
     if (time >= e.detonateAt) this._detonateSupernova();
@@ -259,33 +316,42 @@ export class CosmicEventSystem {
 
   _detonateSupernova() {
     const e = this.active;
-    const p = this.scene.player;
+    e.collapsing = true;
+    e.label.setVisible(false);
 
-    // The full cinematic burst, severity 5, white-gold
-    this.scene.anomalySystem.playResolutionEffect(e.x, e.y, 0xffe2b0, 5);
-    playSfx("explosion");
-
-    // Blast damage inside 700 units, falling off with distance
-    const dist = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y);
-    if (dist < 700 && this.scene.time.now >= (p.invulnerableUntil || 0)) {
-      const armor = HULL_STATS[getLoadoutLocal().hull]?.damageTaken ?? 1;
-      const dmg = Math.round(35 * (1 - dist / 700) * armor);
-      if (dmg > 0) {
-        const remaining = p.takeDamage(dmg);
-        if (remaining <= 0) this.scene.handleShipDestroyed();
+    // The core gives way: every shell falls in (300 ms), then the bounce.
+    this.scene.tweens.add({ targets: [e.core, e.glow], scale: 0.2, duration: 300, ease: "Cubic.easeIn" });
+    collapseShells(this.scene, e.shells, 300, () => {
+      if (this.active !== e) return;
+      // The neutrino flash, then the biggest blast in the game.
+      this.scene.cameras.main.flash(220, 255, 250, 235, false);
+      explode(this.scene, e.x, e.y, "supernova");
+      // Filaments of the star's own layers, flung out in their colours.
+      if (!this.scene.graphicsQualityLow) {
+        const fil = this.scene.add.particles(e.x, e.y, "evtex:spark", {
+          speed: { min: 280, max: 880 },
+          lifespan: { min: 1400, max: 2600 },
+          scale: { start: 0.5, end: 0 },
+          tint: SHELLS.map((s) => parseInt(s.color.slice(1), 16)),
+          blendMode: "ADD",
+          emitting: false,
+        }).setDepth(1502);
+        fil.explode(70);
+        this.scene.time.delayedCall(2700, () => fil.destroy());
       }
-    }
+      // The shock front travels; damage lands when it reaches the ship.
+      this.shocks.push({ x: e.x, y: e.y, t0: this.scene.time.now, hit: false });
+      const p = this.scene.player;
+      if (p && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < BLAST_RADIUS) {
+        const ms = shockArrivalMs(Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y));
+        if (ms > 250) this.scene.onHint?.("The shock front is coming. Get clear!", "warn", Math.min(3000, ms + 400));
+      }
+      // What's left: a remnant to fly through, for the rest of the session here.
+      this.remnants.add(e.x, e.y);
 
-    // Fading remnant glow where the star was
-    const remnant = this.scene.add.circle(e.x, e.y, 60, 0xc77dd8, 0.18)
-      .setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
-    this.scene.tweens.add({
-      targets: remnant, alpha: 0, scale: 2.2, duration: 20000,
-      onComplete: () => remnant.destroy(),
+      this._cleanupSupernova();
+      this._finish();
     });
-
-    this._cleanupSupernova();
-    this._finish();
   }
 
   _cleanupSupernova() {
@@ -293,6 +359,8 @@ export class CosmicEventSystem {
     e.core.destroy();
     e.glow.destroy();
     e.label.destroy();
+    destroyShells(e.shells);
+    e.shells = null;
     if (e.light) this.scene.lights.removeLight(e.light);
   }
 
@@ -320,10 +388,12 @@ export class CosmicEventSystem {
         blendMode: "ADD",
         tint: [0x9fe6f0, 0xffffff],
       });
-    const label = this._label(x, y, "COMET\nSKIM THE HEAD TO SAMPLE", "#4ec9e0");
+    const label = this._label(x, y, "Comet\nskim the head to sample its ices", "#4ec9e0");
 
     this.active = {
       kind: "comet", x, y, head, tail, light, label,
+      // What its ices carry (content/cometChemistry.js), fixed at birth.
+      seedKey: `${this.scene.universe?.seed ?? "u"}:${Math.round(x)}:${Math.round(y)}:${Math.round(time)}`,
       vx: Math.cos(angle) * 95, vy: Math.sin(angle) * 95,
       endAt: time + 65000, sampled: false, motes: [], lastMoteAt: 0,
       lowQuality,
@@ -381,6 +451,7 @@ export class CosmicEventSystem {
       e.label.setText("Comet\nsampled");
       playSfx("scanComplete");
       this._claim("comet");
+      this._readSample(e);
     }
 
     if (time >= e.endAt) {
@@ -396,6 +467,23 @@ export class CosmicEventSystem {
     }
   }
 
+  // The sample's spectrum: what this comet carries. Finding the last of the
+  // six ingredients of life connects ordinary comets to the Life Comet, and
+  // calls the next one in.
+  _readSample(e) {
+    const molecules = cometSample(e.seedKey);
+    const fresh = addMolecules(molecules);
+    const progress = lifeProgress(getLore().molecules);
+    const completedNow = progress.complete && fresh.some((id) => LIFE_SET.includes(id));
+    this.scene.onLore?.({ kind: "sample", molecules, fresh, progress, completedNow });
+    if (completedNow) {
+      this.scene.time.delayedCall(2500, () => {
+        narrate(LIFE_COMPLETE_LINE, "awe");
+        this.scene.lifeCometSystem?.hasten?.();
+      });
+    }
+  }
+
   // ----------------------------------------------------------- derelict
 
   _spawnDerelict(time, x, y, dir) {
@@ -404,13 +492,15 @@ export class CosmicEventSystem {
     const hulk = this.scene.add.image(x, y, TextureFactory.hullKey("hauler"))
       .setScale(0.11).setTint(0x6a7086).setAlpha(0.9)
       .setRotation(Math.random() * Math.PI * 2).setDepth(4);
-    const label = this._label(x, y, "DERELICT HULK\nHOLD POSITION ALONGSIDE TO SALVAGE", PALETTE.star2);
+    const label = this._label(x, y, "Derelict hulk\ndock alongside to board", PALETTE.star2);
     const ring = this.scene.add.graphics({ x, y }).setDepth(999);
 
     this.active = {
       kind: "derelict", x, y, hulk, light, label, ring,
-      endAt: time + 180000, progress: 0, needed: 2500, done: false,
+      endAt: time + 180000, progress: 0, needed: 2500, docked: false, aboard: false,
       driftAngle: Math.random() * Math.PI * 2,
+      // Who sailed it and how it died (lore/derelictLore.js), fixed at birth.
+      seedKey: `${this.scene.universe?.seed ?? "u"}:${Math.round(x)}:${Math.round(y)}:${Math.round(time)}`,
     };
     narrate(CURATOR.events.derelict(dir));
   }
@@ -418,6 +508,7 @@ export class CosmicEventSystem {
   _update_derelict(time, delta) {
     const e = this.active;
     const p = this.scene.player;
+    if (e.aboard) return; // the hulk holds still while you're inside
 
     // Slow drift + slow tumble
     e.x += Math.cos(e.driftAngle) * 8 * (delta / 1000);
@@ -430,36 +521,93 @@ export class CosmicEventSystem {
     e.label.setPosition(e.x, e.y - 52);
     e.ring.setPosition(e.x, e.y);
 
-    // Salvage channel: progress while close, decay while away
+    // Docking: hold alongside until the ring closes; then F boards.
     const near = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 170;
-    e.progress = Phaser.Math.Clamp(e.progress + (near ? delta : -delta * 1.5), 0, e.needed);
+    if (!e.docked) {
+      e.progress = Phaser.Math.Clamp(e.progress + (near ? delta : -delta * 1.5), 0, e.needed);
+      if (e.progress >= e.needed) {
+        e.docked = true;
+        playSfx("install");
+        narrateOnce("first-docked", "Docked. Their airlock still opens. Press F to go aboard.");
+      }
+    }
+    e.label.setText(e.docked
+      ? (near ? "Derelict hulk\nF to board" : "Derelict hulk\ndocked, come alongside to board")
+      : "Derelict hulk\ndock alongside to board");
 
     e.ring.clear();
     if (e.progress > 0) {
-      e.ring.lineStyle(3, HEX.sodium, 0.9);
+      e.ring.lineStyle(3, e.docked ? HEX.oiii : HEX.sodium, 0.9);
       e.ring.beginPath();
       e.ring.arc(0, 0, 30, -Math.PI / 2, -Math.PI / 2 + (e.progress / e.needed) * Math.PI * 2);
       e.ring.strokePath();
     }
 
-    if (!e.done && e.progress >= e.needed) {
-      e.done = true;
-      p.heal(25);
-      playSfx("install");
-      narrate(pick(CURATOR.events.derelictLooted));
-      this._claim("derelict");
-
-      const burst = this.scene.add.particles(e.x, e.y, "evtex:spark", {
-        speed: { min: 40, max: 140 }, scale: { start: 0.4, end: 0 },
-        lifespan: 600, quantity: 14, blendMode: "ADD", tint: [HEX.sodium, 0xffffff],
-      });
-      this.scene.time.delayedCall(700, () => burst.destroy());
+    if (time >= e.endAt) {
       this._cleanupDerelict();
       this._finish();
-      return;
     }
+  }
 
-    if (time >= e.endAt) {
+  /** Docked and alongside a derelict, so F would go aboard. */
+  canBoard() {
+    const e = this.active;
+    const p = this.scene.player;
+    if (!e || e.kind !== "derelict" || !e.docked || e.aboard || !p) return false;
+    return Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 200;
+  }
+
+  /** Go aboard: the interior runs in DerelictScene; _leaveDerelict gets the haul. */
+  board() {
+    if (!this.canBoard()) return false;
+    const e = this.active;
+    const cs = this.scene.universe?.currentState;
+    const ageGyr = Number(cs?.age) > 0 ? Number(cs.age) / 1e9 : 5;
+    const lore = derelictLore(e.seedKey, { ageGyr });
+    // Older, calmer universes leave gentler wrecks; an unstable one, worse.
+    const stability = cs?.stabilityIndex ?? 0.6;
+    const severity = Phaser.Math.Clamp(Math.round(1 + (1 - stability) * 4), 1, 5);
+    e.aboard = true;
+    e.label.setVisible(false);
+    this.scene.inputSystem?.pauseMovement?.();
+    playSfx("install");
+    this.scene.scene.launch("DerelictScene", {
+      def: makeDerelictGame(lore),
+      anomaly: { severity },
+      onExit: (result) => this._leaveDerelict(e, lore, result),
+    });
+    return true;
+  }
+
+  // Back aboard your own ship with whatever you carried out.
+  _leaveDerelict(e, lore, result) {
+    this.scene.inputSystem?.resumeMovement?.();
+    const p = this.scene.player;
+    for (const i of result.logsRead) addLog(lore.logs[i]);
+    if (result.blackBox) {
+      addLog(lore.blackBox);
+      this.scene.grantRumour?.("derelict");
+    }
+    if (result.crates > 0) {
+      p?.heal?.(10 + result.crates * 4);
+      this._claim("derelict");
+      dropSalvage(this.scene, e.x, e.y, result.crates * 2);
+    }
+    if (result.blackBox) narrate(`The black box of ${lore.shipName}. Their last heading is on your map now. Somebody should finish the trip.`, "awe");
+    else if (result.logsRead.length) narrate(pick(CURATOR.events.derelictLooted));
+    else narrate("Nothing worth the air. The dead keep their secrets sometimes.", "grim");
+    this.scene.onLore?.({
+      kind: "derelict",
+      shipName: lore.shipName,
+      people: lore.people,
+      era: lore.era,
+      logs: result.logsRead.map((i) => lore.logs[i]),
+      blackBox: result.blackBox ? lore.blackBox : null,
+      crates: result.crates,
+    });
+
+    e.aboard = false;
+    if (this.active === e) {
       this._cleanupDerelict();
       this._finish();
     }
@@ -477,6 +625,8 @@ export class CosmicEventSystem {
   }
 
   destroy() {
+    this.remnants.clear();
+    this.shocks = [];
     if (!this.active) return;
     if (this.active.kind === "supernova") this._cleanupSupernova();
     else if (this.active.kind === "derelict") this._cleanupDerelict();

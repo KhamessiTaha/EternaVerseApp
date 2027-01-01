@@ -178,6 +178,30 @@ const SFX = {
     burst({ dur: 0.5, vol: 0.28, filter: 420 });
     tone({ freq: 60, end: 34, dur: 0.5, vol: 0.3 });
   },
+  // Layered blasts for graphics/ExplosionFx.js. size 1 is a crack, 2 a ship
+  // going up, 3 a star. `level` (0-1) is the distance falloff from
+  // explosionRecipes.heard(), so far blasts are a low murmur.
+  boom: (size = 2, level = 1) => {
+    const v = Math.max(0.02, Math.min(1, level));
+    if (size <= 1) {
+      burst({ dur: 0.35, vol: 0.22 * v, filter: 900 });
+      tone({ freq: 90, end: 45, dur: 0.25, vol: 0.18 * v });
+      return;
+    }
+    const big = size >= 3;
+    // The thump, felt more than heard.
+    tone({ freq: big ? 48 : 70, end: big ? 22 : 30, dur: big ? 2.2 : 0.7, vol: (big ? 0.4 : 0.34) * v, attack: 0.01 });
+    // The rumble that rolls on after it.
+    burst({ dur: big ? 3 : 1.2, vol: (big ? 0.26 : 0.22) * v, filter: big ? 220 : 300 });
+    burst({ dur: big ? 0.8 : 0.4, vol: 0.18 * v, filter: 700 });
+    // Crackle: debris and burning fragments.
+    const pops = big ? 10 : 5;
+    for (let i = 0; i < pops; i++) {
+      burst({ dur: 0.03 + Math.random() * 0.04, vol: (0.04 + Math.random() * 0.05) * v, filter: 2600 + Math.random() * 2000, at: 0.05 + Math.random() * (big ? 1.5 : 0.5) });
+    }
+    // A star's shock front arrives a beat later as a second, deeper roll.
+    if (big) burst({ dur: 2.4, vol: 0.16 * v, filter: 160, at: 0.6 });
+  },
   install: () => {
     tone({ freq: 440, type: "square", dur: 0.07, vol: 0.14 });
     tone({ freq: 659.25, dur: 0.16, vol: 0.16, at: 0.09 });
@@ -286,10 +310,10 @@ const SFX = {
 };
 
 /** Fire a named one-shot effect. Safe to call unconditionally. */
-export function playSfx(name, arg) {
+export function playSfx(name, ...args) {
   if (!ready()) return;
   try {
-    SFX[name]?.(arg);
+    SFX[name]?.(...args);
   } catch {
     // Never let audio break gameplay
   }
