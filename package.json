@@ -9,7 +9,8 @@
     "test": "node --test",
     "lint": "eslint .",
     "preview": "vite preview",
-    "fix:lockfile": "node scripts/check-lockfile.js --fix"
+    "fix:lockfile": "node scripts/check-lockfile.js --fix",
+    "bake:voice": "node scripts/voice/bake.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "^6.0.2",

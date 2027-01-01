@@ -6,12 +6,30 @@
 // Methods, not functions: UniverseScene mixes these onto its prototype, so
 // `this` is the scene exactly as it was when they lived in the class body.
 import { dropSalvage } from "../../world/salvageDrop.js";
-import { narrate, narrateOnce, pick, CURATOR } from "../../narrator.js";
+import { narrate, narrateOnce, pick, CURATOR, curatorReact, hasCuratorFlag, setCuratorFlag } from "../../narrator.js";
 import { markBeat } from "../../firstSession.js";
 import { dlog } from "../../../../devLog.js";
 
 
 export const minigameFlowMethods = {
+  /**
+   * The Curator keeps count of the games: a first of its kind, a run of
+   * seals (3 and 6 in a row this session), a perfect grade, a slip. One
+   * reaction per game, the rarest first.
+   */
+  _curatorOnGame(anomaly, result) {
+    const won = !!result.impact?.anomalyResolved;
+    this._sealStreak = won ? (this._sealStreak || 0) + 1 : 0;
+    if (won) curatorReact("seal");
+    const firstOfKind = anomaly.type && !hasCuratorFlag(`game:${anomaly.type}`);
+    if (firstOfKind) setCuratorFlag(`game:${anomaly.type}`);
+    if (anomaly.id === this.firstLightId) return; // First Light has its own lines
+    if (firstOfKind) curatorReact("firstGame");
+    else if (this._sealStreak === 3 || this._sealStreak === 6) curatorReact("sealStreak", { n: this._sealStreak });
+    else if (won && result.grade === "S") curatorReact("perfectGame");
+    else if (!won) curatorReact("failedGame");
+  },
+
   handleMinigameComplete(data) {
     const { anomaly, result } = data;
 
@@ -38,6 +56,8 @@ export const minigameFlowMethods = {
       result.impact.anomalyResolved = true;
       narrate(pick(CURATOR.firstLight.forgive));
     }
+
+    this._curatorOnGame(anomaly, result);
 
     // Mastery pays in salvage too. Dropped into the world at the anomaly
     // rather than granted as a number, so a clean containment leaves

@@ -31,9 +31,10 @@ test("a line on screen keeps its remaining time across a pause", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const { seen, stop } = watch();
 
-  narrate("hello", "dry"); // hold = 6500 + 5 * 60 = 6800 ms
+  narrate("hello", "dry"); // said in 700 ms, then read for 2000
   assert.equal(seen.line?.text, "hello");
-  t.mock.timers.tick(2000);
+  t.mock.timers.tick(700); // the read hold starts here
+  t.mock.timers.tick(1300);
   setNarratorPaused(true);
   assert.equal(seen.paused, true);
 
@@ -41,8 +42,8 @@ test("a line on screen keeps its remaining time across a pause", (t) => {
   assert.equal(seen.line?.text, "hello", "paused: the line doesn't expire");
 
   setNarratorPaused(false);
-  t.mock.timers.tick(4799);
-  assert.equal(seen.line?.text, "hello", "4800 ms of hold were left");
+  t.mock.timers.tick(699);
+  assert.equal(seen.line?.text, "hello", "700 ms of hold were left");
   t.mock.timers.tick(1);
   assert.equal(seen.line, null);
 

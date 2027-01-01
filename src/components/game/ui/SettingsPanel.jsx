@@ -206,13 +206,43 @@ export const SettingsPanel = ({ isOpen, onClose }) => {
         <Row label="Ambience" hint="The deep-space drone">
           <Slider value={settings.ambientVolume} onChange={(v) => change({ ambientVolume: v })} onRelease={click} />
         </Row>
-        <Row label="The Curator" hint="Quiet: it only speaks when you ask, or when something big happens">
+      </SheetSection>
+
+      <SheetSection title="The Curator">
+        <Row label="Voice" hint="Spoken: George reads every line. Blips: the old chirp. Silent: text only.">
+          <Choice
+            value={settings.curatorVoice}
+            onSelect={(v) => change({ curatorVoice: v })}
+            options={[
+              { value: 'spoken', label: 'Spoken' },
+              { value: 'blips', label: 'Blips' },
+              { value: 'silent', label: 'Silent' },
+            ]}
+          />
+        </Row>
+        <Row label="Voice volume" hint="How loud the Curator speaks">
+          <Slider value={settings.curatorVoiceVolume} onChange={(v) => change({ curatorVoiceVolume: v })} onRelease={() => playSfx('curatorChirp', { up: true })} />
+        </Row>
+        <Row label="Text speed" hint="How fast its words appear. With the voice on, the words follow the voice.">
+          <Choice
+            value={settings.curatorTextSpeed}
+            onSelect={(v) => change({ curatorTextSpeed: v })}
+            options={[
+              { value: 'slow', label: 'Slow' },
+              { value: 'normal', label: 'Normal' },
+              { value: 'fast', label: 'Fast' },
+              { value: 'instant', label: 'Instant' },
+            ]}
+          />
+        </Row>
+        <Row label="Chatter" hint="Quiet: no musings or questions. Essential: only warnings, teaching, and what you ask.">
           <Choice
             value={settings.curatorChatter}
             onSelect={(v) => change({ curatorChatter: v })}
             options={[
               { value: 'talkative', label: 'Talkative' },
               { value: 'quiet', label: 'Quiet' },
+              { value: 'essential', label: 'Essential' },
             ]}
           />
         </Row>

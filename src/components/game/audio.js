@@ -4,7 +4,7 @@
 // Module singleton in the same style as settings.js: Phaser systems and
 // React components import the same instance.
 //
-// Signal graph: voices -> sfxBus / ambientBus / musicBus -> master ->
+// Signal graph: voices -> sfxBus / ambientBus / musicBus / voiceBus -> master ->
 // destination. Bus gains track the settings store live. The adaptive score
 // (music.js) is its own module; it borrows the context and musicBus here. Browsers keep an AudioContext
 // suspended until a user gesture, so everything is created lazily and a
@@ -17,6 +17,7 @@ let master = null;
 let sfxBus = null;
 let ambientBus = null;
 let musicBus = null;
+let voiceBus = null; // the Curator: his voice (curator/voice.js), blips and noises
 let noiseBuffer = null;
 let engine = null;   // looping ship-thrust hum, driven by updateEngine()
 let ambient = null;  // deep-space drone
@@ -29,6 +30,7 @@ function applyVolumes() {
   sfxBus.gain.value = s.sfxVolume ?? 1;
   ambientBus.gain.value = s.ambientVolume ?? 0.5;
   musicBus.gain.value = s.musicVolume ?? 0.6;
+  voiceBus.gain.value = s.curatorVoiceVolume ?? 0.9;
 }
 
 function build() {
@@ -45,6 +47,8 @@ function build() {
   ambientBus.connect(master);
   musicBus = ctx.createGain();
   musicBus.connect(master);
+  voiceBus = ctx.createGain();
+  voiceBus.connect(master);
 
   // 1s of shared white noise - looped for the engine hum, one-shot for impacts
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -77,19 +81,20 @@ function ready() {
 }
 
 /**
- * The context and the music bus, for the adaptive score (music.js), or null
- * where Web Audio is missing. The context may still be suspended until the
- * first gesture; anything scheduled on it simply waits.
+ * The context, the music bus (for the adaptive score, music.js) and the voice
+ * bus (for the Curator, curator/voice.js), or null where Web Audio is missing.
+ * The context may still be suspended until the first gesture; anything
+ * scheduled on it simply waits.
  */
 export function audioGraph() {
   ensureUnlockListeners();
   if (!build()) return null;
-  return { ctx, musicBus };
+  return { ctx, musicBus, voiceBus };
 }
 
 // ---------------------------------------------------------------- synthesis
 
-function tone({ freq = 440, end = null, type = "sine", dur = 0.12, vol = 0.2, at = 0, attack = 0.005 }) {
+function tone({ freq = 440, end = null, type = "sine", dur = 0.12, vol = 0.2, at = 0, attack = 0.005, bus = sfxBus }) {
   const t0 = ctx.currentTime + at;
   const osc = ctx.createOscillator();
   osc.type = type;
@@ -100,12 +105,12 @@ function tone({ freq = 440, end = null, type = "sine", dur = 0.12, vol = 0.2, at
   g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(g);
-  g.connect(sfxBus);
+  g.connect(bus);
   osc.start(t0);
   osc.stop(t0 + dur + 0.05);
 }
 
-function burst({ dur = 0.2, vol = 0.25, filter = 800, at = 0 }) {
+function burst({ dur = 0.2, vol = 0.25, filter = 800, at = 0, bus = sfxBus }) {
   const t0 = ctx.currentTime + at;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer;
@@ -117,7 +122,7 @@ function burst({ dur = 0.2, vol = 0.25, filter = 800, at = 0 }) {
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f);
   f.connect(g);
-  g.connect(sfxBus);
+  g.connect(bus);
   src.start(t0);
   src.stop(t0 + dur + 0.05);
 }
@@ -263,13 +268,14 @@ const SFX = {
   // very short and quiet so a rapid stream reads as speech, not buzz. `i` varies
   // pitch slightly char-to-char for an organic cadence.
   curatorBlip: ({ freq = 430, type = "triangle", i = 0 } = {}) => {
-    tone({ freq: freq + (i % 3) * 22 - 22, type, dur: 0.035, vol: 0.04, attack: 0.002 });
+    tone({ freq: freq + (i % 3) * 22 - 22, type, dur: 0.035, vol: 0.04, attack: 0.002, bus: voiceBus });
   },
   // The Eye's little noises: a chirp when startled or poked (rising, or
-  // falling), a four-note laugh, and the breath of an eye-roll.
-  curatorChirp: ({ up = true } = {}) => tone({ freq: up ? 420 : 760, end: up ? 820 : 380, type: "triangle", dur: 0.14, vol: 0.05 }),
-  curatorLaugh: () => [620, 580, 540, 500].forEach((freq, i) => tone({ freq, type: "triangle", dur: 0.08, vol: 0.035, at: i * 0.1 })),
-  curatorBreath: () => burst({ dur: 0.9, vol: 0.05, filter: 700 }),
+  // falling), a four-note laugh, and the breath of an eye-roll. They are his
+  // too, so they follow the Curator's volume.
+  curatorChirp: ({ up = true } = {}) => tone({ freq: up ? 420 : 760, end: up ? 820 : 380, type: "triangle", dur: 0.14, vol: 0.05, bus: voiceBus }),
+  curatorLaugh: () => [620, 580, 540, 500].forEach((freq, i) => tone({ freq, type: "triangle", dur: 0.08, vol: 0.035, at: i * 0.1, bus: voiceBus })),
+  curatorBreath: () => burst({ dur: 0.9, vol: 0.05, filter: 700, bus: voiceBus }),
   // The death of a universe (ui/UniverseEndCinematic). One voice per way of
   // dying, each roughly as long as the cinematic it scores - so the sound is
   // the scene rather than a sting laid over it. These are the longest cues in

@@ -1,4 +1,5 @@
 import { fireModeFor } from "../combat/combatModel.js";
+import { advisorSignals } from "../scenes/universe/advisorSignals.js";
 
 export class HUD {
   constructor(scene) {
@@ -79,7 +80,9 @@ export class HUD {
       // A minigame owns the screen: the Curator steps aside.
       minigame: !!this.scene.inputSystem?.isMinigameActive,
       // A situation, a surge or a fresh hit: nothing new is taught now.
-      curatorBusy: !!this.scene.isCuratorBusy?.()
+      curatorBusy: !!this.scene.isCuratorBusy?.(),
+      // Where things are, for the Curator's advisor (cached for a second).
+      advisor: advisorSignals(this.scene)
     };
   }
 

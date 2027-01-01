@@ -21,6 +21,8 @@ export function createBrain() {
     holdUntil: 0,      // a reaction's face holds until then
     moodBackAt: 0,     // after a line, the baseline returns then
     active: null,      // the line or prompt being spoken
+    lineId: null,      // its narrator id, for lineBeat / lineSpoken
+    voiceNow: null,    // () => seconds on the voice's clock, when George says it
     lineT0: 0,
     lineHoldS: 0,
     blipN: 0,
@@ -82,21 +84,32 @@ export function applyReaction(brain, r, { marks, play, reduced = false } = {}) {
   brain.holdUntil = brain.eye.t + holdS + MOOD_BACK_S;
 }
 
-/** A line (or question) begins: it reacts first, then speaks. */
-export function lineStarted(brain, line, { marks, play, reduced = false, quick = false } = {}) {
+/**
+ * A line (or question) begins: it reacts first, then speaks. `pace` is the
+ * player's text speed; `timeline` and `voiceNow` come from the voice when
+ * George says the line (curator/voice.js startLine), else the Eye types it,
+ * with `blips` or silently.
+ */
+export function lineStarted(brain, line, { marks, play, reduced = false, quick = false, pace, timeline = null, voiceNow = null, blips = true } = {}) {
   brain.active = line;
+  // The narrator's id for the line (null for a question), when it differs
+  // from the overlay's own key.
+  brain.lineId = ("lineId" in line ? line.lineId : line.id) ?? null;
+  brain.voiceNow = timeline ? voiceNow : null;
   brain.lineT0 = brain.eye.t;
   brain.lineHoldS = (line.holdMs ?? 10000) / 1000;
   brain.eye.presenceT = 1;
   brain.eye.formT = 1;
   if (line.mood) feel(brain, line.mood);
-  const lead = startSpeech(brain.speech, { id: line.id, script: line.script ?? line.text, quick }, brain.eye);
+  const lead = startSpeech(brain.speech, { id: line.id, script: line.script ?? line.text, quick }, brain.eye, { pace, timeline, blips });
   applyEffects(brain, lead, { marks, play, reduced });
 }
 
 /** The line is gone: it settles back to watching. */
 export function lineEnded(brain) {
   brain.active = null;
+  brain.lineId = null;
+  brain.voiceNow = null;
   resetSpeech(brain.speech);
   brain.eye.presenceT = IDLE_PRESENCE;
   brain.eye.formT = 0.5;

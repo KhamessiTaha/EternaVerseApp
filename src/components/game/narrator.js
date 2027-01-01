@@ -11,6 +11,9 @@ import { resolveMood } from "./curator/moods.js";
 import { parseLine } from "./curator/script.js";
 import { ASK } from "./curator/lines.js";
 import { whatNow, howPeople, whatsThat, reaction } from "./curator/mind.js";
+import { paceOf, estimateSpeechMs, readHoldMs } from "./curator/pace.js";
+import { chunkLine } from "./curator/chunks.js";
+import { getSettings } from "./settings.js";
 
 let listeners = new Set();
 let historyListeners = new Set();
@@ -35,6 +38,11 @@ const emitPrompt = () => promptListeners.forEach((fn) => fn(currentPrompt));
 let paused = false;
 const pauseListeners = new Set();
 const liveTimers = new Set();
+// The narrator's own clock: wall time minus every paused stretch, so a line
+// waiting behind a menu doesn't grow stale while nobody could hear it.
+let pausedAt = 0;
+let pausedTotal = 0;
+const activeNow = () => Date.now() - pausedTotal - (paused ? Date.now() - pausedAt : 0);
 
 function arm(t) {
   t.startedAt = Date.now();
@@ -58,6 +66,8 @@ function clearPausable(t) {
 export function setNarratorPaused(next) {
   next = !!next;
   if (next === paused) return;
+  if (next) pausedAt = Date.now();
+  else pausedTotal += Math.max(0, Date.now() - pausedAt);
   paused = next;
   for (const t of liveTimers) {
     if (paused) {
@@ -175,48 +185,230 @@ export function deriveMood(text) {
   return "dry"; // the Curator's baseline: dry, ancient, faintly amused
 }
 
-let currentTimer = null; // the line on screen's hold
+// ------------------------------------------------------------ in time
+// Every line knows how urgent it is and how long it stays worth saying
+// (spec 2027-01-01-curator-voice-design.md §1). A line on screen lives in two
+// phases: "speaking" (until the Eye says it finished, or the estimate runs
+// out when nothing drives the speech) and "reading" (the read hold).
+const RANK = { alert: 0, guidance: 1, event: 2, chatter: 3 };
+const TTL_MS = { alert: 8000, guidance: 45000, event: 12000, chatter: 6000 };
+const MAX_WAITING = 4;
+const CUT_FALLBACK_MS = 1500; // a cut with nobody reporting beats
+const BREATH_MS = 700;
+
+let currentTimer = null; // the line on screen's phase timer
 let breathTimer = null;  // the pause before the next line
 let lastLineAt = -Infinity; // when the last line went on screen (Date.now)
+let phase = null;        // "speaking" | "reading" while a line is on screen
+let holdShortened = false;
+let speechDriven = false; // the overlay reports when speech ends (lineSpoken/lineBeat)
+const queuedListeners = new Set();
+const skipListeners = new Set();
 
-function pump() {
-  // A live prompt owns the channel - don't talk over a question you asked.
-  if (paused || current || currentPrompt || queue.length === 0) return;
-  current = queue.shift();
+const currentPace = () => paceOf(getSettings().curatorTextSpeed);
+const remainingOf = (t) => (!t ? 0 : paused || t.id === null ? t.remaining : Math.max(0, t.remaining - (Date.now() - t.startedAt)));
+const safeTrue = (fn) => { try { return !!fn(); } catch { return false; } };
+
+function show(line) {
+  current = line;
+  phase = "speaking";
+  if (line.onceKey) said.add(line.onceKey);
   lastLineAt = Date.now();
-  history.push(current);
+  history.push(line);
   if (history.length > 80) history.shift();
   emit();
   emitHistory();
-  currentTimer = pausableTimeout(() => {
-    currentTimer = null;
-    current = null;
-    emit();
-    breathTimer = pausableTimeout(() => { breathTimer = null; pump(); }, 700); // breath between lines
-  }, current.holdMs);
+  armSpeech();
+}
+
+function armSpeech() {
+  clearPausable(currentTimer);
+  const line = current;
+  const ms = speechDriven ? Math.max(2 * line.speechMs, 20000) : line.speechMs;
+  currentTimer = pausableTimeout(() => spokenNow(line.id), ms);
+}
+
+function spokenNow(id) {
+  if (!current || current.id !== id || phase !== "speaking") return;
+  current.spoken = true;
+  phase = "reading";
+  holdShortened = false;
+  clearPausable(currentTimer);
+  if (current.cut) { endCurrent({ breath: false }); return; }
+  const ms = readHoldMs(current.text.length, currentPace(), { waiting: queue.length > 0, skipped: current.skipped });
+  currentTimer = pausableTimeout(() => endCurrent(), ms);
+}
+
+function endCurrent({ breath = true } = {}) {
+  clearPausable(currentTimer); currentTimer = null;
+  clearPausable(breathTimer); breathTimer = null;
+  current = null;
+  phase = null;
+  emit();
+  if (breath) breathTimer = pausableTimeout(() => { breathTimer = null; pump(); }, BREATH_MS);
+  else pump();
+}
+
+// The line on screen gives way at its next beat (a cut line gets no hold).
+function cutCurrent() {
+  if (!current || current.cut) return;
+  current.cut = true;
+  if (phase === "reading") { endCurrent({ breath: false }); return; }
+  if (!speechDriven) {
+    const left = remainingOf(currentTimer);
+    const line = current;
+    clearPausable(currentTimer);
+    currentTimer = pausableTimeout(() => spokenNow(line.id), Math.min(left, CUT_FALLBACK_MS));
+  }
+}
+
+// Something waits while the line on screen is being read: read faster, once.
+function shortenHold() {
+  if (phase !== "reading" || holdShortened || !currentTimer) return;
+  holdShortened = true;
+  const left = remainingOf(currentTimer);
+  clearPausable(currentTimer);
+  currentTimer = pausableTimeout(() => endCurrent(), Math.min(left, Math.max(1200, left / 2)));
+}
+
+// An alert outranks everything but the player: a musing stops now, anything
+// else at its next beat, and an open question closes (the Curator's own is
+// asked again some other time).
+function alertArrived() {
+  if (currentPrompt) {
+    if (currentPrompt.isAsk) {
+      clearPausable(promptTimer); promptTimer = null;
+      currentPrompt = null;
+      emitPrompt();
+    } else {
+      clearPausable(promptTimer); promptTimer = null;
+      askedPrompts.delete(currentPrompt.id);
+      saveRapport();
+      currentPrompt = null;
+      emitPrompt();
+    }
+  }
+  if (!current || current.urgency === "alert") return;
+  if (current.urgency === "chatter") interrupt({ keepQueue: true });
+  else cutCurrent();
+}
+
+function pump() {
+  // A live prompt owns the channel - don't talk over a question you asked.
+  if (paused || current || currentPrompt) return;
+  while (queue.length) {
+    const next = queue.shift();
+    if (activeNow() - next.queuedAt > next.ttlMs) continue;          // its moment passed
+    if (next.stillTrue && !safeTrue(next.stillTrue)) continue;      // no longer true
+    if (next.onceKey && said.has(next.onceKey)) continue;
+    show(next);
+    return;
+  }
+}
+
+function enqueue(line) {
+  if (chatter === "essential" && !line.asked && (line.urgency === "event" || line.urgency === "chatter")) return false;
+  if (line.topic) {
+    queue = queue.filter((q) => q.topic !== line.topic);
+    if (current?.topic === line.topic && current.urgency !== "alert") cutCurrent();
+  }
+  let at = queue.findIndex((q) => RANK[q.urgency] > RANK[line.urgency]);
+  if (at < 0) at = queue.length;
+  queue.splice(at, 0, line);
+  while (queue.length > MAX_WAITING) {
+    let worst = 0;
+    queue.forEach((q, i) => { if (RANK[q.urgency] > RANK[queue[worst].urgency]) worst = i; });
+    queue.splice(worst, 1);
+  }
+  queuedListeners.forEach((fn) => fn(line));
+  if (line.urgency === "alert") alertArrived();
+  shortenHold();
+  pump();
+  return true;
 }
 
 /**
- * Say a line (queued; at most 3 waiting - the Curator doesn't backlog). The
- * text may carry stage directions ({mood}, {p}, {act:...}, {point:...}, see
- * curator/script.js); listeners get the plain `text` and the raw `script`.
+ * Say a line. The text may carry stage directions ({mood}, {p}, {act:...},
+ * {point:...}, see curator/script.js), or be an entry { script, more } whose
+ * `more` is kept for the log. Listeners get the plain `text` and the raw
+ * `script`. opts: { muse, urgency, ttlMs, topic, stillTrue, asked }.
  */
-export function narrate(text, mood, { muse = false } = {}) {
-  if (queue.length >= 3) queue.shift();
-  queue.push(makeLine(text, mood, muse));
-  pump();
+export function narrate(text, mood, opts = {}) {
+  return enqueue(makeLine(text, mood, opts));
 }
 
-function makeLine(text, mood, muse = false) {
-  const parsed = parseLine(text);
+function makeLine(entry, mood, { muse = false, urgency, ttlMs, topic = null, stillTrue = null, asked = false, onceKey = null, guidance = false } = {}) {
+  const script = entry && typeof entry === "object" ? String(entry.script ?? "") : String(entry ?? "");
+  const parsed = parseLine(script);
   // Explicit mood wins, then the line's own first mood; otherwise infer, and
   // let rapport tint the baseline.
   const m = mood ? resolveMood(mood) : parsed.lead.mood || biasMood(deriveMood(parsed.plain));
-  // Generous pace: the typewriter needs time to finish, then a read buffer.
-  // ~6.5s floor plus per-character time, capped at 15s, plus the line's beats.
-  const holdMs = Math.min(15000, 6500 + parsed.plain.length * 60) + parsed.pauseMs;
-  // `muse` marks idle chatter: a teaching moment may cut it short.
-  return { id: ++seq, text: parsed.plain, script: String(text), mood: m, at: Date.now(), holdMs, muse };
+  const u = RANK[urgency] !== undefined ? urgency
+    : muse ? "chatter" : guidance ? "guidance" : m === "warning" ? "alert" : "event";
+  const pace = currentPace();
+  const speechMs = estimateSpeechMs(script, pace, { mood: m });
+  return {
+    id: ++seq, text: parsed.plain, script, mood: m, at: Date.now(),
+    // The voice is baked at the line's own mood (curator/voiceCatalog.js), so
+    // a call site's mood or the rapport tint changes the face, not the file.
+    voiceMood: parsed.lead.mood || deriveMood(parsed.plain),
+    more: entry && typeof entry === "object" ? entry.more ?? null : null,
+    // `muse` marks idle chatter: a teaching moment may cut it short.
+    muse: muse || u === "chatter",
+    urgency: u, ttlMs: ttlMs ?? TTL_MS[u], topic, stillTrue, asked, onceKey,
+    chunks: chunkLine(script),
+    speechMs,
+    // The whole expected life, for whatever wants a duration (the Eye's beams).
+    holdMs: speechMs + readHoldMs(parsed.plain.length, pace),
+    spoken: false, cut: false, skipped: false,
+    queuedAt: activeNow(),
+  };
+}
+
+/** The overlay drives the speech: it reports when a line finishes and its beats. */
+export function setNarratorSpeechDriven(on) {
+  on = !!on;
+  if (on === speechDriven) return;
+  speechDriven = on;
+  if (current && phase === "speaking") armSpeech();
+}
+
+/** The Eye finished saying line `id` (typing or voice): the read hold begins. */
+export function lineSpoken(id) {
+  spokenNow(id);
+}
+
+/** Line `id` reached the end of one of its chunks: a cut line gives way here. */
+export function lineBeat(id) {
+  if (current && current.id === id && current.cut && phase === "speaking") endCurrent({ breath: false });
+}
+
+/**
+ * The player's skip (a click on the line, or N): the first finishes the line
+ * (all of it shows, the voice stops, a short hold), the second ends it.
+ */
+export function skipLine() {
+  if (!current) return null;
+  if (!current.spoken) {
+    current.skipped = true;
+    const id = current.id;
+    if (speechDriven && skipListeners.size) skipListeners.forEach((fn) => fn(id));
+    else spokenNow(id);
+    return "finished";
+  }
+  endCurrent();
+  return "ended";
+}
+
+export function onSkip(fn) {
+  skipListeners.add(fn);
+  return () => skipListeners.delete(fn);
+}
+
+/** Every line as it is queued (the voice fetches its audio early). */
+export function onNarrationQueued(fn) {
+  queuedListeners.add(fn);
+  return () => queuedListeners.delete(fn);
 }
 
 /**
@@ -237,7 +429,12 @@ export function narrateTeaching(text, { now = false } = {}) {
   if (currentPrompt) return false;
   queue = queue.filter((q) => !q.muse);
   if (current && (now || current.muse)) interrupt({ keepQueue: true });
-  queue.unshift(makeLine(text));
+  const line = makeLine(text, undefined, { guidance: true });
+  // First in line after any alert.
+  let at = queue.findIndex((q) => q.urgency !== "alert");
+  if (at < 0) at = queue.length;
+  queue.splice(at, 0, line);
+  queuedListeners.forEach((fn) => fn(line));
   pump();
   return true;
 }
@@ -247,6 +444,7 @@ function interrupt({ keepQueue = false } = {}) {
   if (!keepQueue) queue = [];
   clearPausable(currentTimer); currentTimer = null;
   clearPausable(breathTimer); breathTimer = null;
+  phase = null;
   if (current) { current = null; emit(); }
 }
 
@@ -258,19 +456,18 @@ export function narrateNow(text, mood, opts) {
     emitPrompt();
   }
   interrupt();
-  narrate(text, mood, opts);
+  narrate(text, mood, { ...opts, asked: true });
 }
 
 /**
- * Say a line only once per session (first-time guidance, greetings).
- * Returns true if it actually spoke, so a caller can pair other first-time
- * guidance (a control hint) with the line instead of repeating it.
+ * Say a line only once per session (first-time guidance, greetings). The key
+ * counts as said only when the line is actually shown: one dropped for being
+ * stale can come back on its next trigger. Returns true if it was queued, so a
+ * caller can pair other first-time guidance (a control hint) with the line.
  */
-export function narrateOnce(key, text, mood) {
-  if (said.has(key)) return false;
-  said.add(key);
-  narrate(text, mood);
-  return true;
+export function narrateOnce(key, text, mood, opts = {}) {
+  if (said.has(key) || current?.onceKey === key || queue.some((q) => q.onceKey === key)) return false;
+  return enqueue(makeLine(text, mood, { guidance: true, ...opts, onceKey: key }));
 }
 
 export function onNarration(fn) {
@@ -324,7 +521,7 @@ export function answerCurator(index) {
   rapport = Math.max(-1, Math.min(1, rapport + (opt.rapport || 0)));
   answers[prompt.id] = index; // the Eye brings it back later
   saveRapport();
-  if (opt.reply) narrate(opt.reply, opt.mood);
+  if (opt.reply) narrate(opt.reply, opt.mood, { asked: true });
   else pump();
 }
 
@@ -335,7 +532,7 @@ export function declineCurator() {
   clearPausable(promptTimer);
   currentPrompt = null;
   emitPrompt();
-  narrate("No answer, then. I'll file the silence — it says as much as words, usually.", "dry");
+  narrate(CURATOR.lines.declined);
 }
 
 // ------------------------------------------------------------- the ask menu
@@ -409,7 +606,8 @@ export function curatorReact(kind, data) {
   reactionListeners.forEach((fn) => fn(event));
   const r = reaction(kind, data, worldGetter?.() || NO_WORLD);
   if (r?.line && Math.random() < r.lineChance && (r.force || now - lastLineAt >= FRESH_LINE_MS)) {
-    narrate(r.line);
+    // Reactions are chatter; the ones that matter (force) are events.
+    narrate(r.line, undefined, { urgency: r.force ? "event" : "chatter" });
   }
   return true;
 }
@@ -418,7 +616,7 @@ export function curatorReact(kind, data) {
 let chatter = "talkative";
 /** "quiet" stops the musings and the Curator's own questions; nothing else. */
 export function setCuratorChatter(next) {
-  chatter = next === "quiet" ? "quiet" : "talkative";
+  chatter = next === "quiet" || next === "essential" ? next : "talkative";
 }
 
 // ------------------------------------------------------ its own questions
@@ -438,7 +636,7 @@ function armCadence(ms) {
 function cadenceTick() {
   cadenceTimer = null;
   // Quiet waits rather than stopping, so switching back resumes the questions.
-  if (chatter === "quiet") { armCadence(cadenceGap()); return; }
+  if (chatter !== "talkative") { armCadence(cadenceGap()); return; }
   const next = pickUnaskedPrompt(hasAskedPrompt);
   if (!next) return; // nothing left to ask
   if (cadenceBusy()) { armCadence(CADENCE_RETRY_MS); return; }
@@ -515,7 +713,7 @@ let tipBag = [];
  * a musing, a tip, or now and then one of its questions.
  */
 export function muse({ now = false } = {}) {
-  if (!now && chatter === "quiet") return;
+  if (!now && chatter !== "talkative") return;
   const say = (line) => (now ? narrateNow : narrate)(line, undefined, { muse: true });
   // Asked, and something is still dark: half the time, a dark line's riddle.
   if (now && darkLineHint && Math.random() < 0.5) {
@@ -613,7 +811,10 @@ export const CURATOR = {
     ],
     // The density-morphology relation, offered once, where it's actionable.
     clusterPrior: [
-      "A word before you guess in here, warden: this is a cluster. Ellipticals crowd together - they're what galaxies become after they collide, and crowds mean collisions. Out in the empty field it's mostly spirals, still calmly turning gas into stars. Where you are is evidence about what you're looking at.",
+      {
+        script: "{curious}A word before you guess, warden: this is a cluster.{p} Crowds mean collisions, and collisions make ellipticals.{p}{dry} Out in the empty field, it's mostly spirals.",
+        more: "A word before you guess in here, warden: this is a cluster. Ellipticals crowd together - they're what galaxies become after they collide, and crowds mean collisions. Out in the empty field it's mostly spirals, still calmly turning gas into stars. Where you are is evidence about what you're looking at.",
+      },
     ],
   },
   // THE HUNT (Deep Sweep + Wonders). The Curator's job here is to make the
@@ -686,7 +887,10 @@ export const CURATOR = {
   // just ambient noise with a countdown attached.
   situation: {
     cascade: [
-      "Warden — the fabric is going. Not a tear, a CASCADE: they're opening faster than they're closing and each one makes the next likelier. You have a few minutes before this stops being something you can contain and starts being something you survive. Move.",
+      {
+        script: "{warning}Warden, the fabric is going.{p} Not a tear: a cascade. Each one makes the next likelier.{p} Seal them fast, or this stops being something you can contain. Move.",
+        more: "Warden — the fabric is going. Not a tear, a CASCADE: they're opening faster than they're closing and each one makes the next likelier. You have a few minutes before this stops being something you can contain and starts being something you survive. Move.",
+      },
       "Cascade failure. I want to be clear about what that means: the tears are now causing each other. Seal them fast enough and it stops. Don't, and it won't.",
     ],
     distress: [
@@ -745,7 +949,7 @@ export const CURATOR = {
     "The gift has been weaponized. In their defense, you did hand fire to something that bites.",
     "Uplift declined, hostility accepted. Diplomacy is a contact sport out here.",
   ],
-  achievement: (title) => pick([
+  achievement: (title) => ([
     `"${title}". Noted, recorded, filed for eternity. I'm almost impressed.`,
     `"${title}". I've etched it into the ledger. The ledger is me. I felt that.`,
     `"${title}". Achievements are how mortals count coup against the void. It's working, slowly.`,
@@ -814,7 +1018,10 @@ export const CURATOR = {
     // a time, so a lecture here is a lecture the player watches instead of the
     // thing it's warning them about.
     firstSiege: [
-      "Warden — stop. A people who cross between stars have decided a younger world shouldn't exist, and they've brought the ships to settle it. Locator [B], the one in red, Intervene. Kill the heavy ones first; the fast ones are only there to keep you busy.",
+      {
+        script: "{warning}Warden, stop.{p} A people who cross the stars have come to erase a younger world.{p} Locator [B], the one in red, then Intervene.{p}{dry} Kill the heavy ones first.",
+        more: "Warden — stop. A people who cross between stars have decided a younger world shouldn't exist, and they've brought the ships to settle it. Locator [B], the one in red, Intervene. Kill the heavy ones first; the fast ones are only there to keep you busy.",
+      },
     ],
     // The distress call. A siege the player never finds is content that never
     // happened, so this line's only job is to make them open the Locator.
@@ -938,7 +1145,7 @@ export const CURATOR = {
     "They're hailing you, warden. Whatever you choose, they'll build a story around it. They always do.",
   ],
   events: {
-    supernova: (dir) => pick([
+    supernova: (dir) => ([
       `A star to the ${dir} has begun its death spiral. Ninety seconds, give or take. Front-row seats are... educational. Briefly.`,
       `Stellar collapse imminent, ${dir} of you. Get close for the data. Then get very, very far.`,
     ]),
@@ -948,9 +1155,15 @@ export const CURATOR = {
     ],
     // The kilonova. The only source of the heavy elements, in this game and in
     // reality - so these lines carry the one fact that makes it worth the trip.
-    merger: (dir) => pick([
-      `Two neutron stars to the ${dir}, warden, and they are falling into each other. Whatever you are doing is less important than this. Everything heavier than iron was made in a moment like the one about to happen — there is no other kitchen. GO.`,
-      `Inspiral, ${dir} of you. Two dead stars spiralling into a collision that will forge more gold in two seconds than every star that ever lived. You have about forty seconds to be there for it.`,
+    merger: (dir) => ([
+      {
+        script: `{awe}Two neutron stars to the ${dir}, falling into each other.{p} Everything heavier than iron is made in a moment like this.{p}{warning} Go. Now.`,
+        more: `Two neutron stars to the ${dir}, warden, and they are falling into each other. Whatever you are doing is less important than this. Everything heavier than iron was made in a moment like the one about to happen — there is no other kitchen. GO.`,
+      },
+      {
+        script: `{awe}Inspiral, ${dir} of you.{p} Two dead stars about to forge more gold in two seconds than every star that ever lived.{p}{warning} Forty seconds. Go.`,
+        more: `Inspiral, ${dir} of you. Two dead stars spiralling into a collision that will forge more gold in two seconds than every star that ever lived. You have about forty seconds to be there for it.`,
+      },
     ]),
     mergerCaptured: [
       "You took matter out of a kilonova. Gold, platinum, things heavier than a star can build — the r-process, in your hold. Very few things have ever done what you just did, and most of them were stars.",
@@ -959,11 +1172,11 @@ export const CURATOR = {
     mergerMissed: [
       "They merged without you. The heavy elements are out there now, scattered into gas you will never separate them from. The universe makes these rarely, warden. It does not schedule them around you.",
     ],
-    comet: (dir) => pick([
+    comet: (dir) => ([
       `A comet is crossing to the ${dir}. Older than most civilizations, faster than most regrets. Skim it.`,
       `Comet inbound from the ${dir}. Its tail is full of usable ice. Its head is full of momentum. Respect both.`,
     ]),
-    derelict: (dir) => pick([
+    derelict: (dir) => ([
       `A dead ship drifts to the ${dir}. Someone else's story, abandoned mid-sentence. Salvage rights are yours - finders keepers is universal law.`,
       `Derelict vessel, ${dir}. No life signs. No distress call. Just cargo, patience, and questions I recommend not asking.`,
     ]),
@@ -972,10 +1185,25 @@ export const CURATOR = {
       "Their hull feeds yours now. Out here, that's what passes for a eulogy.",
     ],
   },
+  // One-off lines that used to be written inline at their call sites. They
+  // live here so the voice catalog (curator/voiceCatalog.js) can bake them.
+  lines: {
+    docked: "Docked. Their airlock still opens. Press F to go aboard.",
+    blackBox: (shipName) => `{awe}The black box of ${shipName}.{p} Their last heading is on your map now.{p} Somebody should finish the trip.`,
+    emptyDerelict: "{grim}Nothing worth the air.{p} The dead keep their secrets sometimes.",
+    recoveryLate: "Your recovery came too late. The universe you were keeping is gone.",
+    recoveryBack: "You are back — but the cosmos frayed while you were away. Deaths are not free out here.",
+    declined: "{dry}No answer, then. I'll file the silence — it says as much as words, usually.",
+    directiveDone: (label, reward) => `{proud}${label} — done.{p} ${reward}`,
+    materialFirst: (tell) => `{awe}${tell}`,
+    selfHint: "That was a memory, warden - a piece of what you are, come back. I keep what you recover where you can read it. Press [J] when you want to look at yourself.",
+    extinctByWar: "{grim}They are gone.{p} Not by entropy, not by bad luck: by a decision someone else made, and you were close enough to contest.{p} That is the weight of being here, warden.",
+    certified: (name) => `{proud}You don't need to be asked about ${name} galaxies any more.{p} You know one when you see it. The bonus is yours from here.`,
+  },
   // The Life Comet (systems/LifeCometSystem.js): catch it, carry it down,
   // throw it at a world, and skip four billion years.
   lifeComet: {
-    announce: (dir) => pick([
+    announce: (dir) => ([
       `Something's coming in from the ${dir} - and it's carrying passengers.`,
       `A comet to the ${dir}, warden, and it isn't empty. Ice, carbon, and the first stubborn chemistry of life. Catch it before it goes.`,
     ]),

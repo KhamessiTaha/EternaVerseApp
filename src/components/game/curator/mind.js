@@ -11,6 +11,7 @@ import { TIER_NAME, TIERS, ascensionOf } from "../content/ascension.js";
 import {
   WHAT_NOW, ACROSS, HOW_PEOPLE, WHATS_THAT, POKE, REACT_LINES, REMEMBERED,
 } from "./lines.js";
+import { bestAdvice } from "./advisor.js";
 
 const LIVING = new Set(["thriving", "war", "siege"]);
 const tierName = (tier) => TIER_NAME[TIERS[tier]] || TIER_NAME.Type0;
@@ -56,8 +57,12 @@ export function buildCuratorWorld(universe, hudData, extra = {}) {
   }
 
   const { tier, within } = civ ? ascensionOf(civ) : { tier: 0, within: 0 };
+  // Who your people are fighting, so the end of the war can say how it went.
+  const war = civ && (state === "war" || state === "siege") ? wars.find((w) => w.a === civ.id || w.b === civ.id) : null;
   return {
     universeId: universe?._id ?? null,
+    enemyId: war ? (war.a === civ.id ? war.b : war.a) : null,
+    extinctIds: civs.filter((c) => c.extinct).map((c) => c.id),
     age,
     people: { state, id: civ?.id ?? null, name: civ ? nameOf(civ.id) : null, tier, within },
     stillMs: extra.stillMs ?? 0,
@@ -68,6 +73,14 @@ export function buildCuratorWorld(universe, hudData, extra = {}) {
     surge: !!hudData?.surge,
     comet: !!hudData?.lifeComet,
     directive: extra.directive ?? null,
+    // For the advisor (curator/advisor.js): how the fabric holds, where
+    // things are (scenes/universe/advisorSignals.js), and what the ship is doing.
+    stability: universe?.currentState?.stabilityIndex ?? 1,
+    signals: hudData?.advisor ?? null,
+    cometMsLeft: hudData?.lifeComet?.msLeft ?? null,
+    moving: !!(hudData?.travel?.moving || (hudData?.velocity ?? 0) > 60),
+    surveyLeft: hudData?.advisor?.surveyLeft ?? null,
+    hull: hudData?.hull ?? 100,
   };
 }
 
@@ -89,6 +102,12 @@ export function diffWorld(prev, next, { lastSeen = null } = {}) {
   if (wasLiving && isLiving && a.id === b.id) {
     if (b.state === "war" && a.state !== "war") out.push({ kind: "war" });
     if (b.state === "siege" && a.state !== "siege") out.push({ kind: "siege" });
+    // Back to peace: won if the enemy is gone, otherwise it was settled.
+    // (A war lost is the "lost" event below.)
+    if ((a.state === "war" || a.state === "siege") && b.state === "thriving") {
+      const won = !!prev.enemyId && (next.extinctIds || []).includes(prev.enemyId);
+      out.push({ kind: "warEnded", data: { how: won ? "won" : "brokered" } });
+    }
   }
   if (b.state === "lost" && a.state !== "lost") out.push({ kind: "lost" });
   if (prev.age < 0.84 && next.age >= 0.84) out.push({ kind: "dusk" });
@@ -133,6 +152,9 @@ const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** "What should I do now?" */
 export function whatNow(world) {
+  // Danger with a direction comes first: where the tear is, where your people are.
+  const best = bestAdvice(world);
+  if (best) return { text: best.script };
   const p = world.people || {};
   if (p.state === "none") return { text: world.marks?.civ ? WHAT_NOW.noneCiv : WHAT_NOW.none };
   if (p.state === "siege") return { text: acrossScales(world, WHAT_NOW.siege) };
@@ -219,6 +241,18 @@ const REACTIONS = {
   dusk:      { mood: "wistful", holdMs: 6000, line: (w) => remembered(w, "afraid-of-dark") ?? REACT_LINES.dusk, lineChance: 1, force: true },
   learned:   { mood: "delighted", holdMs: 3500, lineChance: 0 },
   reset:     { mood: "surprised", act: "startle", holdMs: 1500, line: (w) => remembered(w, "remember-me"), lineChance: 1 },
+  sealStreak:       { mood: "proud", holdMs: 3000, line: (w, d) => (REACT_LINES.sealStreak[d?.n] ? pickOne(REACT_LINES.sealStreak[d.n]) : undefined), lineChance: 1 },
+  perfectGame:      { mood: "delighted", holdMs: 3000, line: () => pickOne(REACT_LINES.perfectGame), lineChance: 0.5 },
+  failedGame:       { mood: "worried", holdMs: 3000, line: () => pickOne(REACT_LINES.failedGame), lineChance: 0.6 },
+  shipsLost3:       { mood: "annoyed", act: "roll", holdMs: 3500, line: () => pickOne(REACT_LINES.shipsLost3), lineChance: 1 },
+  welcomeBack:      { mood: "surprised", holdMs: 3000, line: () => pickOne(REACT_LINES.welcomeBack), lineChance: 1 },
+  descend:          { mood: (d) => (d?.scale === "system" ? "curious" : "awe"), holdMs: 3500, line: (w, d) => pickOne(REACT_LINES.descend[d?.scale] ?? REACT_LINES.descend.galaxy), lineChance: 0.5 },
+  rise:             { mood: "dry", holdMs: 2500, line: () => pickOne(REACT_LINES.rise), lineChance: 0.35 },
+  firstGame:        { mood: "curious", act: "startle", holdMs: 3000, line: () => REACT_LINES.firstGame, lineChance: 1 },
+  warEnded:         { mood: (d) => ({ won: "proud", lost: "grief" })[d?.how] ?? "fond", holdMs: 5000, point: "people", line: (w, d) => REACT_LINES.warEnded[d?.how], lineChance: 1, force: true },
+  scanStreakBroken: { mood: "wistful", holdMs: 2500, line: () => REACT_LINES.scanStreakBroken, lineChance: 0.5 },
+  rareFind:         { mood: "awe", act: "startle", holdMs: 4000, line: () => REACT_LINES.rareFind, lineChance: 1 },
+  scan100:          { mood: "proud", holdMs: 3500, line: () => REACT_LINES.scan100, lineChance: 1 },
 };
 export const REACTION_KINDS = Object.keys(REACTIONS);
 
@@ -226,6 +260,6 @@ export const REACTION_KINDS = Object.keys(REACTIONS);
 export function reaction(kind, data, world) {
   const r = REACTIONS[kind];
   if (!r) return null;
-  const { line, ...rest } = r;
-  return { ...rest, line: line ? line(world, data) : undefined };
+  const { line, mood, ...rest } = r;
+  return { ...rest, mood: typeof mood === "function" ? mood(data) : mood, line: line ? line(world, data) : undefined };
 }

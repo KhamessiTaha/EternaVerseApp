@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSpeech, startSpeech, stepSpeech, resetSpeech } from "./speech.js";
+import { createSpeech, startSpeech, stepSpeech, resetSpeech, finishSpeech } from "./speech.js";
+import { PACE } from "./pace.js";
+import { revealCount } from "./voicePlan.js";
 
 const eye = (m = "dry") => ({ m });
 
@@ -85,4 +87,92 @@ test("talk follows the letter and reset goes idle", () => {
   resetSpeech(sp);
   assert.equal(stepSpeech(sp, 0.01, e).stage, "idle");
   assert.equal(sp.shown, "");
+});
+
+// Frames (10 ms) from the end of the anticipation to the end of the typing.
+function typingFrames(script, pace) {
+  const sp = createSpeech(), e = eye("dry");
+  startSpeech(sp, { id: 1, script, quick: true }, e, { pace });
+  let frames = 0;
+  while (sp.stage === "anticipate") stepSpeech(sp, 0.01, e);
+  while (sp.stage !== "done") { stepSpeech(sp, 0.01, e); frames++; assert.ok(frames < 10000); }
+  return frames;
+}
+
+test("slow pace types slower", () => {
+  const line = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn";
+  const normal = typingFrames(line, PACE.normal);
+  const slow = typingFrames(line, PACE.slow);
+  assert.ok(Math.abs(slow / normal - 1.6) < 0.05, `${slow} / ${normal}`);
+});
+
+test("instant shows the whole line after the anticipation", () => {
+  const sp = createSpeech(), e = eye();
+  startSpeech(sp, { id: 1, script: "{fond}Hello there.{p} Again.", quick: true }, e, { pace: PACE.instant });
+  assert.equal(run(sp, e, 200).shown, "");
+  const out = run(sp, e, 60);
+  assert.equal(out.shown, "Hello there. Again.");
+  assert.equal(out.stage, "done");
+});
+
+test("beats are reported at pauses and sentence ends", () => {
+  const sp = createSpeech(), e = eye();
+  startSpeech(sp, { id: 1, script: "a, b. c{p}d{fond}e", quick: true }, e);
+  let beats = 0;
+  for (let i = 0; i < 400; i++) if (stepSpeech(sp, 0.01, e).beat) beats++;
+  assert.equal(sp.stage, "done");
+  assert.equal(beats, 3, "the full stop, the pause and the change of face; not the comma");
+});
+
+const TIMELINE = [
+  { startS: 0.5, durS: 1, raw: "Hello there. ", text: "Hello there.", effects: [{ mood: "dry" }], voiced: true },
+  { startS: 1.7, durS: 1, raw: "Bye.", text: "Bye.", effects: [{ mood: "fond" }], voiced: true },
+];
+
+test("timeline mode reveals against the clock", () => {
+  const sp = createSpeech(), e = eye();
+  startSpeech(sp, { id: 1, script: "{dry}Hello there. {fond}Bye." }, e, { timeline: TIMELINE });
+  assert.equal(stepSpeech(sp, 0.01, e, { now: 0.3 }).shown, "");
+  const mid = stepSpeech(sp, 0.01, e, { now: 1.0 });
+  assert.equal(mid.shown, "Hello there. ".slice(0, revealCount(13, 0.5, 1)));
+  assert.ok(!mid.effects.some((f) => f.blip), "no blips over a voice");
+  const end1 = stepSpeech(sp, 0.01, e, { now: 1.55 });
+  assert.equal(end1.shown, "Hello there. ");
+  assert.equal(end1.beat, true);
+  assert.equal(stepSpeech(sp, 0.01, e, { now: 1.6 }).beat, false);
+  const two = stepSpeech(sp, 0.01, e, { now: 1.7 });
+  assert.deepEqual(two.effects, [{ mood: "fond" }]);
+  assert.equal(stepSpeech(sp, 0.01, e, { now: 2.0 }).stage, "type");
+  const done = stepSpeech(sp, 0.01, e, { now: 2.7 });
+  assert.equal(done.shown, "Hello there. Bye.");
+  assert.equal(done.stage, "done");
+});
+
+test("instant with the voice shows the whole line while the timeline runs", () => {
+  const sp = createSpeech(), e = eye();
+  startSpeech(sp, { id: 1, script: "{dry}Hello there. {fond}Bye." }, e, { timeline: TIMELINE, pace: PACE.instant });
+  const first = stepSpeech(sp, 0.01, e, { now: 0.1 });
+  assert.equal(first.shown, "Hello there. Bye.");
+  assert.notEqual(first.stage, "done");
+  assert.equal(stepSpeech(sp, 0.01, e, { now: 2.7 }).stage, "done");
+});
+
+test("a voice clock that has run out shows the whole line and ends", () => {
+  const sp = createSpeech(), e = eye();
+  startSpeech(sp, { id: 1, script: "{dry}Hello there. {fond}Bye." }, e, { timeline: TIMELINE });
+  stepSpeech(sp, 0.01, e, { now: 1.0 });
+  const out = stepSpeech(sp, 0.01, e, { now: Infinity });
+  assert.equal(out.shown, "Hello there. Bye.");
+  assert.equal(out.stage, "done");
+});
+
+test("finishSpeech shows everything and ends", () => {
+  const sp = createSpeech(), e = eye();
+  startSpeech(sp, { id: 1, script: "{fond}The long dark{p} is patient.", quick: true }, e);
+  run(sp, e, 400);
+  assert.equal(finishSpeech(sp), "The long dark is patient.");
+  assert.equal(sp.stage, "done");
+  const after = stepSpeech(sp, 0.01, e);
+  assert.equal(after.shown, "The long dark is patient.");
+  assert.equal(after.stage, "done");
 });

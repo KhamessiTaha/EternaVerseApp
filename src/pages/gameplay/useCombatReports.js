@@ -5,7 +5,7 @@
 import { useRef } from "react";
 import { reportWarStrike, reportBombardment } from "../../api/universeApi";
 import { playSfx } from "../../components/game/audio";
-import { narrate } from "../../components/game/narrator";
+import { narrate, CURATOR } from "../../components/game/narrator";
 import { recordAxis } from "../../components/game/wardenProgress";
 import { MASTERY_SIEGE_BROKEN, NEGLECT_AGGRESSION, MAX_STRIKE_KILLS } from "../../components/game/self/selfModel";
 import { emitTeach } from "../../components/game/teach/teachEvents";
@@ -82,12 +82,7 @@ export function useCombatReports({ id, setUniverse, toast, applySelfResult }) {
           setUniverse(data.universe);
           if (data.extinct) {
             toast(data.message, 'critical', 10000);
-            narrate(
-              "They are gone. Not by entropy, not by bad luck - by a decision someone " +
-              "else made and you were close enough to contest. That is the weight of " +
-              "being here, warden.",
-              "grim"
-            );
+            narrate(CURATOR.lines.extinctByWar);
           }
         }
       } catch (err) {

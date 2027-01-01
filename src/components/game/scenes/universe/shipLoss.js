@@ -38,6 +38,9 @@ export const shipLossMethods = {
     // here, guarded by `respawning`.
     this.onVesselLost?.();
     curatorReact("die");
+    // The third ship this session earns a word (after the die face settles).
+    this._shipsLost = (this._shipsLost || 0) + 1;
+    if (this._shipsLost === 3) this.time.delayedCall(1800, () => curatorReact("shipsLost3"));
     musicCue("loss"); // the score drops out, then breathes back in
     // A life comet in tow goes down with the ship.
     this.lifeCometSystem?.onShipLost();

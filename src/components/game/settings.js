@@ -29,7 +29,11 @@ export const DEFAULT_SETTINGS = {
   minimapSize: "medium",    // "small" | "medium" | "large" - radar diameter, see MINIMAP_SIZES
   postFx: true,             // bloom + vignette post-processing (WebGL only)
   launchIntro: true,        // desktop: play the title sequence at launch
-  curatorChatter: "talkative", // "talkative" | "quiet" - quiet: the Curator only speaks when spoken to (or for big moments)
+  // The Curator (curator/pace.js, curator/voice.js):
+  curatorChatter: "talkative", // "talkative" | "quiet" (no musings or own questions) | "essential" (alerts, teaching, answers)
+  curatorVoice: "spoken",      // "spoken" (George) | "blips" (the old chirp) | "silent"
+  curatorVoiceVolume: 0.9,     // 0 - 1, the voice bus
+  curatorTextSpeed: "normal",  // "slow" | "normal" | "fast" | "instant"
 };
 
 // Radar diameter in pixels per minimapSize setting - shared by MinimapPanel

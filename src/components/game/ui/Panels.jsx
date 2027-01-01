@@ -227,6 +227,7 @@ export const ControlsHint = ({ teach } = {}) => {
     ['ability', 'Space', 'Ability'],
     ['boost', 'Shift', 'Boost'],
     ['curator', 'T', 'Talk to the Curator'],
+    ['curator-skip', 'N', "Finish or skip the Curator's line"],
     ['menu', 'Esc', 'Menu'],
   ].filter(Boolean);
   // A freshly taught key always shows, even mid-induction.

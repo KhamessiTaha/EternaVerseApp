@@ -172,7 +172,10 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
 
     playSfx('discovery', discovery.rarity);
     narrateOnce('first-scan', pick(CURATOR.firstScan));
-    if (discovery.rarity === 'exceptional') narrate(pick(CURATOR.exceptional));
+    // A rare find after a long dry spell already got the Curator's rareFind line.
+    if (discovery.rarity === 'exceptional' && sceneRef.current?.scanSystem?.lastRareFindId !== discovery.id) {
+      narrate(pick(CURATOR.exceptional));
+    }
     setDiscoveryToast({ discovery, isNewClass, key: Date.now() });
     onDiscovery?.(discovery);
   };
@@ -251,7 +254,7 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
       const beat = directiveById(id);
       if (!beat) continue;
       playSfx('surveyMilestone');
-      narrate(`${beat.label} — done. ${beat.reward}`, 'proud');
+      narrate(CURATOR.lines.directiveDone(beat.label, beat.reward));
     }
   }, [universe]);
 
@@ -268,7 +271,10 @@ const PhaserGame = ({ universe, onAnomalyResolved, onTravelUpdate, onDiscovery, 
   const handleHUDUpdate = (data) => {
     setHudData(data);
     if (data?.hull !== undefined && data.hull <= 30 && data.hull > 0) {
-      narrateOnce('hull-critical', pick(CURATOR.hullCritical));
+      narrateOnce('hull-critical', pick(CURATOR.hullCritical), undefined, {
+        urgency: 'alert', topic: 'hull',
+        stillTrue: () => (sceneRef.current?.player?.state?.health ?? 100) <= 30,
+      });
     }
     // Travel is the clock: the mileage counter feeds GameplayPage's reporter
     if (data?.travel) {

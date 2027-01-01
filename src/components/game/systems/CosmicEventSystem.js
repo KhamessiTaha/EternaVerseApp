@@ -207,7 +207,8 @@ export class CosmicEventSystem {
       separation: 46,
       captured: false,
     };
-    narrate(CURATOR.events.merger(dir), "awe");
+    const ev = this.active;
+    narrate(pick(CURATOR.events.merger(dir)), "awe", { urgency: "alert", stillTrue: () => this.active === ev });
   }
 
   _update_merger(time) {
@@ -272,7 +273,8 @@ export class CosmicEventSystem {
       kind: "supernova", x, y, core, glow, light, label, shells,
       detonateAt: time + 90000, captured: false, collapsing: false,
     };
-    narrate(CURATOR.events.supernova(dir));
+    const ev = this.active;
+    narrate(pick(CURATOR.events.supernova(dir)), undefined, { urgency: "alert", stillTrue: () => this.active === ev });
     curatorReact("supernova");
   }
 
@@ -398,7 +400,7 @@ export class CosmicEventSystem {
       endAt: time + 65000, sampled: false, motes: [], lastMoteAt: 0,
       lowQuality,
     };
-    narrate(CURATOR.events.comet(dir));
+    narrate(pick(CURATOR.events.comet(dir)));
   }
 
   _update_comet(time, delta) {
@@ -502,7 +504,7 @@ export class CosmicEventSystem {
       // Who sailed it and how it died (lore/derelictLore.js), fixed at birth.
       seedKey: `${this.scene.universe?.seed ?? "u"}:${Math.round(x)}:${Math.round(y)}:${Math.round(time)}`,
     };
-    narrate(CURATOR.events.derelict(dir));
+    narrate(pick(CURATOR.events.derelict(dir)));
   }
 
   _update_derelict(time, delta) {
@@ -528,7 +530,7 @@ export class CosmicEventSystem {
       if (e.progress >= e.needed) {
         e.docked = true;
         playSfx("install");
-        narrateOnce("first-docked", "Docked. Their airlock still opens. Press F to go aboard.");
+        narrateOnce("first-docked", CURATOR.lines.docked);
       }
     }
     e.label.setText(e.docked
@@ -593,9 +595,9 @@ export class CosmicEventSystem {
       this._claim("derelict");
       dropSalvage(this.scene, e.x, e.y, result.crates * 2);
     }
-    if (result.blackBox) narrate(`The black box of ${lore.shipName}. Their last heading is on your map now. Somebody should finish the trip.`, "awe");
+    if (result.blackBox) narrate(CURATOR.lines.blackBox(lore.shipName));
     else if (result.logsRead.length) narrate(pick(CURATOR.events.derelictLooted));
-    else narrate("Nothing worth the air. The dead keep their secrets sometimes.", "grim");
+    else narrate(CURATOR.lines.emptyDerelict);
     this.scene.onLore?.({
       kind: "derelict",
       shipName: lore.shipName,

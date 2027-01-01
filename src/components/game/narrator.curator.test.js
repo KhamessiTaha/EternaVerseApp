@@ -51,7 +51,12 @@ test("a scripted line shows plain text and holds for its pauses", (t) => {
   assert.equal(seen.line?.text, "Hi there.");
   assert.equal(seen.line?.mood, "fond");
   assert.equal(seen.line?.script, "{fond}Hi{pp} there.");
-  t.mock.timers.tick(6500 + 9 * 60 + 950 - 1);
+  // Said in 550 + 9 x 33 (fond) + 950 ({pp}) + 200 (the full stop) = 1997 ms,
+  // then read for 2000. (The mock clock runs callbacks at the end of a tick,
+  // so tick to the phase change first.)
+  t.mock.timers.tick(1997);
+  assert.equal(seen.line?.spoken, true);
+  t.mock.timers.tick(1999);
   assert.equal(seen.line?.text, "Hi there.");
   t.mock.timers.tick(1);
   assert.equal(seen.line, null);
@@ -162,8 +167,9 @@ test("a reaction line never stacks on a fresh line", (t) => {
   assert.deepEqual(seen.lines.map((l) => l.text), ["x"], "the black hole line waited its turn out");
   narrate("y");
   curatorReact("choose");
-  // Several ticks: a timer set inside a mocked callback runs on the NEXT tick.
-  for (let i = 0; i < 4; i++) t.mock.timers.tick(10000);
+  // Small steps: the mock clock runs callbacks at the end of a tick, and a
+  // coarse tick would age the waiting lines past their time to live.
+  for (let i = 0; i < 40; i++) t.mock.timers.tick(1000);
   assert.equal(seen.lines.length, 3, "a forced line still queues");
   stop(); drain(t);
 });
@@ -257,7 +263,7 @@ test("an ordinary line holds the channel until it is done", (t) => {
   const { stop } = watch();
   narrate("Your people ascended.");
   assert.equal(curatorChannelHeld(), true);
-  t.mock.timers.tick(20000);
+  for (let i = 0; i < 20; i++) t.mock.timers.tick(1000);
   assert.equal(curatorChannelHeld(), false);
   stop(); drain(t);
 });

@@ -98,7 +98,8 @@ export function useUniverseAnnouncements({ universe, id, toast }) {
       if (war?.scripted) {
         narrateOnce('first-siege', pick(CURATOR.fleet.firstSiege), 'warning');
       } else {
-        narrate(pick(CURATOR.fleet.distress), 'warning');
+        // Only while the siege still stands (resolved ones leave the set below).
+        narrate(pick(CURATOR.fleet.distress), 'warning', { stillTrue: () => hailedSiegesRef.current.has(key) });
       }
     }
 

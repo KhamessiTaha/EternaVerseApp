@@ -14,8 +14,9 @@ import { stepSpeech } from '../curator/speech.js';
 import { applyEffects, liveBeamMark, settleMood, feel } from '../curator/director.js';
 import { irisState, pokeReply } from '../curator/mind.js';
 import { STARED, REMEMBERED } from '../curator/lines.js';
-import { openAskMenu, narrateNow, hasCuratorFlag, setCuratorFlag, getCuratorAnswer } from '../narrator.js';
+import { openAskMenu, narrateNow, hasCuratorFlag, setCuratorFlag, getCuratorAnswer, lineBeat, lineSpoken } from '../narrator.js';
 import { playSfx } from '../audio.js';
+import { tickVoice, voiceLevel, isCuratorSpeaking } from '../curator/voice.js';
 import { CuratorBeam } from './CuratorBeam';
 import { session, wakeUp } from './curatorSession';
 
@@ -93,16 +94,25 @@ export function CuratorEye({ brain, worldRef, reduced, textRef, caretRef, onTypi
         iris: world ? irisState(world).lit : NO_IRIS, reduced,
       });
 
-      // The line, letter by letter (only while this loop runs, so a pause
-      // freezes it mid-word).
+      // The line, letter by letter or following George's voice (only while
+      // this loop runs, so a pause freezes it mid-word).
       if (brain.active && sp.stage !== 'idle') {
-        const out = stepSpeech(sp, dt, eye);
+        const voiced = !!brain.voiceNow;
+        if (voiced) tickVoice();
+        const out = stepSpeech(sp, dt, eye, { now: voiced ? brain.voiceNow() : undefined });
         if (out.effects.length) applyEffects(brain, out.effects, { marks, play: playSfx, reduced });
-        if (out.typed) eye.talkT = out.talk;
+        // The mouth: how loud he is while he speaks, else the letter typed.
+        if (voiced && isCuratorSpeaking()) eye.talkT = voiceLevel();
+        else if (out.typed) eye.talkT = out.talk;
         const key = `${sp.id}:${out.shown.length}`;
         if (textRef.current && key !== shownKey) { textRef.current.textContent = out.shown; shownKey = key; }
         if (caretRef.current) caretRef.current.style.display = out.stage === 'done' ? 'none' : '';
-        if (out.stage === 'done' && doneId !== sp.id) { doneId = sp.id; doneRef.current?.(brain.active); }
+        if (out.beat && brain.lineId != null) lineBeat(brain.lineId);
+        if (out.stage === 'done' && doneId !== sp.id) {
+          doneId = sp.id;
+          doneRef.current?.(brain.active);
+          if (brain.lineId != null) lineSpoken(brain.lineId);
+        }
       }
       settleMood(brain, world);
 

@@ -177,7 +177,7 @@ export class LifeCometSystem {
     this.state = "free";
     this._makeComet();
     playSfx("alert");
-    narrate(CURATOR.lifeComet.announce(compass(x - p.x, y - p.y)), "awe");
+    narrate(pick(CURATOR.lifeComet.announce(compass(x - p.x, y - p.y))), "awe");
   }
 
   _updateFree(delta, dt) {
@@ -273,8 +273,9 @@ export class LifeCometSystem {
     c.towedMs += delta;
     const left = LIFE_COMET.MELT_MS - c.towedMs;
     const warn = crossedWarning(prev, left);
-    if (warn === 60000) narrate(pick(CURATOR.lifeComet.melting60));
-    if (warn === 15000) narrate(pick(CURATOR.lifeComet.melting15), "grim");
+    // The fifteen-second warning replaces a minute warning still waiting.
+    if (warn === 60000) narrate(pick(CURATOR.lifeComet.melting60), undefined, { topic: "comet" });
+    if (warn === 15000) narrate(pick(CURATOR.lifeComet.melting15), "grim", { topic: "comet" });
     if (left > 0) return false;
     this.scene.anomalySystem?.playResolutionEffect?.(c.x, c.y, COLOR, 1);
     narrate(pick(CURATOR.lifeComet.melted), "grim");

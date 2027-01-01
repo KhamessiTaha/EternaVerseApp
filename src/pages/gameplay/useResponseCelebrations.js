@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { ACHIEVEMENT_MAP } from "../../components/game/content/achievements";
 import { playSfx } from "../../components/game/audio";
-import { narrate, CURATOR } from "../../components/game/narrator";
+import { narrate, pick, CURATOR } from "../../components/game/narrator";
 
 export function useResponseCelebrations(toast) {
   // Wonder sets (backend utils/wonderSets.js): the discoveries response names
@@ -31,7 +31,7 @@ export function useResponseCelebrations(toast) {
       toast(`Achievement unlocked: ${meta?.title || a.id}`, 'success', 6000);
     });
     const first = ACHIEVEMENT_MAP[list[0].id];
-    if (first) narrate(CURATOR.achievement(first.title));
+    if (first) narrate(pick(CURATOR.achievement(first.title)));
   };
 
   return { announceAchievements, applyWonderSets, setCelebration };

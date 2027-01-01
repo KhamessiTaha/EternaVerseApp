@@ -8,7 +8,7 @@
 import Phaser from "phaser";
 import { getChunkCoords } from "../../utils";
 import { childScale, canDescend, DESCEND_CATEGORY, SCALE_LABEL, generateSystem } from "../../world/worldScales.js";
-import { narrate } from "../../narrator.js";
+import { curatorReact } from "../../narrator.js";
 
 
 import { FONTS, PALETTE } from '../../ui/theme.js';
@@ -82,16 +82,16 @@ export const scaleNavigationMethods = {
     // the player out beyond it rather than on top of it.
     const spawn = this.world.scale === "planetary" ? { x: 0, y: -1150 } : { x: 0, y: 0 };
     this._enterScale(spawn.x, spawn.y);
-    narrate(`Descending into ${descriptor.name}. A whole ${SCALE_LABEL[this.world.scale].toLowerCase()} realm, folded inside a single point of light.`);
+    // Inside a galaxy (the stellar scale) or a star system (planetary).
+    curatorReact("descend", { scale: this.world.scale === "planetary" ? "system" : "galaxy" });
   },
 
   ascend() {
     const prev = this.descentStack.pop();
     if (!prev) return;
-    const leaving = this.world.labels[this.world.labels.length - 1];
     this.world = { scale: prev.scale, path: prev.path, labels: prev.labels };
     this._enterScale(prev.playerX, prev.playerY);
-    narrate(`Rising back out of ${leaving} to the ${SCALE_LABEL[this.world.scale].toLowerCase()} scale.`);
+    curatorReact("rise");
   },
 
   // Rebuild the world at the current scale and drop the player at (x,y).

@@ -129,13 +129,16 @@ export function tearLevel({ surge = null, situation = null, crisis = false } = {
 // peaks at -12.5 dBFS, over the minigame's own feedback (about -15), so it
 // would bury the sounds that tell you how you're doing. 0.35 is about -9 dB.
 export const MINIGAME_DUCK = 0.35;
+// While the Curator speaks the score steps back about 4.4 dB, so the voice
+// sits on top without the music vanishing under it.
+export const VOICE_DUCK = 0.6;
 
-export function musicLevels({ warmth = 0, danger = 0, tear = 0, found = 0, lost = 0, minigame = false } = {}, mood = moodFor()) {
+export function musicLevels({ warmth = 0, danger = 0, tear = 0, found = 0, lost = 0, minigame = false, voice = false } = {}, mood = moodFor()) {
   warmth = clamp01(warmth); danger = clamp01(danger); tear = clamp01(tear);
   found = clamp01(found); lost = clamp01(lost);
   const strife = Math.max(danger, tear);
   // A lost ship drops the score out, then it breathes back in.
-  const live = (1 - lost) * (minigame ? MINIGAME_DUCK : 1);
+  const live = (1 - lost) * (minigame ? MINIGAME_DUCK : 1) * (voice ? VOICE_DUCK : 1);
 
   return {
     pad: live * clamp01(0.6 + 0.3 * found - 0.2 * danger),

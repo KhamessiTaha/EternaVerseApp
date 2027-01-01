@@ -29,6 +29,7 @@ const STREAK_WINDOW_MS = 5200; // idle longer than this and the streak breaks
 const STREAK_MAX_SPEEDUP = 9;  // streaks past this don't get faster
 const STREAK_RP_PER = 0.05;    // +5% RP per streak step...
 const STREAK_RP_CAP = 0.6;     // ...up to +60%
+const RARE_FINDS = new Set(['exceptional', 'legendary']);
 
 // A Wonder (The Hunt) is the end of a long chase: its channel is longer, and
 // drawn in gold, so the last few seconds of holding steady beside it are a
@@ -157,11 +158,7 @@ export class ScanSystem {
     const label = bucket?.full ?? bucketId;
     playSfx('surveyMilestone');
     this.scene.cameras.main.flash(220, 78, 200, 220, false);
-    narrate(
-      `You don't need to be asked about ${label.toLowerCase()} galaxies any more. ` +
-      `You know one when you see it - the bonus is yours from here.`,
-      'proud'
-    );
+    narrate(CURATOR.lines.certified(label.toLowerCase()));
   }
 
   /**
@@ -319,7 +316,24 @@ export class ScanSystem {
 
   _breakStreak() {
     if (this.streak >= 3) playSfx('surveyBreak');
+    if (this.streak >= 5) curatorReact('scanStreakBroken');
     this.streak = 0;
+  }
+
+  // The Curator keeps a session tally: the hundredth scan, and a rare find
+  // after a long dry spell (PhaserGame skips its usual "exceptional" line for
+  // that one, so the find gets one remark, not two).
+  _tallyForCurator(target) {
+    this.sessionScans = (this.sessionScans || 0) + 1;
+    this.sinceRare = (this.sinceRare || 0) + 1;
+    const rare = RARE_FINDS.has(target.discovery?.rarity);
+    if (rare && this.sinceRare > 20) {
+      this.lastRareFindId = target.id;
+      curatorReact('rareFind');
+    } else if (this.sessionScans === 100) {
+      curatorReact('scan100');
+    }
+    if (rare) this.sinceRare = 0;
   }
 
   _complete() {
@@ -358,6 +372,7 @@ export class ScanSystem {
 
     playSfx('scanComplete');
     curatorReact('scanDone');
+    this._tallyForCurator(target);
     this.scannedIds.add(target.id);
     target.discovery.surveyStreak = this.streak;
     target.discovery.surveyMult = this.surveyMult();

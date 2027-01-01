@@ -5,6 +5,7 @@
 import { STABILITY_CRITICAL_THRESHOLD } from "../../constants";
 import { setMusicState } from "../../music.js";
 import { huntWarmth, dangerLevel, tearLevel } from "../../music/score.js";
+import { isCuratorSpeaking } from "../../curator/voice.js";
 
 const MUSIC_POLL_MS = 400;
 const THREAT_RADIUS_RIFT = 700;   // rift-spawn this close are on you
@@ -33,6 +34,8 @@ export const musicMethods = {
       }),
       // A minigame (or a derelict's interior) leads; the score steps back.
       minigame: !!this.inputSystem?.isMinigameActive,
+      // While the Curator speaks the score steps back too.
+      voice: isCuratorSpeaking(),
     });
   },
 };

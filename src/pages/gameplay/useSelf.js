@@ -4,7 +4,7 @@
 // Legacy screen when a chosen people ascends, and scoring Neglect from each
 // universe transition.
 import { useEffect, useState, useRef } from "react";
-import { narrate, narrateOnce } from "../../components/game/narrator";
+import { narrate, narrateOnce, CURATOR } from "../../components/game/narrator";
 import { recordAscension, recordAxis } from "../../components/game/wardenProgress";
 import { MASTERY_ASCENSION, neglectDelta } from "../../components/game/self/selfModel";
 import { ANAMNESIS_LINE } from "../../components/game/content/revelations";
@@ -32,8 +32,7 @@ export function useSelf({ universe }) {
     if ((res.recoveredMemories || []).length > 0) {
       // Teach the panel the first time a memory ever surfaces (session-once;
       // effectively account-once since veterans will have heard it already).
-      narrateOnce('self-panel-hint',
-        "That was a memory, warden - a piece of what you are, come back. I keep what you recover where you can read it. Press [J] when you want to look at yourself.");
+      narrateOnce('self-panel-hint', CURATOR.lines.selfHint);
     }
     for (const ins of res.newInsights || []) {
       narrate(ins.text, 'proud');

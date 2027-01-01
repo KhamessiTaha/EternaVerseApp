@@ -149,9 +149,9 @@ export function universeActions({ id, setUniverse, toast, announceAchievements }
         const stabPct = Math.abs((p.stabilityDelta || 0) * 100).toFixed(0);
         toast(`Vessel lost — ${myr} Myr drifted, stability −${stabPct}%`, 'critical', 8000);
         if (p.hasEnded) {
-          narrate("Your recovery came too late. The universe you were keeping is gone.");
+          narrate(CURATOR.lines.recoveryLate);
         } else if ((p.stabilityDelta || 0) <= -0.08) {
-          narrate("You are back — but the cosmos frayed while you were away. Deaths are not free out here.");
+          narrate(CURATOR.lines.recoveryBack);
         }
       }
     } catch {
@@ -168,7 +168,7 @@ export function universeActions({ id, setUniverse, toast, announceAchievements }
       const mat = materialById(data.id);
       setUniverse((prev) => (prev ? { ...prev, materials: data.materials } : prev));
       toast(`+${data.amount} ${mat?.label || data.id}`, 'success', 5000);
-      narrateOnce(`material-first:${data.id}`, `${mat?.tell || ''}`, 'awe');
+      if (mat?.tell) narrateOnce(`material-first:${data.id}`, CURATOR.lines.materialFirst(mat.tell));
       emitTeach('harvest', { source });
     } else if (data.empty) {
       toast(data.reason, 'info', 7000);

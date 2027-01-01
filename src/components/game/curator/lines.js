@@ -93,6 +93,55 @@ export const REACT_LINES = {
   ascend: "{awe}{point:people}They're going.{pp}{fond}{act:tears} All of them, into the light.{pp}{wistful} That's the one thing, warden.{p} The one thing that outlasts an ending.{pp}{fond} You did that.",
   lostRemember: "{grief}{point:people}They're gone.{pp} You told me you saw people, not numbers.{p} Now you know what it costs.",
   dusk: "{wistful}The stars are going out.{p} Not yet,{p} but I can see it from here.{pp}{fond} Let's make the time count.",
+  sealStreak: {
+    3: [
+      "{proud}Three in a row.{p}{dry} You're getting quick at this.",
+      "{amused}Another one closed.{p} The universe is running out of seams.",
+    ],
+    6: [
+      "{delighted}Six without a miss.{p}{proud} I'd frame that, if I had walls.",
+      "{awe}Six.{p}{fond} The fabric holds because of you, warden.",
+    ],
+  },
+  perfectGame: [
+    "{delighted}Flawless.{p}{sly} Don't let it go to your head.",
+    "{proud}Not a thread out of place.{p} Noted.",
+  ],
+  failedGame: [
+    "{worried}It slipped.{p}{dry} They do. Try it again.",
+    "{fond}Not that time.{p} The tear will still be there, sadly.",
+  ],
+  shipsLost3: [
+    "{annoyed}That's three today.{p}{dry} The shipyards are starting to talk.",
+    "{worried}Three ships.{p} Salvage first, heroics second, warden.",
+  ],
+  welcomeBack: [
+    "{surprised}You're back.{p}{dry} Time held while you were gone. It always does, for you.",
+    "{fond}There you are.{p} I kept your place.",
+  ],
+  descend: {
+    galaxy: [
+      "{awe}Inside a galaxy.{p} A hundred billion suns, and you're between them.",
+      "{curious}Down we go.{p} Every light here is a star.",
+    ],
+    system: [
+      "{curious}A star system.{p} Worlds close enough to touch.",
+      "{fond}Close enough to see the worlds.{p} Small, loud, possibly alive.",
+    ],
+  },
+  rise: [
+    "{dry}Back up a scale.{p} Everything gets smaller and further away.",
+    "{dry}Rising.{p} The view improves; the detail doesn't.",
+  ],
+  firstGame: "{curious}A new kind of tear.{p} Watch how it moves before you touch it.",
+  warEnded: {
+    won: "{proud}{point:people}The war's over, and your people are still standing.{p}{fond} Good.",
+    lost: "{grief}{point:people}The war's over.{p} Your people lost it.",
+    brokered: "{fond}Peace, for now.{p}{dry} They'll call it their idea.",
+  },
+  scanStreakBroken: "{wistful}There goes the streak.{p}{dry} Start another.",
+  rareFind: "{awe}Now that is rare.{p} Worth the wait, wasn't it?",
+  scan100: "{proud}A hundred scans.{p} The catalog is starting to look like a universe.",
 };
 
 // What it says later because of what you answered. Keyed by prompt id, then

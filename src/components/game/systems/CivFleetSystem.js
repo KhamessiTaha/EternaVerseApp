@@ -453,7 +453,7 @@ export class CivFleetSystem {
 
     if (!ship.nextBombardAt) {
       ship.nextBombardAt = time + spec.bombardIntervalMs;
-      narrateOnce(`bombard:${ship.battle}`, pick(CURATOR.fleet.bombardment));
+      narrateOnce(`bombard:${ship.battle}`, pick(CURATOR.fleet.bombardment), undefined, { urgency: "alert" });
       return;
     }
     if (time < ship.nextBombardAt) return;

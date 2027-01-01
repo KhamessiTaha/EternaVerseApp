@@ -40,6 +40,7 @@ export const CuratorLogPanel = ({ isOpen, onClose }) => {
             <span className="mt-[11px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: e.color }} />
             <div className="min-w-0 flex-1">
               <p className="font-serif italic font-light text-[18px] leading-relaxed text-star">{l.text}</p>
+              {l.more && <p className="text-[15px] text-star-2 font-serif italic mt-1.5 leading-relaxed">{l.more}</p>}
               <div className="text-[13px] text-star-3 mt-1">{ago(l.at)}</div>
             </div>
           </div>

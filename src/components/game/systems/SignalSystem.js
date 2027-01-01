@@ -122,7 +122,7 @@ export class SignalSystem {
     if (!hit) {
       playSfx("sweepQuiet");
       this.lastSweep = { at: now, quiet: true };
-      narrateOnce("hunt-quiet", pick(CURATOR.hunt.quiet), "curious");
+      narrateOnce("hunt-quiet", pick(CURATOR.hunt.quiet), "curious", { topic: "hunt" });
       return;
     }
 
@@ -136,13 +136,17 @@ export class SignalSystem {
 
     playSfx(trend === "warmer" ? "sweepWarmer" : trend === "colder" ? "sweepColder" : "sweep");
     if (trend === "warmer" || trend === "colder") curatorReact(trend);
+    // One hunt line at a time: a newer reading replaces an older one, and a
+    // warmer/colder line is dropped once the trail has moved on.
+    const sweep = this.lastSweep;
+    const still = () => this.lastSweep === sweep;
     if (reading.band.id === "locked") {
       playSfx("signalLock");
-      narrateOnce("hunt-locked", pick(CURATOR.hunt.locked), "awe");
+      narrateOnce("hunt-locked", pick(CURATOR.hunt.locked), "awe", { topic: "hunt" });
     } else if (trend === "warmer") {
-      narrateOnce("hunt-warmer", pick(CURATOR.hunt.warmer), "amused");
+      narrateOnce("hunt-warmer", pick(CURATOR.hunt.warmer), "amused", { topic: "hunt", stillTrue: still });
     } else if (trend === "colder") {
-      narrateOnce("hunt-colder", pick(CURATOR.hunt.colder), "curious");
+      narrateOnce("hunt-colder", pick(CURATOR.hunt.colder), "curious", { topic: "hunt", stillTrue: still });
     }
     narrateOnce("hunt-first-sweep", pick(CURATOR.hunt.firstSweep), "curious");
   }

@@ -5,6 +5,7 @@
 // against the database on every request, so nothing here is trusted.
 import { useState } from 'react';
 import { Sheet, SheetSection } from './Sheet';
+import { missingVoiceChunks } from '../curator/voice.js';
 
 // Server actions, grouped by what they test.
 const SERVER_GROUPS = [
@@ -258,6 +259,20 @@ export const DevPanel = ({ isOpen, onClose, onDevAction, onClientAction }) => {
             {mg.label}, severity {severity}
           </ActionRow>
         ))}
+      </SheetSection>
+
+      {/* Lines shown with no baked voice file: generated names, or lines
+          added since the last npm run bake:voice. */}
+      <SheetSection title="Curator voice" note="This session only">
+        <ActionRow
+          onClick={() => {
+            const list = missingVoiceChunks();
+            navigator.clipboard?.writeText(list.join('\n')).catch(() => {});
+            setLastResult({ ok: true, text: list.length ? `Copied ${list.length} unvoiced chunks. Bake with npm run bake:voice.` : 'Every line so far had its voice file.' });
+          }}
+        >
+          Copy the unvoiced lines ({missingVoiceChunks().length})
+        </ActionRow>
       </SheetSection>
     </Sheet>
   );

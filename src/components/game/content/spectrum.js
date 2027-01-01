@@ -82,6 +82,11 @@ export function cheapestAffordable(universe) {
   return best;
 }
 
+/** The crafting moment's words; the voice catalog fills the part names in. */
+export const SHIP_PARTS = [...Object.values(PART), "part"];
+export const craftingScript = (countWord, name, part) =>
+  `{sly}{point:ship}You are carrying ${countWord} ${name}.{p}{fond} That is a better ${part},{p} if you want one.`;
+
 /** The Curator's line for a moment, filled from the world. */
 export function momentLine(id, { universe, marks, why } = {}) {
   const m = universe?.materials || {};
@@ -93,7 +98,7 @@ export function momentLine(id, { universe, marks, why } = {}) {
       if (!best) return null;
       const el = Object.keys(best.req)[0];
       const name = (MATERIALS[el]?.label ?? el).toLowerCase();
-      return `{sly}{point:ship}You are carrying ${numberWord(num(m[el]))} ${name}.{p}{fond} That is a better ${PART[best.track] ?? "part"},{p} if you want one.`;
+      return craftingScript(numberWord(num(m[el])), name, PART[best.track] ?? "part");
     }
     case "beacons":
       return marks?.place?.on
