@@ -31,6 +31,8 @@ export const musicMethods = {
         situation: this.situationDirector?.getSituation(),
         crisis: this.universe?.status === "running" && stability < STABILITY_CRITICAL_THRESHOLD,
       }),
+      // A minigame (or a derelict's interior) leads; the score steps back.
+      minigame: !!this.inputSystem?.isMinigameActive,
     });
   },
 };

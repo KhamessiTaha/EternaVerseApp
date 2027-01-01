@@ -122,13 +122,20 @@ export function tearLevel({ surge = null, situation = null, crisis = false } = {
 /**
  * Target level (0..1) for every layer, plus the pad's brightness, from the
  * moment's four signals. `found` is 1 right after a Wonder or echo reveal and
- * decays to 0; `lost` is 1 just after the ship is destroyed.
+ * decays to 0; `lost` is 1 just after the ship is destroyed. During a
+ * `minigame` the whole score steps back by MINIGAME_DUCK.
  */
-export function musicLevels({ warmth = 0, danger = 0, tear = 0, found = 0, lost = 0 } = {}, mood = moodFor()) {
+// Measured in a real browser (scratchpad balance/mix.mjs): the full score
+// peaks at -12.5 dBFS, over the minigame's own feedback (about -15), so it
+// would bury the sounds that tell you how you're doing. 0.35 is about -9 dB.
+export const MINIGAME_DUCK = 0.35;
+
+export function musicLevels({ warmth = 0, danger = 0, tear = 0, found = 0, lost = 0, minigame = false } = {}, mood = moodFor()) {
   warmth = clamp01(warmth); danger = clamp01(danger); tear = clamp01(tear);
   found = clamp01(found); lost = clamp01(lost);
   const strife = Math.max(danger, tear);
-  const live = 1 - lost; // a lost ship drops the score out, then it breathes back in
+  // A lost ship drops the score out, then it breathes back in.
+  const live = (1 - lost) * (minigame ? MINIGAME_DUCK : 1);
 
   return {
     pad: live * clamp01(0.6 + 0.3 * found - 0.2 * danger),

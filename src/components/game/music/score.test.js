@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   noteFreq, moodFor, ERA_MOODS, degreeToMidi, chordAt, huntWarmth, dangerLevel, tearLevel,
-  musicLevels, arpPlays, arpDegree, pulsePlays, phraseForBar, stepSeconds, WONDER_THEME,
+  musicLevels, MINIGAME_DUCK, arpPlays, arpDegree, pulsePlays, phraseForBar, stepSeconds, WONDER_THEME,
 } from "./score.js";
 import { PHASE_ORDER } from "../world/cosmicProfile.js";
 
@@ -100,6 +100,19 @@ test("layer levels follow what the player is doing", () => {
   for (const v of Object.values(musicLevels({ warmth: 9, danger: -3, tear: NaN, found: 2 }))) {
     assert.ok(v >= 0 && v <= 1);
   }
+});
+
+// Measured (scratchpad balance/mix.mjs): the full score peaks at -12.5 dBFS,
+// above the minigame's own feedback (hit, win: about -15), so during a
+// minigame the score steps back about 9 dB and the game's sounds lead.
+test("the score steps back during a minigame", () => {
+  const full = musicLevels({ warmth: 1, danger: 1, tear: 1 });
+  const ducked = musicLevels({ warmth: 1, danger: 1, tear: 1, minigame: true });
+  for (const k of ["pad", "arp", "pulse", "tension", "melody"]) {
+    assert.ok(Math.abs(ducked[k] - full[k] * MINIGAME_DUCK) < 1e-12, k);
+  }
+  assert.equal(ducked.brightness, full.brightness, "the colour stays, only the level drops");
+  assert.equal(MINIGAME_DUCK, 0.35);
 });
 
 test("the arp thickens with warmth: a few downbeats when cold, every step when locked", () => {
