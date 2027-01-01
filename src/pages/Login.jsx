@@ -49,7 +49,7 @@ const Login = () => {
     <div className="min-h-screen bg-space text-star flex items-center justify-center px-6 py-16">
       <div className="w-full max-w-sm">
         <h1 className="font-serif text-[40px] leading-tight text-star">Welcome back</h1>
-        <p className="font-cond text-[16px] text-star-2 mt-1 mb-8">Log in to return to your universes.</p>
+        <p className="font-cond text-[16px] text-star-2 mt-1 mb-8">Log in to return to your universe.</p>
 
         {error && (
           <div className="mb-6">

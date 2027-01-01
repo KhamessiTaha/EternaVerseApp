@@ -1,10 +1,39 @@
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../context/AuthContext";
 import { Button } from "../components/ui/primitives";
 import { Starfield } from "../components/ui/Starfield";
 import { startGuestDemo } from "../api/authApi";
+import { desktopInfo } from "../version";
+import { fetchInstaller, installerFromRelease, installerNote } from "../download";
+
+// Web only: inside the desktop app you already have the game.
+const DownloadGame = () => {
+  const [installer, setInstaller] = useState(() => installerFromRelease(null));
+  const onDesktop = Boolean(desktopInfo());
+
+  useEffect(() => {
+    if (onDesktop) return undefined;
+    let cancelled = false;
+    fetchInstaller().then((found) => { if (!cancelled) setInstaller(found); });
+    return () => { cancelled = true; };
+  }, [onDesktop]);
+
+  if (onDesktop) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <a
+        href={installer.url}
+        rel="noreferrer"
+        className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded font-cond font-medium text-[16px] transition-colors border border-star/35 text-star hover:border-star/70"
+      >
+        Download for Windows
+      </a>
+      <span className="font-cond text-[14px] text-star-3">{installerNote(installer)}</span>
+    </div>
+  );
+};
 
 // What a universe holds, in the order a player meets it.
 const PARTS = [
@@ -70,15 +99,16 @@ const Home = () => {
             A game about one universe, from its first light to its last: you fly through it, keep it stable and look after the life that appears in it.
           </p>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-start gap-3">
             {!user && (
               <Button onClick={handleDemo} disabled={demoBusy} className="px-7 py-3">
                 {demoBusy ? "Preparing…" : "Play the demo"}
               </Button>
             )}
             <Button variant={user ? "primary" : "secondary"} onClick={handleGetStarted} className="px-7 py-3">
-              {user ? "Open your universes" : "Log in"}
+              {user ? "Open your universe" : "Log in"}
             </Button>
+            <DownloadGame />
           </div>
         </motion.div>
       </div>
@@ -103,7 +133,7 @@ const Home = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-baseline justify-between gap-6">
           <p className="font-serif italic text-[26px] text-star-2">Every universe is different. Start one.</p>
           <Button onClick={user ? handleGetStarted : handleDemo} disabled={demoBusy} className="px-7 py-3">
-            {user ? "Open your universes" : "Play the demo"}
+            {user ? "Open your universe" : "Play the demo"}
           </Button>
         </div>
       </section>

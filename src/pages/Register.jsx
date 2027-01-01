@@ -44,7 +44,7 @@ const Register = () => {
     <div className="min-h-screen bg-space text-star flex items-center justify-center px-6 py-16">
       <div className="w-full max-w-sm">
         <h1 className="font-serif text-[40px] leading-tight text-star">Make an account</h1>
-        <p className="font-cond text-[16px] text-star-2 mt-1 mb-8">Your universes are kept under it, on any computer.</p>
+        <p className="font-cond text-[16px] text-star-2 mt-1 mb-8">Your universe is kept under it, on any computer.</p>
 
         {error && (
           <div className="mb-6">

@@ -11,10 +11,10 @@
 // to its download page.
 import { useEffect, useState } from 'react';
 import { APP_VERSION, APP_COMMIT, IS_DEV_SERVER, desktopInfo, isNewerVersion, isUpdateAvailable, versionLabel } from '../version';
+import { DESKTOP_RELEASES_API as DESKTOP_RELEASES } from '../download';
 
 const WEB_POLL_MS = 10 * 60 * 1000;
 const DESKTOP_POLL_MS = 6 * 60 * 60 * 1000;
-const DESKTOP_RELEASES = 'https://api.github.com/repos/KhamessiTaha/EternaVerseDesktop/releases/latest';
 
 async function checkWeb() {
   const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
